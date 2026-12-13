@@ -1,0 +1,9 @@
+# Normalize text in Git; Windows command scripts use CRLF on checkout.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+*.png binary
+*.jpg binary
+*.pdf binary
+*.zip binary

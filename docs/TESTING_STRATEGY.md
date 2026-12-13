@@ -1,0 +1,28 @@
+# Verification plan
+
+For each F-ID in [Requirements](REQUIREMENTS.md), link its acceptance condition to named tests, fixture provenance, run command, environment, commit and result. Report failed, skipped and not-run separately. Proposed numbers below are planning targets, not observations.
+
+| Layer | Tool / representative checks | Gate |
+|---|---|---|
+| Domain and UI | Vitest: expiry boundaries, money rounding, allocation policy, totals, form errors and chart empty states | Deterministic clocks, timezone and fixtures; every business rule has boundary cases |
+| HTTP + database | Supertest against disposable migrated PostgreSQL; role/object matrix, rollback after a failed line, request replay, concurrent receives/refunds, count vs sale | No unauthorized reads/writes; balances, movements, allocations, receipts and audit agree |
+| Browser | Playwright: sign in per role, receive, sell, return, reconcile, forecast fallback; keyboard, small viewport and two simultaneous browsers | All core journeys pass; check labels, focus and screen-reader announcements manually as well |
+| Data science | Pytest: date cutoff, feature availability, missing history, metric zero handling, repeatability and atomic job publication | No future inputs or partial forecasts served; comparison report names baseline and limitations |
+| Security / delivery | CI static checks, dependency, image and secret scans; OpenAPI contract, migration compatibility, startup config and production header checks | Review findings and exceptions per [Security](SECURITY.md); no secrets in artifacts |
+| Performance / recovery | k6 staged load and stress, DB contention, interrupted checkout, failed job, replica restart and isolated restore | Publish achieved rates, latency percentiles, errors, saturation and recovery evidence |
+
+Concurrency gate: with 10 units and 50 simultaneous independent one-unit purchases, exactly 10 commit and 40 receive stock conflicts under normal service; zero negative balances. Replay a committed request 20 times including a lost response: one receipt, one set of deltas. Force an error after first line of a two-line sale: neither line posts. Race two full refunds: only one succeeds.
+
+Proposed staging workload: 10k SKUs, 1M movements (labeled synthetic), 50 concurrent users for 15 minutes, 80% catalog reads / 20% checkout. Target p95 reads <400 ms, checkout <1 s, unexpected error rate <1%; report expected business conflicts separately. Measure polling freshness separately. Ramp past target to locate bottleneck, then verify recovery without lost postings. Record host size, pool settings and warm/cold runs. Proposed RPO ≤24 h, RTO ≤4 h pending business approval and measured restore.
+
+## Forecast design and evaluation (F17–F18)
+
+Aggregate daily gross units sold by business/SKU in store time. Track returns separately; infer a zero only on observed open, in-stock days. Mark stockout-censored demand, closures, missing feeds and promotions explicitly; do not confuse a supply outage with no demand. Deduplicate source lines, check reversals and SKU changes, quarantine invalid records. Minimize extracts to product/day, no employee or customer identifiers.
+
+Start with a 14-day daily horizon and weekly seasonal-naive baseline; also compare trailing means, an intermittent-demand method for sparse SKUs and a pooled scikit-learn tree model with shifted lags, rolling means, calendar and known-in-advance promotions. Fit transformations within each training fold. Use expanding-window rolling origins, validating a full horizon after each cutoff and reserving the latest horizon for final test. Simulate the actual multi-step scoring process; no realized intermediate sales, future inventory or retrospectively corrected promotions as predictors.
+
+Report MAE (units), RMSE (large errors) and WAPE (sum absolute error / sum actual units); for zero denominators report N/A and absolute errors. Break down by SKU volume and intermittent demand, not just portfolio averages. Estimate horizon-specific intervals from prior out-of-fold residuals; report observed coverage and sample size. Sparse or new SKUs get a labeled baseline/category proxy or “insufficient history”; no unsupported precision. Stockouts, new promotions and regime changes limit interpretation.
+
+Train weekly and score daily as a starting policy. Record data cutoff/snapshot, code and dependency versions, features, parameters, metrics, interval calibration and artifact checksum. Publish completed runs atomically; load only trusted artifacts. Promote a challenger only if it beats the baseline on held-out MAE without material regression on priority segments; otherwise retain baseline or last approved model. Monitor freshness, error and coverage as actuals arrive; retain rollback pointer.
+
+Reorder suggestion = max(0, forecast over lead time + review period + safety stock − sellable on-hand − confirmed inbound due in that window), rounded up to supplier pack size. Derive safety stock from positive lead-time error quantiles where supported. Exclude quarantined and unusable expiring units; disclose assumed delivery dates and sparse data. If coverage horizon or lead time is unknown, require manual review. Never submit a purchase automatically. No real dataset, trained artifact or performance evidence exists in this phase.
