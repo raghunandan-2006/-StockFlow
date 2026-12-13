@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { databaseUrl } from "./database.ts";
 
 export function readConfig(env: NodeJS.ProcessEnv) {
   const mode = env.NODE_ENV ?? "development";
@@ -25,7 +26,13 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       throw new Error("Invalid CORS_ORIGINS");
     origins.add(origin);
   }
-  return { host, port, level, origins };
+  return {
+    host,
+    port,
+    level,
+    origins,
+    databaseUrl: databaseUrl(env.DATABASE_URL, mode === "production"),
+  };
 }
 
 export type Config = ReturnType<typeof readConfig>;

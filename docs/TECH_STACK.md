@@ -27,3 +27,7 @@ Cost drivers: managed database storage, active compute, backups and network; alw
 Node 26.15.0 LTS and npm 12.0.1 match the verified workstation. Registry metadata for the selected Vite and React plugin requires Node 20.19 on the 20.x line or at least 22.12. Vitest 4 accepts Vite 8, and Tailwind's Vite plugin accepts the same major. React DOM's peer range accepts the pinned React release. The TypeScript ESLint integration accepts TypeScript 5.9 and ESLint 10. The reviewed ESLint 9 releases were deprecated. Strict engine and peer resolution passed for the full locked tree.
 
 Python's wheel-only resolver selected native CPython 3.14 Windows x64 wheels for the numerical stack. The installation and import tests cover this platform. A Linux ML worker will need its own tested wheel lock. Project setup uses an isolated environment and pins bootstrap pip separately from job dependencies.
+
+## Phase 2 database foundation
+
+The backend uses Prisma CLI, client and PostgreSQL adapter 7.10.1 with pg 8.23.1. The local verifier uses PostgreSQL 17.12 in a digest-pinned container. The root package overrides the Prisma CLI configuration package's transitive `effect` dependency to 3.22.6. The original 3.20.0 resolution triggered npm advisory GHSA-7589-6fvf-x4pw. Recheck the override when updating Prisma.

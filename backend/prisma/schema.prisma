@@ -1,0 +1,583 @@
+generator client {
+  provider        = "prisma-client-js"
+  previewFeatures = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model allocation {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id    String          @db.Uuid
+  branch_id      String          @db.Uuid
+  line_id        String          @db.Uuid
+  product_id     String          @db.Uuid
+  lot_id         String          @db.Uuid
+  quantity       Decimal         @db.Decimal
+  unit_cost      Decimal         @db.Decimal(18, 2)
+  sale_line      sale_line       @relation(fields: [business_id, branch_id, line_id, product_id], references: [business_id, branch_id, id, product_id], onUpdate: Restrict)
+  lot            lot             @relation(fields: [business_id, branch_id, product_id, lot_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
+  stock_movement stock_movement[]
+
+  @@unique([business_id, branch_id, product_id, lot_id, id])
+  @@unique([line_id, lot_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model app_user {
+  id              String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  login_name      String       @unique
+  password_digest String?
+  active          Boolean      @default(true)
+  membership      membership[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model audit_event {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String             @db.Uuid
+  branch_id         String?            @db.Uuid
+  actor_id          String?            @db.Uuid
+  action            String
+  resource_type     String
+  resource_id       String             @db.Uuid
+  request_id        String             @db.Uuid
+  outcome           String
+  created_at        DateTime           @default(now()) @db.Timestamptz(3)
+  membership        membership?        @relation(fields: [business_id, actor_id], references: [business_id, id], onUpdate: Restrict)
+  branch_assignment branch_assignment? @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  branch            branch?            @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  business          business           @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+
+  @@index([business_id, branch_id, created_at, id], map: "audit_history")
+  @@index([business_id, request_id], map: "audit_request")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model auth_session {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id  String     @db.Uuid
+  member_id    String     @db.Uuid
+  token_digest Bytes      @unique
+  created_at   DateTime   @default(now()) @db.Timestamptz(3)
+  expires_at   DateTime   @db.Timestamptz(3)
+  revoked_at   DateTime?  @db.Timestamptz(3)
+  membership   membership @relation(fields: [business_id, member_id], references: [business_id, id], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model branch {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String              @db.Uuid
+  code              String
+  name              String
+  audit_event       audit_event[]
+  business          business            @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+  branch_assignment branch_assignment[]
+  forecast_result   forecast_result[]
+  inventory_alert   inventory_alert[]
+  lot               lot[]
+  purchase_order    purchase_order[]
+  stock_policy      stock_policy[]
+
+  @@unique([business_id, code])
+  @@unique([business_id, id])
+}
+
+model branch_assignment {
+  id                                                                            String                  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id                                                                   String                  @db.Uuid
+  branch_id                                                                     String                  @db.Uuid
+  member_id                                                                     String                  @db.Uuid
+  audit_event                                                                   audit_event[]
+  branch                                                                        branch                  @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  membership                                                                    membership              @relation(fields: [business_id, member_id], references: [business_id, id], onUpdate: Restrict)
+  goods_receipt                                                                 goods_receipt[]
+  idempotency_record                                                            idempotency_record[]
+  recommendation_review                                                         recommendation_review[]
+  refund                                                                        refund[]
+  return_item_return_item_business_id_branch_id_approved_byTobranch_assignment  return_item[]           @relation("return_item_business_id_branch_id_approved_byTobranch_assignment")
+  return_item_return_item_business_id_branch_id_requested_byTobranch_assignment return_item[]           @relation("return_item_business_id_branch_id_requested_byTobranch_assignment")
+  sale                                                                          sale[]
+  stock_adjustment                                                              stock_adjustment[]
+  stock_count                                                                   stock_count[]
+  stock_movement                                                                stock_movement[]
+
+  @@unique([business_id, branch_id, member_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model business {
+  id           String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  name         String
+  currency     String         @default("INR") @db.VarChar(3)
+  timezone     String         @default("Asia/Kolkata")
+  audit_event  audit_event[]
+  branch       branch[]
+  category     category[]
+  forecast_run forecast_run[]
+  membership   membership[]
+  supplier     supplier[]
+  tax_code     tax_code[]
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model category {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String    @db.Uuid
+  name        String
+  business    business  @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+  product     product[]
+
+  @@unique([business_id, id])
+  @@unique([business_id, name])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model forecast_result {
+  id                     String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id            String                   @db.Uuid
+  branch_id              String                   @db.Uuid
+  run_id                 String                   @db.Uuid
+  product_id             String                   @db.Uuid
+  horizon_days           Int
+  predicted              Decimal                  @db.Decimal
+  lower_bound            Decimal                  @db.Decimal
+  upper_bound            Decimal                  @db.Decimal
+  branch                 branch                   @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  product                product                  @relation(fields: [business_id, product_id], references: [business_id, id], onUpdate: Restrict)
+  forecast_run           forecast_run             @relation(fields: [business_id, run_id], references: [business_id, id], onUpdate: Restrict)
+  reorder_recommendation reorder_recommendation[]
+
+  @@unique([business_id, branch_id, product_id, id])
+  @@unique([run_id, branch_id, product_id, horizon_days])
+  @@index([business_id, branch_id, product_id, horizon_days, run_id], map: "forecast_lookup")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model forecast_run {
+  id              String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id     String            @db.Uuid
+  model_version   String
+  method          String
+  cutoff          DateTime          @db.Date
+  created_at      DateTime          @default(now()) @db.Timestamptz(3)
+  status          String
+  forecast_result forecast_result[]
+  business        business          @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+
+  @@unique([business_id, id])
+}
+
+model goods_receipt {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String            @db.Uuid
+  branch_id         String            @db.Uuid
+  order_id          String            @db.Uuid
+  actor_id          String            @db.Uuid
+  created_at        DateTime          @default(now()) @db.Timestamptz(3)
+  branch_assignment branch_assignment @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  purchase_order    purchase_order    @relation(fields: [business_id, branch_id, order_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+  receipt_item      receipt_item[]
+
+  @@unique([business_id, branch_id, id, order_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+/// This model has constraints using non-default deferring rules and requires additional setup for migrations. Visit https://pris.ly/d/constraint-deferring for more info.
+model idempotency_record {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String            @db.Uuid
+  branch_id         String            @db.Uuid
+  actor_id          String            @db.Uuid
+  operation         String
+  request_key       String            @db.Uuid
+  payload           Json
+  sale_id           String            @db.Uuid
+  created_at        DateTime          @default(now()) @db.Timestamptz(3)
+  branch_assignment branch_assignment @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  sale              sale              @relation(fields: [business_id, branch_id, sale_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, actor_id, operation, request_key])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model inventory_alert {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String    @db.Uuid
+  branch_id   String    @db.Uuid
+  product_id  String    @db.Uuid
+  lot_id      String?   @unique(map: "open_expiry", where: raw("((kind = 'expiry'::text) AND (resolved_at IS NULL))")) @db.Uuid
+  kind        String
+  created_at  DateTime  @default(now()) @db.Timestamptz(3)
+  resolved_at DateTime? @db.Timestamptz(3)
+  branch      branch    @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  lot         lot?      @relation(fields: [business_id, branch_id, product_id, lot_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
+  product     product   @relation(fields: [business_id, product_id], references: [business_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, product_id], map: "open_low_stock", where: raw("((kind = 'low_stock'::text) AND (resolved_at IS NULL))"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model lot {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id      String             @db.Uuid
+  branch_id        String             @db.Uuid
+  product_id       String             @db.Uuid
+  lot_code         String
+  expiry           DateTime?          @db.Date
+  quarantined      Boolean            @default(false)
+  unit_cost        Decimal            @db.Decimal(18, 2)
+  on_hand          Decimal            @default(0) @db.Decimal
+  created_at       DateTime           @default(now()) @db.Timestamptz(3)
+  allocation       allocation[]
+  inventory_alert  inventory_alert[]
+  branch           branch             @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  product          product            @relation(fields: [business_id, product_id], references: [business_id, id], onUpdate: Restrict)
+  receipt_item     receipt_item[]
+  stock_adjustment stock_adjustment[]
+  stock_movement   stock_movement[]
+
+  @@unique([business_id, branch_id, product_id, id])
+  @@unique([business_id, branch_id, product_id, lot_code])
+  @@index([business_id, branch_id, expiry], map: "lot_expiry", where: raw("((expiry IS NOT NULL) AND (on_hand > (0)::numeric))"))
+  @@index([business_id, branch_id, product_id, expiry, id], map: "lot_fefo", where: raw("((on_hand > (0)::numeric) AND (NOT quarantined))"))
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model membership {
+  id                String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String              @db.Uuid
+  user_id           String              @db.Uuid
+  role              String
+  active            Boolean             @default(true)
+  audit_event       audit_event[]
+  auth_session      auth_session[]
+  branch_assignment branch_assignment[]
+  business          business            @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+  app_user          app_user            @relation(fields: [user_id], references: [id], onUpdate: Restrict)
+
+  @@unique([business_id, id])
+  @@unique([business_id, user_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model payment {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String   @db.Uuid
+  branch_id   String   @db.Uuid
+  sale_id     String   @db.Uuid
+  method      String
+  amount      Decimal  @db.Decimal(18, 2)
+  created_at  DateTime @default(now()) @db.Timestamptz(3)
+  sale        sale     @relation(fields: [business_id, branch_id, sale_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model product {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id      String             @db.Uuid
+  category_id      String             @db.Uuid
+  tax_id           String             @db.Uuid
+  sku              String
+  barcode          String?
+  name             String
+  unit             String
+  perishable       Boolean
+  active           Boolean            @default(true)
+  unit_price       Decimal            @db.Decimal(18, 2)
+  forecast_result  forecast_result[]
+  inventory_alert  inventory_alert[]
+  lot              lot[]
+  category         category           @relation(fields: [business_id, category_id], references: [business_id, id], onUpdate: Restrict)
+  tax_code         tax_code           @relation(fields: [business_id, tax_id], references: [business_id, id], onUpdate: Restrict)
+  sale_line        sale_line[]
+  stock_policy     stock_policy[]
+  supplier_product supplier_product[]
+
+  @@unique([business_id, barcode])
+  @@unique([business_id, id])
+  @@unique([business_id, sku])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model purchase_item {
+  id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id      String           @db.Uuid
+  branch_id        String           @db.Uuid
+  order_id         String           @db.Uuid
+  supplier_id      String           @db.Uuid
+  product_id       String           @db.Uuid
+  quantity         Decimal          @db.Decimal
+  unit_cost        Decimal          @db.Decimal(18, 2)
+  purchase_order   purchase_order   @relation(fields: [business_id, branch_id, order_id, supplier_id], references: [business_id, branch_id, id, supplier_id], onUpdate: Restrict)
+  supplier_product supplier_product @relation(fields: [business_id, supplier_id, product_id], references: [business_id, supplier_id, product_id], onUpdate: Restrict)
+  receipt_item     receipt_item[]
+
+  @@unique([business_id, branch_id, order_id, id, product_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model purchase_order {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id   String          @db.Uuid
+  branch_id     String          @db.Uuid
+  supplier_id   String          @db.Uuid
+  status        String
+  created_at    DateTime        @default(now()) @db.Timestamptz(3)
+  goods_receipt goods_receipt[]
+  purchase_item purchase_item[]
+  branch        branch          @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  supplier      supplier        @relation(fields: [business_id, supplier_id], references: [business_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, id])
+  @@unique([business_id, branch_id, id, supplier_id])
+  @@index([business_id, branch_id, status, created_at], map: "purchase_order_queue")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model receipt_item {
+  id             String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id    String          @db.Uuid
+  branch_id      String          @db.Uuid
+  receipt_id     String          @db.Uuid
+  order_id       String          @db.Uuid
+  order_item_id  String          @db.Uuid
+  product_id     String          @db.Uuid
+  lot_id         String          @db.Uuid
+  quantity       Decimal         @db.Decimal
+  unit_cost      Decimal         @db.Decimal(18, 2)
+  purchase_item  purchase_item   @relation(fields: [business_id, branch_id, order_id, order_item_id, product_id], references: [business_id, branch_id, order_id, id, product_id], onUpdate: Restrict)
+  lot            lot             @relation(fields: [business_id, branch_id, product_id, lot_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
+  goods_receipt  goods_receipt   @relation(fields: [business_id, branch_id, receipt_id, order_id], references: [business_id, branch_id, id, order_id], onUpdate: Restrict)
+  stock_movement stock_movement[]
+
+  @@unique([business_id, branch_id, product_id, lot_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model recommendation_review {
+  id                     String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id            String                 @db.Uuid
+  branch_id              String                 @db.Uuid
+  recommendation_id      String                 @unique @db.Uuid
+  actor_id               String                 @db.Uuid
+  decision               String
+  created_at             DateTime               @default(now()) @db.Timestamptz(3)
+  branch_assignment      branch_assignment      @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  reorder_recommendation reorder_recommendation @relation(fields: [business_id, branch_id, recommendation_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model refund {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String            @db.Uuid
+  branch_id         String            @db.Uuid
+  return_id         String            @db.Uuid
+  actor_id          String            @db.Uuid
+  amount            Decimal           @db.Decimal(18, 2)
+  created_at        DateTime          @default(now()) @db.Timestamptz(3)
+  branch_assignment branch_assignment @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  return_item       return_item       @relation(fields: [business_id, branch_id, return_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model reorder_recommendation {
+  id                    String                 @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id           String                 @db.Uuid
+  branch_id             String                 @db.Uuid
+  forecast_id           String                 @db.Uuid
+  product_id            String                 @db.Uuid
+  quantity              Decimal                @db.Decimal
+  inputs                Json
+  created_at            DateTime               @default(now()) @db.Timestamptz(3)
+  recommendation_review recommendation_review[]
+  forecast_result       forecast_result        @relation(fields: [business_id, branch_id, product_id, forecast_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, id])
+  @@index([business_id, branch_id, created_at], map: "reorder_queue")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model return_item {
+  id                                                                                  String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id                                                                         String             @db.Uuid
+  branch_id                                                                           String             @db.Uuid
+  line_id                                                                             String             @db.Uuid
+  product_id                                                                          String             @db.Uuid
+  requested_by                                                                        String             @db.Uuid
+  approved_by                                                                         String?            @db.Uuid
+  quantity                                                                            Decimal            @db.Decimal
+  status                                                                              String
+  disposition                                                                         String
+  created_at                                                                          DateTime           @default(now()) @db.Timestamptz(3)
+  refund                                                                              refund[]
+  branch_assignment_return_item_business_id_branch_id_approved_byTobranch_assignment  branch_assignment? @relation("return_item_business_id_branch_id_approved_byTobranch_assignment", fields: [business_id, branch_id, approved_by], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  sale_line                                                                           sale_line          @relation(fields: [business_id, branch_id, line_id, product_id], references: [business_id, branch_id, id, product_id], onUpdate: Restrict)
+  branch_assignment_return_item_business_id_branch_id_requested_byTobranch_assignment branch_assignment  @relation("return_item_business_id_branch_id_requested_byTobranch_assignment", fields: [business_id, branch_id, requested_by], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model role_permission {
+  id         String @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  role       String
+  permission String
+
+  @@unique([role, permission])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sale {
+  id                 String               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id        String               @db.Uuid
+  branch_id          String               @db.Uuid
+  actor_id           String               @db.Uuid
+  currency           String               @db.VarChar(3)
+  created_at         DateTime             @default(now()) @db.Timestamptz(3)
+  idempotency_record idempotency_record[]
+  payment            payment[]
+  branch_assignment  branch_assignment    @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  sale_line          sale_line[]
+
+  @@unique([business_id, branch_id, id])
+  @@index([business_id, branch_id, created_at, id], map: "sale_period")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model sale_line {
+  id          String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String        @db.Uuid
+  branch_id   String        @db.Uuid
+  sale_id     String        @db.Uuid
+  product_id  String        @db.Uuid
+  quantity    Decimal       @db.Decimal
+  unit_price  Decimal       @db.Decimal(18, 2)
+  rate        Decimal       @db.Decimal(7, 4)
+  discount    Decimal       @db.Decimal(18, 2)
+  net         Decimal       @db.Decimal(18, 2)
+  tax         Decimal       @db.Decimal(18, 2)
+  allocation  allocation[]
+  return_item return_item[]
+  sale        sale          @relation(fields: [business_id, branch_id, sale_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+  product     product       @relation(fields: [business_id, product_id], references: [business_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, id, product_id])
+  @@index([business_id, branch_id, sale_id], map: "sale_line_header")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_adjustment {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String            @db.Uuid
+  branch_id         String            @db.Uuid
+  count_id          String?           @db.Uuid
+  actor_id          String            @db.Uuid
+  product_id        String            @db.Uuid
+  lot_id            String            @db.Uuid
+  observed          Decimal           @db.Decimal
+  expected          Decimal           @db.Decimal
+  reason            String
+  created_at        DateTime          @default(now()) @db.Timestamptz(3)
+  branch_assignment branch_assignment @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  stock_count       stock_count?      @relation(fields: [business_id, branch_id, count_id], references: [business_id, branch_id, id], onUpdate: Restrict)
+  lot               lot               @relation(fields: [business_id, branch_id, product_id, lot_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
+  stock_movement    stock_movement[]
+
+  @@unique([business_id, branch_id, product_id, lot_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_count {
+  id                String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String             @db.Uuid
+  branch_id         String             @db.Uuid
+  actor_id          String             @db.Uuid
+  status            String
+  created_at        DateTime           @default(now()) @db.Timestamptz(3)
+  stock_adjustment  stock_adjustment[]
+  branch_assignment branch_assignment  @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_movement {
+  id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id       String            @db.Uuid
+  branch_id         String            @db.Uuid
+  product_id        String            @db.Uuid
+  lot_id            String            @db.Uuid
+  actor_id          String            @db.Uuid
+  allocation_id     String?           @unique @db.Uuid
+  adjustment_id     String?           @unique @db.Uuid
+  receipt_item_id   String?           @unique @db.Uuid
+  kind              String
+  delta             Decimal           @db.Decimal
+  created_at        DateTime          @default(now()) @db.Timestamptz(3)
+  branch_assignment branch_assignment @relation(fields: [business_id, branch_id, actor_id], references: [business_id, branch_id, member_id], onUpdate: Restrict)
+  stock_adjustment  stock_adjustment? @relation(fields: [business_id, branch_id, product_id, lot_id, adjustment_id], references: [business_id, branch_id, product_id, lot_id, id], onUpdate: Restrict)
+  allocation        allocation?       @relation(fields: [business_id, branch_id, product_id, lot_id, allocation_id], references: [business_id, branch_id, product_id, lot_id, id], onUpdate: Restrict)
+  lot               lot               @relation(fields: [business_id, branch_id, product_id, lot_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
+  receipt_item      receipt_item?     @relation(fields: [business_id, branch_id, product_id, lot_id, receipt_item_id], references: [business_id, branch_id, product_id, lot_id, id], onUpdate: Restrict)
+
+  @@index([business_id, branch_id, product_id, created_at, id], map: "movement_history")
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model stock_policy {
+  id                  String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id         String  @db.Uuid
+  branch_id           String  @db.Uuid
+  product_id          String  @db.Uuid
+  reorder_point       Decimal @db.Decimal
+  expiry_warning_days Int
+  branch              branch  @relation(fields: [business_id, branch_id], references: [business_id, id], onUpdate: Restrict)
+  product             product @relation(fields: [business_id, product_id], references: [business_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, branch_id, product_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model supplier {
+  id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id      String             @db.Uuid
+  name             String
+  active           Boolean            @default(true)
+  purchase_order   purchase_order[]
+  business         business           @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+  supplier_product supplier_product[]
+
+  @@unique([business_id, id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model supplier_product {
+  id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id   String          @db.Uuid
+  supplier_id   String          @db.Uuid
+  product_id    String          @db.Uuid
+  pack_qty      Decimal         @db.Decimal
+  lead_days     Int?
+  purchase_item purchase_item[]
+  product       product         @relation(fields: [business_id, product_id], references: [business_id, id], onUpdate: Restrict)
+  supplier      supplier        @relation(fields: [business_id, supplier_id], references: [business_id, id], onUpdate: Restrict)
+
+  @@unique([business_id, supplier_id, product_id])
+}
+
+/// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
+model tax_code {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  business_id String    @db.Uuid
+  code        String
+  rate        Decimal   @db.Decimal(7, 4)
+  product     product[]
+  business    business  @relation(fields: [business_id], references: [id], onUpdate: Restrict)
+
+  @@unique([business_id, code])
+  @@unique([business_id, id])
+}

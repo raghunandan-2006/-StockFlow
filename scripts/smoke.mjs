@@ -58,6 +58,7 @@ try {
     NODE_ENV: "production",
     LOG_LEVEL: "silent",
     CORS_ORIGINS: "",
+    DATABASE_URL: "",
   });
   await waitFor(api, apiOrigin + "/health/live");
   await checkHealth(apiOrigin);

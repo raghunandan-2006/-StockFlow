@@ -28,6 +28,21 @@ describe("foundation HTTP contract", () => {
       dependencies: { database: "not_configured" },
     });
   });
+  it("returns ready only when the database probe succeeds", async () => {
+    const config = readConfig({ LOG_LEVEL: "silent" });
+    const healthy = createApp(config, undefined, async () => "ready");
+    const ready = await request(healthy).get("/health/ready").expect(200);
+    expect(ready.body).toEqual({ status: "ready", dependencies: { database: "ready" } });
+    const failed = createApp(config, undefined, async () => {
+      throw new Error("synthetic detail");
+    });
+    const unavailable = await request(failed).get("/health/ready").expect(503);
+    expect(unavailable.body).toEqual({
+      status: "not_ready",
+      dependencies: { database: "unavailable" },
+    });
+    await request(failed).get("/health/live").expect(200);
+  });
   it("assigns a new server request ID even when the caller sends its own", async () => {
     const a = await request(app).get("/health/live").set("X-Request-ID", "synthetic");
     const b = await request(app).get("/unknown").expect(404);
@@ -115,7 +130,16 @@ describe("runtime configuration", () => {
     { NODE_ENV: "production", CORS_ORIGINS: "http://retail.example" },
     { CORS_ORIGINS: "https://retail.example/path" },
     { CORS_ORIGINS: "https://user@retail.example" },
+    { DATABASE_URL: "postgresql://db.example/stockflow" },
+    { DATABASE_URL: "postgresql://api@db.example/stockflow?sslmode=disable" },
+    { NODE_ENV: "production", DATABASE_URL: "postgresql://api@localhost/stockflow" },
+    { DATABASE_URL: "postgresql://api@localhost/stockflow?sslmode=bogus" },
+    { DATABASE_URL: "postgresql://api@localhost/stockflow?options=injected" },
   ])("rejects invalid configuration %#", (env) => {
     expect(() => readConfig(env)).toThrow(/Invalid/);
+  });
+  it("accepts verified TLS for remote PostgreSQL", () => {
+    const url = "postgresql://api@db.example/stockflow?sslmode=verify-full";
+    expect(readConfig({ NODE_ENV: "production", DATABASE_URL: url }).databaseUrl).toBe(url);
   });
 });

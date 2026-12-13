@@ -29,3 +29,12 @@ Resolve role and unit assumptions before schema freeze, finance policy before ch
 | D08 Database readiness contract | Return 503 with `database: not_configured` until a bounded database and schema check exists. Liveness reports the HTTP process independently. The landing screen checks liveness on demand. |
 | D09 Public environment and HTTP boundaries | Embed only the public workspace label. Proxy health requests locally and use same-origin paths in the bundle. Allow explicit canonical CORS origins, require HTTPS entries in production, and generate request IDs server-side. Log method, status and request ID. Exclude user-controlled bodies, URLs and headers. |
 | D10 Offline ML bootstrap | Pin hashed Windows wheels and test imports independently from the JS workspaces. Add platform-specific locks when another execution target is approved. F17–F18 evaluation requires a later data increment. |
+
+## Phase 2 database conventions
+
+| Decision | Implementation boundary |
+|---|---|
+| D11 Business and branch scope | UUID keys identify records. Composite foreign keys carry business and branch through assignments, stock, postings and audit. The schema accommodates multiple branches. Transfers and multi-location user workflows remain future scope. |
+| D12 Quantities, money and time | Each SKU uses whole units or kilograms with up to three decimal places. Store money and unit costs as exact two-decimal values and snapshot prices, rates and allocation costs on sale. Business defaults are INR and Asia/Kolkata. Timestamps represent instants and expiry is a business-local date. The printed expiry date is the first unsellable day. |
+| D13 Database access and posting | Use a direct schema-owner connection for Prisma migrations and a separate limited API login. The trusted server supplies the authenticated actor to the posting function. A sale request key is scoped by business, branch, actor and operation. Select eligible lots by expiry, then ID, and post the allocation, movement, balance and audit in one transaction. |
+| D14 Phase boundaries | Phase 2 verifies these storage conventions with synthetic records. Phase 3 owns the session lifecycle, employee administration, application permission matrix and last-owner protection. The master feature checklist remains the release contract. |

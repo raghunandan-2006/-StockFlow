@@ -2,10 +2,12 @@ import { createServer } from "node:http";
 import { createApp } from "./app.ts";
 import { readConfig } from "./config.ts";
 import { createLogger } from "./logger.ts";
+import { openDatabase } from "./database.ts";
 
 const config = readConfig(process.env);
 const logger = createLogger(config.level);
-const server = createServer(createApp(config, logger));
+const database = openDatabase(config.databaseUrl);
+const server = createServer(createApp(config, logger, database.probe));
 server.on("error", () => {
   logger.error("HTTP listener failed");
   process.exitCode = 1;
@@ -21,8 +23,15 @@ function shutdown() {
   logger.info("Stopping HTTP listener");
   const deadline = setTimeout(() => server.closeAllConnections(), 10_000);
   deadline.unref();
-  server.close((err) => {
-    clearTimeout(deadline);
+  server.close(async (err) => {
+    try {
+      await database.close();
+    } catch {
+      logger.error("Database shutdown failed");
+      process.exitCode = 1;
+    } finally {
+      clearTimeout(deadline);
+    }
     if (err) process.exitCode = 1;
   });
 }

@@ -12,6 +12,11 @@
     "npm": "12.0.1"
   },
   "packageManager": "npm@12.0.1",
+  "overrides": {
+    "@prisma/config": {
+      "effect": "3.22.6"
+    }
+  },
   "scripts": {
     "dev:frontend": "npm run dev -w frontend",
     "dev:backend": "npm run dev -w backend",
@@ -21,7 +26,8 @@
     "format:check": "prettier --check frontend backend scripts tests *.json *.mjs .github/workflows",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
-    "test:smoke": "node scripts/smoke.mjs"
+    "test:smoke": "node scripts/smoke.mjs",
+    "test:db": "node backend/scripts/verify-db.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

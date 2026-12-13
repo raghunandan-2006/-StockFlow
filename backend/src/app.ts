@@ -4,8 +4,13 @@ import express, { type ErrorRequestHandler } from "express";
 import helmet from "helmet";
 import type { Config } from "./config.ts";
 import { createLogger } from "./logger.ts";
+import type { DatabaseState } from "./database.ts";
 
-export function createApp(config: Config, logger = createLogger(config.level)) {
+export function createApp(
+  config: Config,
+  logger = createLogger(config.level),
+  probe: () => Promise<DatabaseState> = async () => "not_configured",
+) {
   const app = express();
   app.disable("x-powered-by");
   app.use(helmet());
@@ -34,10 +39,12 @@ export function createApp(config: Config, logger = createLogger(config.level)) {
   app.get("/health/live", (_req, res) => {
     res.json({ status: "live" });
   });
-  app.get("/health/ready", (_req, res) => {
+  app.get("/health/ready", async (_req, res) => {
+    const database = await probe().catch(() => "unavailable");
+    const ready = database === "ready";
     res
-      .status(503)
-      .json({ status: "not_ready", dependencies: { database: "not_configured" } });
+      .status(ready ? 200 : 503)
+      .json({ status: ready ? "ready" : "not_ready", dependencies: { database } });
   });
   app.use((_req, res) => {
     res.status(404).json({ error: "not_found", requestId: res.locals.requestId });

@@ -8,18 +8,28 @@
     "build": "tsc -p tsconfig.build.json",
     "start": "node --env-file-if-exists=.env dist/server.js",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run"
+    "test": "vitest run --dir test",
+    "db:generate": "prisma generate",
+    "db:deploy": "prisma migrate deploy",
+    "db:status": "prisma migrate status",
+    "db:seed": "node --env-file-if-exists=.env.test scripts/seed.mjs",
+    "test:db": "node --env-file-if-exists=.env.test --test db-test/foundation.test.mjs"
   },
   "dependencies": {
-    "express": "5.3.0",
+    "@prisma/adapter-pg": "7.10.1",
+    "@prisma/client": "7.10.1",
     "cors": "2.8.6",
+    "express": "5.3.0",
     "helmet": "8.3.1",
+    "pg": "8.23.1",
     "pino": "10.4.0"
   },
   "devDependencies": {
-    "@types/express": "5.0.6",
     "@types/cors": "2.8.19",
-    "supertest": "7.3.2",
-    "@types/supertest": "7.2.1"
+    "@types/express": "5.0.6",
+    "@types/pg": "8.23.1",
+    "@types/supertest": "7.2.1",
+    "prisma": "7.10.1",
+    "supertest": "7.3.2"
   }
 }

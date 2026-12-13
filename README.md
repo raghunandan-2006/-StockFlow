@@ -8,11 +8,12 @@ Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the reposito
 
 ```powershell
 npm.cmd ci --engine-strict --strict-peer-deps --ignore-scripts
+npm.cmd run db:generate -w backend
 ```
 
 Run `npm.cmd run dev:backend` and `npm.cmd run dev:frontend` in separate terminals. Open `http://127.0.0.1:5173` and select **Check connection** to query the API through the development proxy. Stop each server with Ctrl+C. Defaults work without environment files. To customize them, copy the relevant workspace's `.env.example` to `.env`. When changing the API port, update the frontend's `DEV_API_ORIGIN` as well. Only `PUBLIC_WORKSPACE_NAME` is embedded from the environment. Treat its value as public.
 
-The API listens at `http://127.0.0.1:3000`. A running process returns HTTP 200 at `/health/live`. Readiness returns HTTP 503 with database status `not_configured` until a later increment implements a database probe. Production hosting will need to route both health paths to the API under the frontend origin.
+The API listens at `http://127.0.0.1:3000`. A running process returns HTTP 200 at `/health/live`. A compatible database returns HTTP 200 at `/health/ready`. An absent connection setting returns HTTP 503 with `not_configured`. Connection, permission and schema-version failures return HTTP 503 with `unavailable`. Production hosting will need to route both health paths to the API under the frontend origin.
 
 ```powershell
 python -m venv ml/.venv
@@ -31,10 +32,13 @@ npm.cmd run typecheck
 npm.cmd test
 npm.cmd run build
 npm.cmd run test:smoke
+npm.cmd run test:db
 npm.cmd audit
 ```
 
 The smoke command starts the built backend and the Vite development server on temporary loopback ports, checks both health routes directly and through the proxy, and stops both processes. Use `npm.cmd start -w backend` to start the compiled API separately after a build.
+
+The database check uses Docker and a fresh PostgreSQL instance with labeled synthetic data. Setup, credentials and migration instructions are in the [database guide](infrastructure/README.md).
 
 | Directory | Contents |
 |---|---|

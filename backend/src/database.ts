@@ -1,0 +1,76 @@
+import { PrismaPg } from "@prisma/adapter-pg";
+import { PrismaClient } from "@prisma/client";
+
+export type DatabaseState = "ready" | "unavailable" | "not_configured";
+
+export function databaseUrl(value: string | undefined, production: boolean) {
+  if (!value) return undefined;
+  const url = URL.canParse(value) ? new URL(value) : null;
+  const local = url && ["localhost", "127.0.0.1", "[::1]"].includes(url.hostname);
+  const sslmode = url?.searchParams.get("sslmode");
+  if (
+    !url ||
+    !["postgres:", "postgresql:"].includes(url.protocol) ||
+    !url.hostname ||
+    !url.username ||
+    url.pathname.length < 2 ||
+    url.hash ||
+    [...url.searchParams.keys()].some((key) => key !== "sslmode") ||
+    url.searchParams.getAll("sslmode").length > 1 ||
+    (sslmode != null && !["disable", "verify-full"].includes(sslmode)) ||
+    ((!local || production) && sslmode !== "verify-full")
+  ) {
+    throw new Error("Invalid DATABASE_URL");
+  }
+  return value;
+}
+
+export function openDatabase(url: string | undefined) {
+  const client = url
+    ? new PrismaClient({
+        adapter: new PrismaPg({
+          connectionString: url,
+          max: 5,
+          connectionTimeoutMillis: 1200,
+          idleTimeoutMillis: 10000,
+          statement_timeout: 1500,
+          query_timeout: 1800,
+          application_name: "stockflow-api",
+        }),
+      })
+    : undefined;
+  // Share one in-flight probe during an outage to avoid queueing repeated health queries.
+  let pending: Promise<DatabaseState> | undefined;
+  async function probe(): Promise<DatabaseState> {
+    if (!client) return "not_configured";
+    if (!pending) {
+      pending = client.$queryRaw<
+        { version: number }[]
+      >`SELECT public.stockflow_schema_version() AS version`
+        .then((rows) =>
+          rows[0]?.version === 3 ? ("ready" as const) : ("unavailable" as const),
+        )
+        .catch(() => "unavailable" as const)
+        .finally(() => {
+          pending = undefined;
+        });
+    }
+    let timeout: NodeJS.Timeout | undefined;
+    try {
+      return await Promise.race([
+        pending,
+        new Promise<DatabaseState>((resolve) => {
+          timeout = setTimeout(() => resolve("unavailable"), 2200);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timeout);
+    }
+  }
+  return {
+    probe,
+    async close() {
+      await client?.$disconnect();
+    },
+  };
+}
