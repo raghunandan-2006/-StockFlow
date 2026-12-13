@@ -1,6 +1,49 @@
 # StockFlow
 
-Engineering blueprint for a supermarket inventory and demand-planning platform. A cashier records a sale, a manager can trace the units back to receiving lots, and an owner can see margin and projected replenishment needs. Phase 0 contains plans, not a runnable application.
+StockFlow is a supermarket inventory and demand-planning platform in development. The Phase 1C foundation provides a retail landing screen, an HTTP health API and an isolated Python environment. The blueprint describes the planned receiving, checkout and forecasting workflows.
+
+## Run locally on Windows
+
+Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.
+
+```powershell
+npm.cmd ci --engine-strict --strict-peer-deps --ignore-scripts
+```
+
+Run `npm.cmd run dev:backend` and `npm.cmd run dev:frontend` in separate terminals. Open `http://127.0.0.1:5173` and select **Check connection** to query the API through the development proxy. Stop each server with Ctrl+C. Defaults work without environment files. To customize them, copy the relevant workspace's `.env.example` to `.env`. When changing the API port, update the frontend's `DEV_API_ORIGIN` as well. Only `PUBLIC_WORKSPACE_NAME` is embedded from the environment. Treat its value as public.
+
+The API listens at `http://127.0.0.1:3000`. A running process returns HTTP 200 at `/health/live`. Readiness returns HTTP 503 with database status `not_configured` until a later increment implements a database probe. Production hosting will need to route both health paths to the API under the frontend origin.
+
+```powershell
+python -m venv ml/.venv
+ml/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r ml/bootstrap.lock
+ml/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r ml/requirements-win.lock
+ml/.venv/Scripts/python -m pip check
+ml/.venv/Scripts/python -m pytest -q ml/tests
+```
+
+## Verify the foundation
+
+```powershell
+npm.cmd run lint
+npm.cmd run format:check
+npm.cmd run typecheck
+npm.cmd test
+npm.cmd run build
+npm.cmd run test:smoke
+npm.cmd audit
+```
+
+The smoke command starts the built backend and the Vite development server on temporary loopback ports, checks both health routes directly and through the proxy, and stops both processes. Use `npm.cmd start -w backend` to start the compiled API separately after a build.
+
+| Directory | Contents |
+|---|---|
+| `frontend/` | React entry point, landing screen, connection check, styles and DOM tests |
+| `backend/` | Validated configuration, HTTP application, listener, structured logging and integration tests |
+| `ml/` | Windows wheel locks, five offline job namespaces and runtime tests |
+| `infrastructure/` | Local routing and infrastructure scope |
+| `scripts/`, `tests/` | Local startup probe and shared HTTP assertions |
+| `docs/`, `.github/workflows/` | Engineering plans, verification evidence and foundation CI |
 
 | Read | Purpose |
 |---|---|
@@ -11,7 +54,7 @@ Engineering blueprint for a supermarket inventory and demand-planning platform. 
 | [Testing strategy](docs/TESTING_STRATEGY.md) | Evidence and release gates |
 | [Roadmap](docs/DEVELOPMENT_ROADMAP.md) | Delivery sequence and approvals |
 | [Decisions](docs/DECISIONS.md) | Assumptions, risks and open questions |
-| [Progress](docs/PROGRESS.md) | Actual workspace inspection and Phase 0 status |
+| [Progress](docs/PROGRESS.md) | Workspace history, phase evidence and outstanding checks |
 | [Engineering agreement](AGENTS.md) | Rules for future contributors |
 
-No setup or deployment is necessary to review this phase. Start with the permission matrix and the checkout transaction design; these constrain the rest of the build.
+Start design reviews with the permission matrix and the checkout transaction design.

@@ -1,0 +1,62 @@
+import { randomUUID } from "node:crypto";
+import cors from "cors";
+import express, { type ErrorRequestHandler } from "express";
+import helmet from "helmet";
+import type { Config } from "./config.ts";
+import { createLogger } from "./logger.ts";
+
+export function createApp(config: Config, logger = createLogger(config.level)) {
+  const app = express();
+  app.disable("x-powered-by");
+  app.use(helmet());
+  app.use((req, res, next) => {
+    const requestId = randomUUID();
+    res.locals.requestId = requestId;
+    res.set({ "X-Request-ID": requestId, "Cache-Control": "no-store" });
+    res.once("finish", () => {
+      logger.info(
+        { requestId, status: res.statusCode, method: req.method },
+        "Request completed",
+      );
+    });
+    next();
+  });
+  app.use(
+    cors({
+      origin: Array.from(config.origins),
+      methods: ["GET", "HEAD"],
+      allowedHeaders: ["Accept"],
+      exposedHeaders: ["X-Request-ID"],
+      credentials: false,
+    }),
+  );
+  app.use(express.json({ limit: "16kb" }));
+  app.get("/health/live", (_req, res) => {
+    res.json({ status: "live" });
+  });
+  app.get("/health/ready", (_req, res) => {
+    res
+      .status(503)
+      .json({ status: "not_ready", dependencies: { database: "not_configured" } });
+  });
+  app.use((_req, res) => {
+    res.status(404).json({ error: "not_found", requestId: res.locals.requestId });
+  });
+  const handleError: ErrorRequestHandler = (err, _req, res, next) => {
+    if (res.headersSent) return next(err);
+    const status = err?.status;
+    const clientError = Number.isInteger(status) && status >= 400 && status < 500;
+    const code =
+      status === 413
+        ? "payload_too_large"
+        : clientError
+          ? "invalid_request"
+          : "internal_error";
+    if (!clientError) logger.error({ requestId: res.locals.requestId }, "Request failed");
+    res
+      .status(clientError ? status : 500)
+      .json({ error: code, requestId: res.locals.requestId });
+  };
+  app.use(handleError);
+  return app;
+}

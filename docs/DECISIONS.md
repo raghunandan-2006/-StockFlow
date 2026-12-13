@@ -20,3 +20,12 @@ Status: proposed defaults for review, not implemented commitments.
 - Operator: confirm region, budget, log/audit retention, availability and recovery targets. Free-tier sleep, connection limits and backup gaps require validation; no paid provisioning authorized.
 
 Resolve role and unit assumptions before schema freeze, finance policy before checkout, retention before collecting real records, and hosting/recovery before production. Architectural risks and verification owners: backend lead owns lock contention and ledger drift tests; data lead owns leakage and intermittent-demand evaluation; operator owns backup, restore and pool sizing; security lead owns role drift and secret handling.
+
+## Phase 1C decisions in effect
+
+| Decision | Rationale and boundary |
+|---|---|
+| D07 Two private npm workspaces with one lockfile | Share compiler, formatter, lint and test tools. Keep browser and server dependencies in their owning manifests. Use Node's TypeScript support for development and compile the server for startup from `dist/`. |
+| D08 Database readiness contract | Return 503 with `database: not_configured` until a bounded database and schema check exists. Liveness reports the HTTP process independently. The landing screen checks liveness on demand. |
+| D09 Public environment and HTTP boundaries | Embed only the public workspace label. Proxy health requests locally and use same-origin paths in the bundle. Allow explicit canonical CORS origins, require HTTPS entries in production, and generate request IDs server-side. Log method, status and request ID. Exclude user-controlled bodies, URLs and headers. |
+| D10 Offline ML bootstrap | Pin hashed Windows wheels and test imports independently from the JS workspaces. Add platform-specific locks when another execution target is approved. F17–F18 evaluation requires a later data increment. |

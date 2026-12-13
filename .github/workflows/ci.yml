@@ -1,0 +1,40 @@
+name: Foundation
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  javascript:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+          cache: npm
+      - run: npm install --global npm@12.0.1 --ignore-scripts
+      - run: npm ci --engine-strict --strict-peer-deps --ignore-scripts
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
+      - run: npm run test:smoke
+      - run: npm audit --audit-level=high
+  ml:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version-file: .python-version
+      - run: python -m venv ml/.venv
+      - run: "ml/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r ml/bootstrap.lock"
+      - run: "ml/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r ml/requirements-win.lock"
+      - run: ml/.venv/Scripts/python -m pip check
+      - run: ml/.venv/Scripts/python -m pytest -q ml/tests

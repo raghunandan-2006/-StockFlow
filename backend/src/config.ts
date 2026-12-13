@@ -1,0 +1,31 @@
+import { isIP } from "node:net";
+
+export function readConfig(env: NodeJS.ProcessEnv) {
+  const mode = env.NODE_ENV ?? "development";
+  if (!["development", "test", "production"].includes(mode))
+    throw new Error("Invalid NODE_ENV");
+  const host = env.HOST ?? "127.0.0.1";
+  if (host !== "localhost" && !isIP(host)) throw new Error("Invalid HOST");
+  const rawPort = env.PORT ?? "3000";
+  const port = Number(rawPort);
+  if (!/^\d+$/.test(rawPort) || port < 1 || port > 65535) throw new Error("Invalid PORT");
+  const level = env.LOG_LEVEL ?? "info";
+  if (!["silent", "fatal", "error", "warn", "info", "debug", "trace"].includes(level))
+    throw new Error("Invalid LOG_LEVEL");
+  const origins = new Set<string>();
+  for (const entry of env.CORS_ORIGINS?.trim() ? env.CORS_ORIGINS.split(",") : []) {
+    const origin = entry.trim();
+    const url = URL.canParse(origin) ? new URL(origin) : undefined;
+    if (
+      !url ||
+      url.origin !== origin ||
+      !["http:", "https:"].includes(url.protocol) ||
+      (mode === "production" && url.protocol !== "https:")
+    )
+      throw new Error("Invalid CORS_ORIGINS");
+    origins.add(origin);
+  }
+  return { host, port, level, origins };
+}
+
+export type Config = ReturnType<typeof readConfig>;

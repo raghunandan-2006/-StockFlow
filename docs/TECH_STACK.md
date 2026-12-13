@@ -12,3 +12,18 @@
 | Vitest, Supertest, Playwright, Pytest, k6 | Keep by test layer, introduce at the phase that needs them. | Use PostgreSQL rather than SQLite for race tests; load tests run only on approved environments. |
 
 Cost drivers: managed database storage, active compute, backups and network; always-on API, scheduled job minutes, logs and CI artifacts. Free allowances, sleep behavior and restore windows vary. At deployment review, estimate against actual catalog size, traffic, retention and regional pricing; cap resources and set budget alerts. No quote, free-production guarantee or cloud allocation is assumed.
+
+## Phase 1C installed foundation
+
+| Group | Direct dependencies verified with `npm ls --depth=0` or the virtual environment |
+|---|---|
+| Frontend | react 19.3.1, react-dom 19.3.1, vite 8.4.2, @vitejs/plugin-react 6.3.1, tailwindcss 4.3.5, @tailwindcss/vite 4.3.5 |
+| Frontend tests and types | jsdom 29.1.1, @testing-library/dom 10.4.2, @testing-library/react 16.3.3, @types/react 19.3.3, @types/react-dom 19.3.0 |
+| Backend | express 5.3.0, helmet 8.3.1, cors 2.8.6, pino 10.4.0 |
+| Backend tests and types | supertest 7.3.2, @types/supertest 7.2.1, @types/express 5.0.6, @types/cors 2.8.19 |
+| Shared JS tools | typescript 5.9.3, vitest 4.1.12, eslint 10.17.0, @eslint/js 10.0.1, typescript-eslint 8.75.0, globals 17.15.0, prettier 3.10.2, @types/node 26.6.12 |
+| Windows x64 ML environment | CPython 3.14.5, pip 26.3, numpy 2.5.5, pandas 3.1.2, scikit-learn 1.10.0, pytest 9.2.0 |
+
+Node 26.15.0 LTS and npm 12.0.1 match the verified workstation. Registry metadata for the selected Vite and React plugin requires Node 20.19 on the 20.x line or at least 22.12. Vitest 4 accepts Vite 8, and Tailwind's Vite plugin accepts the same major. React DOM's peer range accepts the pinned React release. The TypeScript ESLint integration accepts TypeScript 5.9 and ESLint 10. The reviewed ESLint 9 releases were deprecated. Strict engine and peer resolution passed for the full locked tree.
+
+Python's wheel-only resolver selected native CPython 3.14 Windows x64 wheels for the numerical stack. The installation and import tests cover this platform. A Linux ML worker will need its own tested wheel lock. Project setup uses an isolated environment and pins bootstrap pip separately from job dependencies.
