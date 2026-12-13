@@ -1,5 +1,35 @@
 # Security design and assurance
 
+## Implemented identity controls · F01–F03, F21
+
+See [the operator and API guide](IDENTITY.md) and decisions D15–D17. Use HTTPS for the whole site and serve static pages with a restrictive CSP and frame protections. Express headers cover the API. The production cookie is host-only, Secure, HttpOnly and SameSite=Lax with path /. Its 32 random bytes come from Node crypto. PostgreSQL stores a SHA-256 digest. A separate domain-prefixed SHA-256 value binds the CSRF header to the current anonymous or authenticated cookie. An exact browser Origin is mandatory. Rotation and login replace tokens. The server rejects idle sessions after 30 minutes and all sessions after eight hours, including rotated ones. Password, role, assignment and activation changes require fresh login.
+
+Passwords use the [OWASP Argon2id baseline](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) with a 16-byte salt, 19 MiB, two passes, one lane and a 32-byte result. Use 15–128 Unicode code points, at least five distinct characters and avoid common patterns. Unknown accounts still incur a derivation. Login failures use the same status and body shape. The application uses local checks only. Breached-password screening, timing analysis and production cost tuning remain open. [Reset guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) informs the 256-bit, 15-minute handoff codes. Only digests persist.
+
+PostgreSQL counts credential attempts, including successes, across instances. A 15-minute window permits 10 attempts per login, 10 per reauthenticating member and 90 per socket IP. At each threshold a five-second wait begins and doubles after subsequent allowed attempts up to 320 seconds. The API ignores forwarding headers. Behind a reverse proxy the socket IP can be shared. Configure an edge rate limit per actual client and review trusted proxy hops and thresholds before release.
+
+### Reset and privilege review · F01–F03, F21
+
+Only a reauthenticated owner can initiate a reset for another active employee whose entire branch set they cover. No anonymous reset request can disable a credential. The transaction removes the previous verifier, revokes sessions, replaces the single-use code digest and records the actor and target. A password candidate derived before the reset fails if checked after it commits. A session issued or rotated just before the reset is revoked. The employee must choose a fresh passphrase. No historical password comparison is retained.
+
+An expired, lost or cancelled code requires a fresh handoff by a verified owner. Only redemption of the newest unexpired code can set the new password. Reactivation cannot restore a retired verifier. A pending owner cannot count toward the last-owner invariant. The API also blocks owner changes that strand pending accounts outside every credentialed owner's branch scope. The [recovery procedure](IDENTITY.md) includes the migration preflight and offline boundary.
+
+The runtime role receives the salt for a single login and sends an Argon2id candidate over the trusted database connection. Treat the candidate as secret. Disable SQL bind-value logging and restrict database diagnostics. Nine explicitly granted identity functions run with a non-superuser owner and a pinned search path, following [PostgreSQL definer guidance](https://www.postgresql.org/docs/17/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY). Keep runtime credentials isolated. A compromised runtime can submit candidates directly outside HTTP throttling. A live stolen cookie remains a bearer credential until revoked or expired. Recheck deployment logging, TLS and proxy configuration before rollout.
+
+Anonymous login gives generic failure responses and performs Argon2id even without a credential. Timing equivalence has not been measured. Login names remain globally unique under the original schema. An authorized owner creating an employee can learn that a name is unavailable, without receiving another business's identity or membership data.
+
+### Assurance mapping
+
+Use [ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_Application_Security_Verification_Standard_5.0.0_en.json) Level 2 as the target. This is partial evidence. The security lead owns the remaining control review and MFA decision before rollout.
+
+| Controls sampled | Evidence |
+|---|---|
+| V7.2.4, V7.3.1–2, V7.4.1–3 | PostgreSQL identity tests exercise login replacement, explicit rotation, expiration, logout, disable, change and reset. Owner reauthentication for issuing another employee's code keeps the actor's session. |
+| V7.4.4 | Frontend access tests exercise sign-out and expired-session recovery. Real browser and assistive-technology review remain open. |
+| V8.2.1–3 | Matrix and validation tests plus limited-login PostgreSQL requests covering role, tenant, full branch scope and writable fields. |
+
+Federation and external identity providers are outside D03. The operator owns TLS, proxy settings, secure handoff, retention and offline recovery rehearsal. The backend lead owns workload tests for lock contention and Argon2 capacity.
+
 Use OWASP Top 10 as a risk taxonomy and OWASP ASVS Level 2 as the proposed verification target. At implementation pin the ASVS edition, map applicable control IDs to tests, document exclusions and owners; this is not a certification claim. Protect credentials, employee identifiers, costs, sales, inventory integrity and audit history. Treat browsers, CSV inputs, dependency updates and job artifacts as untrusted. Database and scheduler identities are distinct from end-user identities.
 
 | Threat / boundary | Required mitigation | Verification evidence |

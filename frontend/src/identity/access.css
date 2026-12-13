@@ -1,0 +1,147 @@
+.entry,
+.actions,
+.spread,
+.access nav,
+.tick {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.entry {
+  justify-content: flex-end;
+}
+.entry a {
+  color: white;
+  background: #204b3c;
+  padding: 11px 16px;
+  border-radius: 5px;
+  font-size: 0.95rem;
+}
+.access {
+  padding: clamp(18px, 4vw, 52px) 0;
+  overflow-wrap: anywhere;
+}
+.access nav,
+.spread {
+  justify-content: space-between;
+}
+.access nav,
+.access > p {
+  margin-bottom: 20px;
+}
+.panel {
+  background: #fffef8;
+  border: 1px solid #c6cdc3;
+  padding: clamp(18px, 4vw, 44px);
+  border-radius: 12px;
+}
+.narrow {
+  max-width: 490px;
+  margin: auto;
+  border-top: 6px solid #37644f;
+}
+.access h1 {
+  font-size: clamp(2.15rem, 5vw, 3.5rem);
+  letter-spacing: -0.05em;
+  line-height: 1.1;
+}
+.eyebrow {
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 0.76rem;
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.access form {
+  display: grid;
+  gap: 18px;
+  margin: 24px 0 0;
+}
+.access label,
+.access legend {
+  font-size: 0.92rem;
+  font-weight: 600;
+}
+.access input:not([type="checkbox"]),
+.access select {
+  display: block;
+  background: white;
+  color: #18392f;
+  width: 100%;
+  min-width: 0;
+  font: inherit;
+  font-weight: 400;
+  padding: 10px;
+  border: 1px solid #708d7f;
+  border-radius: 5px;
+  min-height: 46px;
+  margin-top: 6px;
+}
+.access input[type="checkbox"] {
+  width: 20px;
+  height: 20px;
+  accent-color: #204b3c;
+}
+.tick {
+  min-height: 40px;
+}
+.access form > * {
+  min-width: 0;
+}
+.access button.quiet {
+  background: transparent;
+  color: #204b3c;
+  border: 1px solid #829889;
+}
+.access button.quiet:hover {
+  background: #e4ebe1;
+}
+.access output,
+.access .error {
+  display: block;
+  padding: 16px;
+  background: #e4ebe1;
+  border-radius: 6px;
+  margin: 16px 0;
+}
+.access output {
+  font-family: monospace;
+  user-select: all;
+}
+.access .error {
+  color: #822809;
+  background: #ffeadf;
+}
+.access p,
+.access small {
+  line-height: 1.55;
+  color: #405d50;
+}
+.access .search {
+  display: flex;
+  align-items: end;
+  margin-bottom: 22px;
+}
+.search label {
+  flex: 1 1 230px;
+}
+.access li {
+  padding: 18px 0;
+  border-top: 1px solid #d7dfd4;
+}
+@media (max-width: 520px) {
+  .entry .workspace {
+    display: none;
+  }
+  .access .actions button {
+    flex: auto;
+  }
+  .brand {
+    font-size: 21px;
+  }
+  .entry a {
+    padding: 12px 8px;
+    font-size: 0.85rem;
+  }
+}

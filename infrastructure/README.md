@@ -1,6 +1,6 @@
 # Development infrastructure
 
-The Vite development server forwards `/health/` to the loopback API. In a production build these requests use the page origin.
+The Vite development server forwards `/health/` and `/api/` to the loopback API. In a production build these requests use the page origin.
 
 ## Verify a fresh database
 
@@ -8,7 +8,7 @@ From the repository root, run `npm run db:generate -w backend` after a locked in
 
 ## Connect an approved database
 
-Use a dedicated non-superuser database owner for migrations. Complete the initial three migrations before admitting application clients or granting service logins. Migration 3 retains the creating role as the owner of the deferred allocation check. Keep CREATE on the public schema restricted to trusted administrators and keep service logins outside the owner role.
+Use a dedicated non-superuser database owner for migrations. Complete all five migrations and apply the current grants before admitting clients. Migration 3 retains the creating role as the owner of the deferred allocation check. Migration 4 creates identity schemas and requires database CREATE for the migration role. Migration 5 changes the credential lookup contract and secures pending resets. Drain older API processes first. Keep CREATE on the public and identity schemas restricted to trusted administrators and keep service logins outside the owner role. Review the [identity upgrade checks and operator provisioning](../docs/IDENTITY.md) first.
 
 1. Supply the schema owner's direct PostgreSQL connection through `DIRECT_URL` in the migration process. From the root, run `npm run db:deploy -w backend` and `npm run db:status -w backend`. SQL migrations own the constraints, triggers, views and grants that Prisma's data model cannot fully describe.
 2. A database administrator runs [database-access.sql](database-access.sql) on that database and grants the appropriate group to each separately managed login. The API login needs only `stockflow_runtime`. The reporting and ML groups read aggregate views across the database and are intended for trusted jobs. The schema owner controls DDL.

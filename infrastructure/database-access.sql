@@ -13,4 +13,17 @@ GRANT USAGE ON SCHEMA public TO stockflow_runtime, stockflow_reporting, stockflo
 GRANT EXECUTE ON FUNCTION post_sale(uuid,uuid,uuid,uuid,numeric,uuid), stockflow_schema_version() TO stockflow_runtime;
 GRANT SELECT ON daily_demand, inventory_balance TO stockflow_reporting;
 GRANT SELECT ON daily_demand TO stockflow_ml;
+-- F01–F03, F21. No table access or bootstrap rights.
+GRANT USAGE ON SCHEMA identity_api TO stockflow_runtime;
+GRANT EXECUTE ON FUNCTION
+  identity_api.throttle(bytea,integer,uuid),
+  identity_api.credential(text),
+  identity_api.sign_in(text,text,bytea,bytea,uuid),
+  identity_api.current_employee(bytea),
+  identity_api.end_session(bytea,bytea,uuid),
+  identity_api.directory(bytea,text,uuid),
+  identity_api.save_employee(bytea,uuid,text,text,text,uuid[],boolean,bytea,uuid),
+  identity_api.password_action(bytea,text,uuid,text,bytea,uuid),
+  identity_api.redeem(bytea,text,uuid)
+TO stockflow_runtime;
 -- Forecast publication privileges will accompany the validated publisher.

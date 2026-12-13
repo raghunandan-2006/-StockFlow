@@ -26,7 +26,20 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       throw new Error("Invalid CORS_ORIGINS");
     origins.add(origin);
   }
+  const production = mode === "production";
+  const appOrigin = env.APP_ORIGIN ?? (production ? undefined : "http://127.0.0.1:5173");
+  if (appOrigin !== undefined) {
+    const url = URL.canParse(appOrigin) ? new URL(appOrigin) : null;
+    if (
+      !url ||
+      url.origin !== appOrigin ||
+      !(production ? ["https:"] : ["http:", "https:"]).includes(url.protocol)
+    )
+      throw Error("Invalid APP_ORIGIN");
+  }
   return {
+    production,
+    appOrigin,
     host,
     port,
     level,

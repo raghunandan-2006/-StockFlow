@@ -20,13 +20,13 @@ Each user belongs to one business. Deny unspecified actions. “Own” means the
 
 ## Functional release contracts
 
-All boxes are deliberately open. IDs link scope to roadmap gates and test evidence; a passing blueprint review does not close a feature.
+IDs link scope to roadmap gates and [test evidence](PROGRESS.md). A passing blueprint review does not close a feature.
 
 | Status / ID | Capability | Observable acceptance condition |
 |---|---|---|
-| [ ] F01 | Authentication/session | Logout, password reset and deactivation invalidate affected sessions; expired cookies cannot authorize. |
+| [x] F01 | Authentication/session | Logout, password reset and deactivation invalidate affected sessions; expired cookies cannot authorize. |
 | [ ] F02 | RBAC | Every protected action passes positive and negative matrix tests including cross-business IDs. |
-| [ ] F03 | Employees | Owner can invite, change roles and disable employees; last active owner cannot be removed even concurrently. |
+| [x] F03 | Employees | Owner can invite, change roles and disable employees; last active owner cannot be removed even concurrently. |
 | [ ] F04 | Products/categories | Unique business SKU; archived items retain historical references and cannot be sold. |
 | [ ] F05 | Suppliers | Archive blocks new orders but preserves order history. |
 | [ ] F06 | Purchase orders | Draft, submit, partially receive, complete or cancel remaining units; duplicate receipt never increases stock twice. |

@@ -5,11 +5,14 @@ import helmet from "helmet";
 import type { Config } from "./config.ts";
 import { createLogger } from "./logger.ts";
 import type { DatabaseState } from "./database.ts";
+import type { PrismaClient } from "@prisma/client";
+import { identityRouter } from "./identity/routes.ts";
 
 export function createApp(
   config: Config,
   logger = createLogger(config.level),
   probe: () => Promise<DatabaseState> = async () => "not_configured",
+  client?: PrismaClient,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -26,6 +29,11 @@ export function createApp(
     });
     next();
   });
+  app.use(
+    "/api/v1",
+    express.json({ limit: "16kb", inflate: false }),
+    identityRouter(config, client),
+  );
   app.use(
     cors({
       origin: Array.from(config.origins),

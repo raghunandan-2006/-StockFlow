@@ -8,6 +8,14 @@ export function createLogger(level: string, stream?: DestinationStream) {
       redact: {
         paths: [
           "password",
+          "currentPassword",
+          "*.currentPassword",
+          "code",
+          "*.code",
+          "csrf",
+          "*.csrf",
+          "password_digest",
+          "*.password_digest",
           "token",
           "secret",
           "authorization",

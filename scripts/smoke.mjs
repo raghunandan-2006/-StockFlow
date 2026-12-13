@@ -76,6 +76,11 @@ try {
   assert.equal(entry.status, 200);
   assert.match(entry.headers.get("content-type"), /javascript/);
   await checkHealth(origin);
+  const challenge = await fetch(origin + "/api/v1/csrf");
+  assert.equal(challenge.status, 200);
+  assert.ok(challenge.headers.get("set-cookie")?.includes("Secure"));
+  assert.ok((await challenge.json()).csrf?.length === 43);
+  assert.equal((await fetch(origin + "/api/v1/sessions/current")).status, 503);
   console.log(
     "Frontend entry and both health endpoints passed directly and through the Vite proxy.",
   );

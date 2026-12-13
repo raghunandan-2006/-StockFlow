@@ -7,7 +7,9 @@ import { openDatabase } from "./database.ts";
 const config = readConfig(process.env);
 const logger = createLogger(config.level);
 const database = openDatabase(config.databaseUrl);
-const server = createServer(createApp(config, logger, database.probe));
+if (config.production && database.client && !config.appOrigin)
+  throw Error("APP_ORIGIN required");
+const server = createServer(createApp(config, logger, database.probe, database.client));
 server.on("error", () => {
   logger.error("HTTP listener failed");
   process.exitCode = 1;

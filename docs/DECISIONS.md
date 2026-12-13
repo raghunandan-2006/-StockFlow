@@ -13,7 +13,7 @@ Status: proposed defaults for review, not implemented commitments.
 
 ## Questions for the business and engineering owners
 
-- Owner: confirm manager refund limits, separation of requester/approver, employee invitation/reset delivery and MFA needs. Until decided, owner alone manages accounts; no external identity service assumed.
+- Owner: confirm manager refund limits and separation of requester/approver. See D15–D17 for account administration, handoff and MFA.
 - Finance: confirm jurisdiction, currency, rounding, taxes and return accounting. Proposed gross profit uses net sales less cost of sales; reverse cost for sellable returns only, retain cost for write-offs without double counting. Refund means an internal record, not a card settlement.
 - Operations: confirm local timezone, whether a lot is sellable on its printed expiry date, warning window, weighted items, supplier pack sizes and lead times. Proposed strict default: unsellable from local start of expiry date; undated only for nonperishables.
 - Data owner: confirm lawful access, retention, history coverage, stockout/promotion signals, review cadence and forecast horizon. Missing observations can bias forecasts; use labeled fallbacks.
@@ -38,3 +38,11 @@ Resolve role and unit assumptions before schema freeze, finance policy before ch
 | D12 Quantities, money and time | Each SKU uses whole units or kilograms with up to three decimal places. Store money and unit costs as exact two-decimal values and snapshot prices, rates and allocation costs on sale. Business defaults are INR and Asia/Kolkata. Timestamps represent instants and expiry is a business-local date. The printed expiry date is the first unsellable day. |
 | D13 Database access and posting | Use a direct schema-owner connection for Prisma migrations and a separate limited API login. The trusted server supplies the authenticated actor to the posting function. A sale request key is scoped by business, branch, actor and operation. Select eligible lots by expiry, then ID, and post the allocation, movement, balance and audit in one transaction. |
 | D14 Phase boundaries | Phase 2 verifies these storage conventions with synthetic records. Phase 3 owns the session lifecycle, employee administration, application permission matrix and last-owner protection. The master feature checklist remains the release contract. |
+
+## Phase 3 identity decisions approved by the business owner
+
+| Decision | Boundary |
+|---|---|
+| D15 Private handoff (F01, F03) | Show a short-lived, single-use invite or reset code once to the authorized owner. Verify the recipient and deliver privately. Employees set their own passwords. |
+| D16 Credential recovery (F01, F21) | Require the current password for self-change and owner reauthentication for administrative reset. Another authorized owner may reset a peer. Sole-owner recovery stays offline. MFA is deferred. |
+| D17 Branch scope (F02, F03) | Only owners manage accounts. Require the employee's entire active branch set to be within the owner's assignments. Grant only assigned branches. Apply this limit to directory search, edits and reset. |

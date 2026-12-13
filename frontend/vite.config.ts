@@ -18,7 +18,11 @@ export default defineConfig(({ mode }) => {
     plugins: [react(), tailwindcss()],
     envPrefix: [],
     define: { __WORKSPACE_NAME__: JSON.stringify(name) },
-    server: { host: "127.0.0.1", strictPort: true, proxy: { "/health/": target } },
+    server: {
+      host: "127.0.0.1",
+      strictPort: true,
+      proxy: { "/health/": target, "/api/": target },
+    },
     test: { environment: "jsdom" },
   };
 });

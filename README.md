@@ -2,6 +2,8 @@
 
 StockFlow is a supermarket inventory and demand-planning platform in development. The Phase 1C foundation provides a retail landing screen, an HTTP health API and an isolated Python environment. The blueprint describes the planned receiving, checkout and forecasting workflows.
 
+Phase 3 adds **Staff sign in** at `/?staff`. See [employee access](docs/IDENTITY.md) for the required database, operator provisioning, browser configuration, role boundaries and invitation workflow. Health checks still work without a configured database.
+
 ## Run locally on Windows
 
 Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.

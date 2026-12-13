@@ -50,6 +50,10 @@ Also persist count sessions/lines, refund headers and original allocations rever
 
 ## API modules (under /api/v1)
 
+### Phase 3 identity boundary (F01–F03, F21)
+
+The [employee lifecycle](IDENTITY.md) and [OpenAPI contract](identity.openapi.yaml) cover the implemented routes. React keeps CSRF state in memory. Express checks Origin and CSRF, validates fields, derives an Argon2id candidate from a salt outside the transaction and evaluates the role matrix. Prisma binds parameters to restricted PostgreSQL functions. Login and reauthentication compare the candidate against the current verifier under the business lock. Administrative reset removes that verifier in the same transaction as session revocation, code issuance and audit. A distinct active owner must remain able to recover each pending account. The API has no general-purpose user table access. The Phase 2 sales function remains database-only.
+
 | Boundary | Representative operations and responsibility |
 |---|---|
 | Identity / employees | POST sessions, DELETE current session, POST password resets, PATCH employees/:id; manage credentials and roles |

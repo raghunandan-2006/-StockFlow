@@ -1,0 +1,261 @@
+openapi: 3.1.0
+info:
+  title: StockFlow employee access (F01–F03, F21)
+  version: 1.1.0
+servers:
+  - url: /api/v1
+security:
+  - cookie: []
+paths:
+  /csrf:
+    get:
+      summary: Initialize the cookie-bound challenge
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/Challenge" }
+  /sessions:
+    post:
+      summary: Replace the anonymous or previous session
+      security: [{ cookie: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [login, password]
+              properties:
+                login: { type: string }
+                password: { type: string, format: password, writeOnly: true }
+      responses:
+        "200": { $ref: "#/components/responses/Challenge" }
+        default: { $ref: "#/components/responses/Error" }
+  /sessions/current:
+    get:
+      summary: Read authenticated membership and active branches
+      responses:
+        "200":
+          description: Current employee
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  id: { $ref: "#/components/schemas/Id" }
+                  login: { type: string }
+                  name: { type: string }
+                  role: { $ref: "#/components/schemas/Role" }
+                  business: { type: string }
+                  branches:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id: { $ref: "#/components/schemas/Id" }
+                        name: { type: string }
+        default: { $ref: "#/components/responses/Error" }
+    delete:
+      summary: Invalidate and clear current session
+      security: [{ cookie: [], csrf: [] }]
+      requestBody: { $ref: "#/components/requestBodies/Empty" }
+      responses:
+        "200": { description: Signed out }
+        default: { $ref: "#/components/responses/Error" }
+  /sessions/rotate:
+    post:
+      summary: Rotate the current token without extending absolute lifetime
+      security: [{ cookie: [], csrf: [] }]
+      requestBody: { $ref: "#/components/requestBodies/Empty" }
+      responses:
+        "200": { $ref: "#/components/responses/Challenge" }
+        default: { $ref: "#/components/responses/Error" }
+  /password:
+    post:
+      summary: Change own password
+      security: [{ cookie: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword, password]
+              properties:
+                currentPassword: { type: string, format: password, writeOnly: true }
+                password: { $ref: "#/components/schemas/NewPassword" }
+      responses:
+        "200": { description: All sessions revoked }
+        default: { $ref: "#/components/responses/Error" }
+  /password-resets:
+    post:
+      summary: Redeem an invitation or reset
+      security: [{ cookie: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [code, password]
+              properties:
+                code: { type: string, writeOnly: true }
+                password: { $ref: "#/components/schemas/NewPassword" }
+      responses:
+        "200": { description: Code consumed and password set }
+        default: { $ref: "#/components/responses/Error" }
+  /employees:
+    get:
+      summary: Search employees within owner scope
+      parameters:
+        - { in: query, name: q, schema: { type: string, maxLength: 80 } }
+        - { in: query, name: after, schema: { $ref: "#/components/schemas/Id" } }
+      responses:
+        "200":
+          description: Up to 50 employees and a nullable continuation cursor
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  after: { type: [string, "null"], format: uuid }
+                  employees:
+                    type: array
+                    maxItems: 50
+                    items:
+                      allOf:
+                        - { $ref: "#/components/schemas/Assignment" }
+                        - type: object
+                          properties:
+                            id: { $ref: "#/components/schemas/Id" }
+                            login: { type: string }
+                            active: { type: boolean }
+                            pending: { type: boolean }
+        default: { $ref: "#/components/responses/Error" }
+    post:
+      summary: Invite an employee as owner
+      security: [{ cookie: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/Assignment" }
+                - type: object
+                  required: [login]
+                  properties:
+                    login: { type: string, pattern: "^[a-zA-Z0-9][a-zA-Z0-9._-]{2,63}$" }
+              unevaluatedProperties: false
+      responses:
+        "201": { $ref: "#/components/responses/Code" }
+        default: { $ref: "#/components/responses/Error" }
+  /employees/{id}:
+    parameters: [{ $ref: "#/components/parameters/Employee" }]
+    patch:
+      summary: Replace mutable employee fields as owner
+      security: [{ cookie: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+                - { $ref: "#/components/schemas/Assignment" }
+                - type: object
+                  required: [active]
+                  properties:
+                    active: { type: boolean }
+              unevaluatedProperties: false
+      responses:
+        "200": { description: Updated }
+        "409": { $ref: "#/components/responses/Error" }
+        default: { $ref: "#/components/responses/Error" }
+  /employees/{id}/reset:
+    parameters: [{ $ref: "#/components/parameters/Employee" }]
+    post:
+      summary: Reauthenticate owner and issue or replace another employee's code
+      description: Retires the old password, revokes all target sessions and replaces any prior code. After 15 minutes use this operation again to reissue. Only another owner covering all assigned branches may do this.
+      security: [{ cookie: [], csrf: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [currentPassword]
+              properties:
+                currentPassword: { type: string, format: password, writeOnly: true }
+      responses:
+        "200": { $ref: "#/components/responses/Code" }
+        default: { $ref: "#/components/responses/Error" }
+components:
+  securitySchemes:
+    cookie:
+      type: apiKey
+      in: cookie
+      name: __Host-stockflow
+      description: Development uses stockflow. Login and redemption accept anonymous cookies.
+    csrf:
+      type: apiKey
+      in: header
+      name: X-CSRF-Token
+      description: Requires matching Origin and application/json on every write.
+  parameters:
+    Employee:
+      in: path
+      name: id
+      required: true
+      schema: { $ref: "#/components/schemas/Id" }
+  schemas:
+    Id: { type: string, format: uuid }
+    Role: { type: string, enum: [owner, manager, cashier] }
+    NewPassword:
+      { type: string, format: password, writeOnly: true, minLength: 15, maxLength: 128 }
+    Assignment:
+      type: object
+      required: [name, role, branches]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 80 }
+        role: { $ref: "#/components/schemas/Role" }
+        branches:
+          type: array
+          uniqueItems: true
+          minItems: 1
+          maxItems: 100
+          items: { $ref: "#/components/schemas/Id" }
+  requestBodies:
+    Empty:
+      required: true
+      content:
+        application/json:
+          schema: { type: object, additionalProperties: false }
+  responses:
+    Challenge:
+      description: Cookie-bound CSRF value
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              csrf: { type: string }
+    Code:
+      description: Single-use handoff code displayed once
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              code: { type: string }
+    Error:
+      description: Safe error code and server request ID
+      content:
+        application/json:
+          schema:
+            type: object
+            properties:
+              error: { type: string }
+              requestId: { $ref: "#/components/schemas/Id" }

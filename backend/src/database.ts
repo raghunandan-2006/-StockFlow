@@ -46,9 +46,11 @@ export function openDatabase(url: string | undefined) {
     if (!pending) {
       pending = client.$queryRaw<
         { version: number }[]
-      >`SELECT public.stockflow_schema_version() AS version`
+      >`SELECT public.stockflow_schema_version() AS version
+        WHERE has_schema_privilege(current_user,'identity_api','USAGE')
+        AND has_function_privilege(current_user,'identity_api.current_employee(bytea)','EXECUTE')`
         .then((rows) =>
-          rows[0]?.version === 3 ? ("ready" as const) : ("unavailable" as const),
+          rows[0]?.version === 5 ? ("ready" as const) : ("unavailable" as const),
         )
         .catch(() => "unavailable" as const)
         .finally(() => {
@@ -68,6 +70,7 @@ export function openDatabase(url: string | undefined) {
     }
   }
   return {
+    client,
     probe,
     async close() {
       await client?.$disconnect();
