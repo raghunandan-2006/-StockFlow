@@ -27,6 +27,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     origins.add(origin);
   }
   const production = mode === "production";
+  if (production && ["debug", "trace"].includes(level)) throw Error("Invalid LOG_LEVEL");
   const appOrigin = env.APP_ORIGIN ?? (production ? undefined : "http://127.0.0.1:5173");
   if (appOrigin !== undefined) {
     const url = URL.canParse(appOrigin) ? new URL(appOrigin) : null;

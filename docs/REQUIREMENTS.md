@@ -59,6 +59,10 @@ F15 and F16 passed disposable PostgreSQL calculations covering paid sales, weigh
 
 F17 and F18 passed the local synthetic acceptance cases. See the [model card](FORECASTING.md), [held-out synthetic results](SYNTHETIC_RESULTS.md) and [verification log](PROGRESS.md) for chronological evaluation, stale and unavailable behavior, scoped approvals, single draft and browser checks. Real-world forecasting performance and rollout remain unverified.
 
+## Phase 8A evidence
+
+The [authorization matrix](AUTHORIZATION.md) records local coverage of 70 protected and five public HTTP operations. The [findings register](SECURITY_FINDINGS.md) covers corrections to recovery, assignment checks, readiness and order routing. The 22 requirements and original permission matrix remain in force. F02 retains the broader deployment and audit-access review. F08 still requires sustained staging load. F22 retains its earlier local evidence and outstanding wider accessibility review. See [Progress](PROGRESS.md) for the distinction between the local security gate and production release.
+
 ## Non-functional gates
 
 Phase 4 acceptance evidence is in [Progress](PROGRESS.md#phase-4-catalog-and-supply). Phase 5 extends the purchasing evidence through checkout, returns, adjustment and reconciliation. F19 and F20 evidence covers the Phase 4 catalog and supply surface.

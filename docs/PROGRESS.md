@@ -482,3 +482,37 @@ Real demand and lost sales, feed completeness, changes outside supported lot his
 F17 and F18 passed final engineering review with 174 automated tests, including all 166 from the preceding review. Disposable PostgreSQL verified fresh and populated schema 10 deployment, repeat deployment, unchanged historical records, session preservation and zero Prisma drift. The user authorized committing the reviewed changes and pushing normally to the existing origin/main.
 
 Release checks remain open for F08 sustained staging load, broader F02 authorization and F22 accessibility, business-wide write serialization, production database pooling, production-scale analytics and forecasting performance, real-world forecasting accuracy, calibrated forecast uncertainty, secure production ML execution, hosted ML scheduling, managed database and TLS verification, hosted CI verification, container vulnerability scanning, backup and restore rehearsal, and shared rate-limit fixture isolation. Phase 8 requires separate approval.
+
+## Phase 8A final security review · 2026-12-14
+
+**Local gate PASS.** Started from clean main at 5b30232dcba16ae4e38089da3bd20173baab5bbe. Phase 8A alone was authorized. No commit, push, deployment, hosted test or external database access. No dependency change or tool installation. Only the cached digest-pinned PostgreSQL 17.12 image and temporary loopback fixtures were used. The synthetic marker and original limits remain mandatory.
+
+See [trust boundaries](SECURITY.md), [75 operations including 70 protected](AUTHORIZATION.md), [four corrected findings](SECURITY_FINDINGS.md) and [D33](DECISIONS.md). Three medium and one low finding were corrected. No unresolved critical or high finding was identified. F01/F03 now apply the login comparison to handoff passwords. F02/F15/F16 require a live assignment for unfiltered analytics. F02 readiness rejects mixed service authority. F06 creation belongs only on the collection. API content policy, framing, compression and production logging were hardened. F17 adds extract-field and process-boundary tests without changing job execution.
+
+### Local verification
+
+| Command or inspection | Result |
+|---|---|
+| npm.cmd run test | Frontend 25 and backend 53 passed. Six new HTTP and input cases and three new worker cases supplement the original 44 backend tests. |
+| npm.cmd run test:db | 87 passed, zero skipped. Foundation 7, identity 14, supply 9, retail and analytics 31, planning 9, security 15, upgrades 2. Includes limited-login HTTP, permission negatives, direct database checks, ledger and refund races, rollback, ML job and scoped human review. |
+| ml/.venv/Scripts/python.exe -m pytest -q ml/tests | 33 passed. The original synthetic evaluation remains the only forecasting evidence. |
+| npm.cmd run lint, npm.cmd run format:check, npm.cmd run typecheck, npm.cmd run build, npm.cmd run test:smoke | All final commands passed. Frontend entry and health through direct and proxied requests passed. The built client and server contain no emitted source map files. |
+| npm.cmd ls --all, ml/.venv/Scripts/python.exe -m pip check and pip list --format=json --disable-pip-version-check | Consistency passed offline. All 17 installed versions match the two hashed Python locks. npm lock inventory includes 516 registry entries with SHA-512 integrity, six bundled entries under a locked parent and two local links. Prisma, its engines and fsevents declare install scripts. CI ignores install scripts and runs explicit Prisma generation. |
+| git diff against HEAD for manifests, locks, CI and migrations 1–10 | Unchanged. Reused the Phase 7 zero-finding npm audit and zero active records for 17 Python packages. npm lock SHA-256 F1410C3E9EF5173E001CC9C18BC544D2C89A2C6D0A13805C0AFF37E72ED07E07. No fresh advisory lookup, registry contact or container scan. |
+| node tmp/p8-integrity.mjs, git diff --check, git diff --no-index --check per new file and git status --short --branch --untracked-files=all | Local signature check covered Git-visible files, build output, reachable history and text logs and scratch files. No matching credential or private key, private artifact in the change set, or database URL in the frontend bundle. Verified original matrix, all 22 contract rows and original migrations. Git whitespace passed with line-ending notices. |
+
+**198 automated tests passed** including the 174 baseline cases and 24 additions. Repeated focused and full runs are excluded from this count. No new browser walkthrough or sustained load measurement was performed.
+
+### Database and failure record
+
+Forward migration 202612140011_security adds recovery_binding and replaces the analytics entry point. Compared the report definition to migration 9 with only CREATE OR REPLACE and the active-assignment guard changed. Schema 11 requires refreshed grants. Fresh and populated deployment through version 10 and then 11, retained historical rows and sessions, pre-grant refusal, successful readiness, repeat deployment, status and zero public Prisma drift passed. Private grants, service group isolation and security-definer paths were checked independently.
+
+Recovered the complete request after the interrupted attachment read. The default PowerShell helper failed to initialize. Reviewed local commands used the authorized workspace. The initial Docker image lookup failed and the engine was unavailable on resume. Started the existing engine and verified the exact image digest locally. The initial lint run reported no-unexpected-multiline on the new dynamic Supertest method call. Naming the agent separately resolved it. The focused disposable matrix passed again via node tmp/p8-quick.mjs. The full PostgreSQL and JavaScript suites passed again after extending cross-business assertions and explicitly retaining the HTTPS upgrade directive. Temporary harnesses and logs remain ignored.
+
+### Completion verification
+
+The Phase 8A publication review confirmed the 27 reviewed paths against baseline 5b30232dcba16ae4e38089da3bd20173baab5bbe. It reused the final local evidence of 198 passing tests and confirmed the schema 11 migration, the original requirements and permissions, and the unchanged dependency locks and migrations 1–10.
+
+### Release limitations and stop
+
+Keep F02 deployed authorization and audit-access review, F08 sustained staging load, F22 broader browser and assistive technology checks, business-wide write serialization, production pooling, production-scale analytics and forecasting performance, real-world forecast accuracy, calibrated uncertainty, secure production ML execution, hosted scheduling, managed database and TLS verification, hosted CI, container scanning, backup and restore rehearsal and Phase 8B shared rate-limit fixture isolation open. MFA remains deferred. Verify password timing, resource limits, proxy trust, static security headers, HTTPS cookie behavior, monitoring, retention, credential rotation procedures and actual hung-worker termination before relying on them in production. ASVS evidence is partial. No additional scanner was available on PATH. Stop at Phase 8A final review.

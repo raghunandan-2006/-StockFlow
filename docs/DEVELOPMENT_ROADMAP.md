@@ -12,10 +12,11 @@ Each gate requires passing linked acceptance cases, security negatives, document
 | 5 — transactions | F07–F08, F10–F11, F13–F14; extend F09/F12/F21 | Multi-browser stock freshness, allocation, reconciliation, refund races, alert resolution |
 | 6 — insight and UX | F15–F16, F22; accessibility applies from first screen | Golden financial fixtures, mobile and assistive-technology walkthrough |
 | 7 — demand planning | F17–F18 | Reproducible backtest or explicit insufficient-data outcome; baseline, uncertainty and human-reviewed drafts |
-| 8 — release candidate | Recheck all F-IDs and non-functional gates | Staging load, restore, security review, operational runbook and deployment approval |
+| 8A — security review | F01–F22, trust boundaries, authorization and hardening | [Local security review](SECURITY.md), [findings](SECURITY_FINDINGS.md), [matrix](AUTHORIZATION.md) and disposable schema 11 verification |
+| 8 — remaining release gates | Recheck all F-IDs and non-functional gates | Staging load, restore, hosted security checks, operational runbook and deployment approval |
 
-Phase 7 implementation and disposable verification are approved. Stop at the Phase 7 final engineering review gate. Phase 8 requires separate approval. See the [verification record](PROGRESS.md) for local Phase 7 evidence and outstanding release checks. The [master checklist](REQUIREMENTS.md) retains the full acceptance criteria for F01–F22.
+Stop at Phase 8A final engineering review. No further stage, commit, push or deployment is approved. See the [verification record](PROGRESS.md) and [master checklist](REQUIREMENTS.md). Production ML execution remains deferred to Phase 8E.
 
-### Phase 8 engineering task
+### Phase 8B engineering task · deferred
 
 Isolate HTTP test fixtures that currently share loopback rate-limit buckets. Verify that the regression suites pass independently and in different orders while preserving production rate limits and every existing assertion. The current verifier runs identity before the other HTTP fixtures as a temporary ordering measure.

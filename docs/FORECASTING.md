@@ -62,7 +62,7 @@ The weighted fixture checks the 0.001 kg boundary. With 0.375 kg usable, no inbo
 
 ## Operator runbook
 
-Use only a marked disposable loopback database. The approved environment uses the existing Windows Python wheels and Node pg driver. Apply the ten migrations and the grant script using the [database guide](../infrastructure/README.md). Use an isolated login belonging only to stockflow_ml. A database administrator assigns its login name, business UUID and branch UUID in planning_private.worker. One login maps to one branch. The verifier builds such a login with temporary credentials. Supply ML_DATABASE_URL to the operator process through secure injection. Never use the schema owner or API URL for this job.
+Use only a marked disposable loopback database. The approved environment uses the existing Windows Python wheels and Node pg driver. Apply all migrations through schema 11 and the grant script using the [database guide](../infrastructure/README.md). Use an isolated login belonging only to stockflow_ml. A database administrator assigns its login name, business UUID and branch UUID in planning_private.worker. One login maps to one branch. The verifier builds such a login with temporary credentials. Supply ML_DATABASE_URL to the operator process through secure injection. Never use the schema owner or API URL for this job.
 
 ```powershell
 node backend/scripts/forecast.mjs $businessId $branchId

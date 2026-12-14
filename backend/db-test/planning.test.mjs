@@ -126,6 +126,39 @@ test("F02/F17 worker isolation and read-only business-local extraction", async (
     (await f.one("SELECT ((now() AT TIME ZONE 'Asia/Kolkata')::date-1)::text d")).d,
   );
   assert.doesNotMatch(JSON.stringify(items), /actor_id|password|member_id|login_name|cookie/);
+  for (const row of items) {
+    assert.deepEqual(Object.keys(row).sort(), [
+      "active",
+      "branch",
+      "business",
+      "category",
+      "cutoff",
+      "days",
+      "lead_observations",
+      "product",
+      "timezone",
+      "unit",
+    ]);
+    for (const day of row.days)
+      assert.deepEqual(Object.keys(day).sort(), [
+        "adjustments",
+        "date",
+        "listed",
+        "opening",
+        "price",
+        "receipts",
+        "returns",
+        "sales",
+        "stockout",
+        "trading",
+      ]);
+    for (const supplier of row.lead_observations ?? [])
+      assert.deepEqual(Object.keys(supplier).sort(), [
+        "mean_elapsed",
+        "observations",
+        "supplier_id",
+      ]);
+  }
 });
 test("F17 full job, three horizons and cold start", async () => {
   assert.deepEqual((await get().expect(200)).body.items, []);

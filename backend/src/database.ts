@@ -50,6 +50,12 @@ export function openDatabase(url: string | undefined) {
       >`SELECT public.stockflow_schema_version() AS version
         WHERE has_schema_privilege(current_user,'identity_api','USAGE')
         AND has_function_privilege(current_user,'identity_api.current_employee(bytea)','EXECUTE')
+        AND has_function_privilege(current_user,'identity_api.recovery_binding(bytea)','EXECUTE')
+        AND has_function_privilege(current_user,'identity_api.redeem(bytea,text,uuid)','EXECUTE')
+        AND NOT has_table_privilege(current_user,'public.app_user','SELECT')
+        AND NOT has_schema_privilege(current_user,'public','CREATE')
+        AND NOT pg_has_role(current_user,'stockflow_reporting','MEMBER')
+        AND NOT pg_has_role(current_user,'stockflow_ml','MEMBER')
         AND has_schema_privilege(current_user,'supply_api','USAGE')
         AND has_function_privilege(current_user,'supply_api.order_command(bytea,uuid,uuid,text,jsonb,uuid)','EXECUTE')
         AND has_schema_privilege(current_user,'retail_api','USAGE')
@@ -64,7 +70,7 @@ export function openDatabase(url: string | undefined) {
         AND NOT has_function_privilege(current_user,'planning_api.publish(uuid,uuid,jsonb)','EXECUTE')
         AND NOT has_function_privilege(current_user,'public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid)','EXECUTE')`
         .then((rows) =>
-          rows[0]?.version === 10 ? ("ready" as const) : ("unavailable" as const),
+          rows[0]?.version === 11 ? ("ready" as const) : ("unavailable" as const),
         )
         .catch(() => "unavailable" as const)
         .finally(() => {

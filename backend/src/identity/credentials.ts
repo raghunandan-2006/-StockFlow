@@ -10,16 +10,20 @@ export const validName = (value: string) =>
   value.length > 0 && value.length <= 80 && !/\p{Cc}/u.test(value);
 export const uuid = (value: string) =>
   /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/.test(value);
+export function loginForms(password: string) {
+  const lower = password.toLowerCase();
+  return [lower, lower.replace(/[^a-z0-9]/g, "")] as const;
+}
 export function strong(password: string, login?: string) {
   const length = Array.from(password).length;
-  const simple = password.toLowerCase().replace(/[^a-z0-9]/g, "");
+  const [lower, simple] = loginForms(password);
   return (
     length >= 15 &&
     length <= 128 &&
     password.trim().length >= 10 &&
     password.isWellFormed() &&
     new Set(password).size >= 5 &&
-    password.toLowerCase() !== login &&
+    lower !== login &&
     simple !== login &&
     !/^(?:password|stockflow|qwerty|letmein|welcome|1234567890|iloveyou)(?:password|[0-9])*$/i.test(
       simple,

@@ -144,7 +144,8 @@ test("F01/F02 limited SQL role gets only a salt and cannot use it as login proof
      OR EXISTS (SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0) AS exposed,
      n.nspname FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
      JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname IN ('identity_api','identity_private')`);
-  assert.equal(defs.filter((p) => p.runtime).length, 9);
+  assert.equal(defs.filter((p) => p.runtime && p.proname !== "recovery_binding").length, 9);
+  assert.equal(defs.filter((p) => p.runtime && p.proname === "recovery_binding").length, 1);
   for (const p of defs) {
     assert.equal(p.exposed, false, p.proname);
     assert.equal(p.runtime, p.nspname === "identity_api", p.proname);

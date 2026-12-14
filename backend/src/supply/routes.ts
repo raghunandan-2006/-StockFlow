@@ -210,7 +210,11 @@ export function supplyRouter(db: PrismaClient | undefined, read: (req: Request) 
   router.get("/branches/:branch/:kind", (req, res) => inventory(req, res, false));
   router.get("/branches/:branch/:kind/:id", (req, res) => inventory(req, res, true));
   async function order(req: Request, res: Response, command: string, id: string | null) {
-    check(["create", "submit", "cancel", "receive"].includes(command), "not_found", 404);
+    check(
+      id === null ? command === "create" : ["submit", "cancel", "receive"].includes(command),
+      "not_found",
+      404,
+    );
     const site = key(req.params.branch);
     const input = orderInput(command, req.body);
     const result =

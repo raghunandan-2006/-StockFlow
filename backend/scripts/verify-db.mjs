@@ -199,6 +199,7 @@ try {
     runNode("--test", "db-test/supply.test.mjs");
     runNode("--test", "db-test/retail.test.mjs");
     runNode("--test", "db-test/planning.test.mjs");
+    runNode("--test", "db-test/security.test.mjs");
     await pool.query("CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner");
     runNode("--test", "db-test/upgrade.test.mjs");
     await pool.query("CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner");

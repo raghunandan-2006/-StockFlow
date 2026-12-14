@@ -16,7 +16,22 @@ export function createApp(
 ) {
   const app = express();
   app.disable("x-powered-by");
-  app.use(helmet());
+  // Only JSON and CSV are served here. The static React origin needs its own policy.
+  app.use(
+    helmet({
+      contentSecurityPolicy: {
+        useDefaults: false,
+        directives: {
+          defaultSrc: ["'none'"],
+          frameAncestors: ["'none'"],
+          baseUri: ["'none'"],
+          formAction: ["'none'"],
+          upgradeInsecureRequests: [],
+        },
+      },
+      frameguard: { action: "deny" },
+    }),
+  );
   app.use((req, res, next) => {
     const requestId = randomUUID();
     res.locals.requestId = requestId;
@@ -44,7 +59,7 @@ export function createApp(
       credentials: false,
     }),
   );
-  app.use(express.json({ limit: "16kb" }));
+  app.use(express.json({ limit: "16kb", inflate: false }));
   app.get("/health/live", (_req, res) => {
     res.json({ status: "live" });
   });

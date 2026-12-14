@@ -10,7 +10,7 @@ The verifier also deploys migrations 1–5 into a separate synthetic database in
 
 ## Connect an approved database
 
-Use a dedicated non-superuser database owner for migrations. Complete all nine migrations and apply the current grants before admitting clients. Migration 3 retains the creating role as the owner of the deferred allocation check. Migrations 4, 6 and 7 create restricted schemas and require database CREATE for the migration role. Migration 5 changes credential lookup and secures pending resets. Drain older API processes first. Keep schema CREATE restricted to trusted administrators and keep service logins outside the owner role. Review the [identity upgrade checks](../docs/IDENTITY.md) and [catalog and supply database boundary](../docs/SUPPLY.md).
+Use a dedicated non-superuser database owner for migrations. Complete all eleven migrations and apply the current grants before admitting clients. Migration 3 retains the creating role as the owner of the deferred allocation check. Migrations 4, 6 and 7 create restricted schemas and require database CREATE for the migration role. Migration 5 changes credential lookup and secures pending resets. Drain older API processes first. Keep schema CREATE restricted to trusted administrators and keep service logins outside the owner role. Review the [identity upgrade checks](../docs/IDENTITY.md) and [catalog and supply database boundary](../docs/SUPPLY.md).
 
 1. Supply the schema owner's direct PostgreSQL connection through `DIRECT_URL` in the migration process. From the root, run `npm run db:deploy -w backend` and `npm run db:status -w backend`. SQL migrations own the constraints, triggers, views and grants that Prisma's data model cannot fully describe.
 2. A database administrator runs [database-access.sql](database-access.sql) on that database and grants the appropriate group to each separately managed login. The API login needs only `stockflow_runtime`. Reporting retains its trusted aggregate views. Schema 10 restricts the ML login to an explicitly assigned branch. The schema owner controls DDL.
@@ -31,6 +31,10 @@ The migration extends sale lines, return items, refunds, adjustments, counts and
 Prisma models the public application tables. SQL owns checks, triggers, definer functions, partial indexes, grants, and the private schemas including the checked-day and posting-window tables. A clean Prisma diff alone does not verify this private surface. Inspect the SQL and limited-role tests together. If introspecting again, keep the list sides of the composite movement, alert, review and refund relations. Automatic one-to-one inference can fail Prisma validation. Treat rollback as a reviewed forward repair. Do not replay a legacy client against the new schema without compatibility review.
 
 Fresh and populated synthetic upgrade checks run in the local verifier. No managed or production database was used. See [the transaction contract](../docs/TRANSACTIONS.md) and [evidence](../docs/PROGRESS.md).
+
+## Schema 11 · F01/F02/F15/F16
+
+For the authorized disposable rehearsal, keep migrations 1–10 unchanged. Deploy `202612140011_security` under the schema owner and reapply [database-access.sql](database-access.sql) separately. This adds the recovery comparison and tightens unfiltered reporting. The API requires version 11, the recovery functions and separate service identities. Readiness refuses reporting or ML membership, direct user-table reads, public schema creation and legacy posting. Check both a successful probe and rejection before grants. Retain the synthetic marker for local forecasts. Never mark a live database as synthetic.
 
 ## Schema 10 · F17/F18
 

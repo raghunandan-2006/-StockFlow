@@ -26,10 +26,14 @@ GRANT EXECUTE ON FUNCTION
   identity_api.password_action(bytea,text,uuid,text,bytea,uuid),
   identity_api.redeem(bytea,text,uuid)
 TO stockflow_runtime;
--- F17/F18. Only operator-assigned job logins may extract or publish a branch.
+-- F01 and F17/F18. Apply only the functions present at each upgrade stage.
 DO $$
 BEGIN
+  IF to_regprocedure('identity_api.recovery_binding(bytea)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION identity_api.recovery_binding(bytea) TO stockflow_runtime;
+  END IF;
   IF to_regprocedure('planning_api.extract(uuid,uuid)') IS NOT NULL THEN
+    -- Only operator-assigned job logins may extract or publish a branch.
     GRANT USAGE ON SCHEMA planning_api TO stockflow_runtime,stockflow_ml,stockflow_reporting;
     GRANT EXECUTE ON FUNCTION planning_api.visible(uuid,uuid) TO stockflow_reporting,stockflow_ml;
     GRANT EXECUTE ON FUNCTION planning_api.extract(uuid,uuid),planning_api.publish(uuid,uuid,jsonb) TO stockflow_ml;

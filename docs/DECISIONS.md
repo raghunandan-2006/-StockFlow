@@ -85,3 +85,7 @@ These decisions supersede earlier open questions on refund authority, accounting
 | D32 F18 | Exclude stock expiring during coverage. Count only the outstanding portion of submitted or partial orders dated within coverage. Flag uncertain inbound. Show one current recommendation per branch SKU. Expire it at local midnight or replacement and prevent duplicate open drafts. Acceptance creates only a draft. |
 
 These decisions govern the [Phase 7 model card](FORECASTING.md). The validation margin, training sample limits and direct regression choice are engineering settings, separate from approved business rules.
+
+## Phase 8A engineering decision · 2026-12-14
+
+**D33 · F01/F02/F06/F15/F16** — Preserve D15–D17 and D30–D32. Schema 11 adds a comparison bound to the current handoff code so the API can apply its existing login-name restriction without sending a plaintext password to PostgreSQL. Redemption remains a locked, single-use operation. Reporting now requires at least one active assignment, including for unfiltered lookups. Refuse readiness on the previous schema or mixed service membership. Order creation remains a collection action. See the [findings](SECURITY_FINDINGS.md) for evidence. These are implementation controls with no change to business permissions.

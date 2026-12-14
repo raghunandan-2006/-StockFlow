@@ -2,6 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import {
   digest,
   hashPassword,
+  loginForms,
   strong,
   token,
   uuid,
@@ -128,8 +129,17 @@ export function identity(db: PrismaClient, rid: string, ip: string, raw: string)
       const code = string(data.code).trim();
       check(validToken(code), "invalid_code");
       const hash = await hashPassword(password);
+      const codeHash = digest(code);
+      // Compare locally. No password variant is sent to SQL or stored as a fast hash.
+      const proof = await call<string | null>(sql`identity_api.recovery_binding(${codeHash})`);
       check(
-        await call<boolean>(sql`identity_api.redeem(${digest(code)},${hash},${rid}::uuid)`),
+        !loginForms(password).some(
+          (form) => digest(codeHash.toString("hex") + form).toString("hex") === proof,
+        ),
+        "weak_password",
+      );
+      check(
+        await call<boolean>(sql`identity_api.redeem(${codeHash},${hash},${rid}::uuid)`),
         "invalid_code",
       );
     },
