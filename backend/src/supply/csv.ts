@@ -73,7 +73,7 @@ export function parseCsv(source: string) {
   return rows;
 }
 
-function encodeCell(value: unknown) {
+export function encodeCell(value: unknown) {
   let text = String(value ?? "");
   // Encode literal apostrophes as well so StockFlow imports its own exports losslessly.
   if (/^'|^[\s\uFEFF]*[-=+@]|^[\t\r\n]/u.test(text)) text = "'" + text;

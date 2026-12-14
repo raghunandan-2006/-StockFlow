@@ -1,11 +1,24 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type Me } from "./api";
+
 import { Directory } from "./Directory";
 import { Retail } from "../retail/Retail";
 import { Supply } from "../supply/Supply";
 import "./access.css";
 
-type Mode = "login" | "redeem" | "account" | "password" | "directory" | "supply" | "retail";
+const Analytics = lazy(() =>
+  import("../analytics/Analytics").then(({ Analytics }) => ({ default: Analytics })),
+);
+
+type Mode =
+  | "login"
+  | "redeem"
+  | "account"
+  | "password"
+  | "directory"
+  | "supply"
+  | "retail"
+  | "analytics";
 export type Run = (task: () => Promise<void>) => void;
 
 export function Access() {
@@ -126,6 +139,11 @@ export function Access() {
             <button className="quiet" disabled={busy} onClick={() => show("supply")}>
               Catalog and supply
             </button>
+            {(me.role === "owner" || me.role === "manager") && (
+              <button className="quiet" disabled={busy} onClick={() => show("analytics")}>
+                Business dashboard
+              </button>
+            )}
             {me.role === "owner" && (
               <button className="quiet" disabled={busy} onClick={() => show("directory")}>
                 Employees
@@ -155,7 +173,11 @@ export function Access() {
         </p>
       )}
       {note && <p role="status">{note}</p>}
-      {mode === "retail" && me ? (
+      {mode === "analytics" && me && (me.role === "owner" || me.role === "manager") ? (
+        <Suspense fallback={<p role="status">Loading analytics…</p>}>
+          <Analytics me={me} />
+        </Suspense>
+      ) : mode === "retail" && me ? (
         <Retail {...{ me, csrf, busy, run }} />
       ) : mode === "supply" && me ? (
         <Supply {...{ me, csrf, busy, run }} />

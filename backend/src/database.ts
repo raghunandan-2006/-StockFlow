@@ -56,9 +56,11 @@ export function openDatabase(url: string | undefined) {
         AND has_function_privilege(current_user,'retail_api.browse(bytea,uuid,text,jsonb)','EXECUTE')
         AND has_function_privilege(current_user,'retail_api.submit(bytea,uuid,text,jsonb,uuid)','EXECUTE')
         AND has_function_privilege(current_user,'retail_api.tick()','EXECUTE')
+        AND has_schema_privilege(current_user,'analytics_api','USAGE')
+        AND has_function_privilege(current_user,'analytics_api.report(bytea,text,jsonb)','EXECUTE')
         AND NOT has_function_privilege(current_user,'public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid)','EXECUTE')`
         .then((rows) =>
-          rows[0]?.version === 8 ? ("ready" as const) : ("unavailable" as const),
+          rows[0]?.version === 9 ? ("ready" as const) : ("unavailable" as const),
         )
         .catch(() => "unavailable" as const)
         .finally(() => {

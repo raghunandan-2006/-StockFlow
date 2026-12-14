@@ -31,3 +31,7 @@ Python's wheel-only resolver selected native CPython 3.14 Windows x64 wheels for
 ## Phase 2 database foundation
 
 The backend uses Prisma CLI, client and PostgreSQL adapter 7.10.1 with pg 8.23.1. The local verifier uses PostgreSQL 17.12 in a digest-pinned container. The root package overrides the Prisma CLI configuration package's transitive `effect` dependency to 3.22.6. The original 3.20.0 resolution triggered npm advisory GHSA-7589-6fvf-x4pw. Recheck the override when updating Prisma.
+
+## Phase 6 reporting
+
+The frontend pins Recharts 3.11.3 under the approved stack. Vite loads analytics separately from the base staff workspace. SQL reporting uses the existing PostgreSQL, Prisma and Express boundaries. Exports use the shared CSV escaping code.

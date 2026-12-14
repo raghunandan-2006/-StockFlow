@@ -139,7 +139,7 @@ async function addLegacyReceipt(owner) {
   return { ...line, receiptId: receipt.id, lotId: lot.id };
 }
 
-test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8 Prisma deploy preserves records and identity", async () => {
+test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8-to-v9 Prisma deploy preserves records and identity", async () => {
   const [adminUrl, ownerUrl, runtimeUrl] = [
     process.env.TEST_DATABASE_URL,
     process.env.DIRECT_URL,
@@ -377,20 +377,26 @@ test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8 Prisma deploy p
     } finally {
       await admin.query("ROLLBACK");
     }
-    prisma(ownerUrl, "migrate", "deploy");
+    await deployThrough(ownerUrl, 8);
     assert.equal(await count(), 8);
     assert.equal(await privilege(), false);
     assert.deepEqual(await dataSnapshot(owner, {}), after);
     await assert.rejects(runtime.query("SELECT post_sale(NULL,NULL,NULL,NULL,1,NULL)"), {
       code: "42501",
     });
+    await request(app).get("/health/ready").expect(503);
+    prisma(ownerUrl, "migrate", "deploy");
+    assert.equal(await count(), 9);
+    assert.deepEqual(await dataSnapshot(owner, {}), after);
+    await request(app).get("/health/ready").expect(503);
+    await admin.query(access);
     await request(app).get("/health/ready").expect(200);
     await owner.query("GRANT EXECUTE ON FUNCTION " + legacy + " TO stockflow_runtime");
     await request(app).get("/health/ready").expect(503);
     await owner.query("REVOKE EXECUTE ON FUNCTION " + legacy + " FROM stockflow_runtime");
     await request(app).get("/health/ready").expect(200);
     prisma(ownerUrl, "migrate", "deploy");
-    assert.equal(await count(), 8);
+    assert.equal(await count(), 9);
     assert.deepEqual(await dataSnapshot(owner, {}), after);
     assert.deepEqual((await current(cookie)).body, me);
     prisma(ownerUrl, "migrate", "status");

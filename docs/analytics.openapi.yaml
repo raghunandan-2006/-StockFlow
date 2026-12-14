@@ -1,0 +1,198 @@
+
+openapi: 3.1.0
+info:
+  title: StockFlow analytics
+  version: "1"
+paths:
+  /api/v1/analytics/{report}:
+    get:
+      summary: Retrieve an assigned-branch analytics report or CSV page
+      description: |
+        Owners and managers only. Filters use the business timezone.
+        Sales and revenue share the financial report shape. Inventory and procurement
+        expose their own summary metrics. Dashboard contains all three sections.
+        CSV exports the same report data and current grouped page with formula protection.
+      security:
+        - staffSession: []
+      parameters:
+        - name: report
+          in: path
+          required: true
+          schema:
+            enum: [dashboard, sales, revenue, inventory, procurement, sales.csv, revenue.csv, inventory.csv, procurement.csv]
+        - name: period
+          in: query
+          schema:
+            enum: [today, last7, last30, month, previousMonth, custom]
+            default: last30
+        - name: from
+          in: query
+          description: Required with custom. Inclusive business-local date.
+          schema: { type: string, format: date }
+        - name: to
+          in: query
+          description: Required with custom. Inclusive, at most 366 days and no future dates.
+          schema: { type: string, format: date }
+        - name: branch
+          in: query
+          description: One assigned branch. Omitting this uses all assigned branches.
+          schema: { type: string, format: uuid }
+        - name: product
+          in: query
+          schema: { type: string, format: uuid }
+        - name: category
+          in: query
+          schema: { type: string, format: uuid }
+        - name: method
+          in: query
+          description: Dashboard, sales and revenue only.
+          schema: { enum: [cash, card, other] }
+        - name: interval
+          in: query
+          schema: { enum: [day, week, month], default: day }
+        - name: group
+          in: query
+          description: Sales and revenue only. Best and lowest rank by gross sales before refunds.
+          schema: { enum: [product, category, branch, method, best, lowest], default: product }
+        - name: page
+          in: query
+          description: Zero-based group page. Summaries and trends always cover the selected period.
+          schema: { type: integer, minimum: 0, maximum: 999, default: 0 }
+      responses:
+        "200":
+          description: Exact financial values and fractional quantities are JSON decimal strings. Null indicates unavailable.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Report" }
+            text/csv:
+              schema: { type: string }
+        "400": { $ref: "#/components/responses/Failure" }
+        "401": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Failure" }
+        "404": { $ref: "#/components/responses/Failure" }
+        "413": { $ref: "#/components/responses/Failure" }
+        "503": { $ref: "#/components/responses/Failure" }
+  /api/v1/analytics/products:
+    get:
+      summary: Search products available to the report filters
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200": { $ref: "#/components/responses/Lookup" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "401": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Failure" }
+        "503": { $ref: "#/components/responses/Failure" }
+  /api/v1/analytics/categories:
+    get:
+      summary: Search categories available to the report filters
+      security: [{ staffSession: [] }]
+      parameters:
+        - $ref: "#/components/parameters/Search"
+        - $ref: "#/components/parameters/After"
+      responses:
+        "200": { $ref: "#/components/responses/Lookup" }
+        "400": { $ref: "#/components/responses/Failure" }
+        "401": { $ref: "#/components/responses/Failure" }
+        "403": { $ref: "#/components/responses/Failure" }
+        "503": { $ref: "#/components/responses/Failure" }
+components:
+  securitySchemes:
+    staffSession:
+      type: apiKey
+      in: cookie
+      name: __Host-stockflow
+      description: Local development uses stockflow instead.
+  parameters:
+    Search:
+      name: q
+      in: query
+      schema: { type: string, maxLength: 80 }
+    After:
+      name: after
+      in: query
+      schema: { type: string, format: uuid }
+  responses:
+    Failure:
+      description: Request validation, session, scope, export size or availability failure
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [error, requestId]
+            properties:
+              error: { type: string }
+              requestId: { type: string, format: uuid }
+    Lookup:
+      description: Catalog results within the session business
+      content:
+        application/json:
+          schema:
+            type: object
+            required: [items, after]
+            properties:
+              after: { type: [string, "null"], format: uuid }
+              items:
+                type: array
+                maxItems: 25
+                items:
+                  type: object
+                  required: [id, name, sku]
+                  properties:
+                    id: { type: string, format: uuid }
+                    name: { type: string }
+                    sku: { type: [string, "null"] }
+  schemas:
+    Report:
+      type: object
+      required: [meta, data]
+      properties:
+        meta:
+          type: object
+          required: [from, to, previous_from, previous_to, timezone, currency, snapshot_day, includes_partial_day, branch_count, page]
+          properties:
+            from: { type: string, format: date }
+            to: { type: string, format: date }
+            previous_from: { type: string, format: date }
+            previous_to: { type: string, format: date }
+            snapshot_day: { type: string, format: date }
+            timezone: { type: string }
+            currency: { type: string }
+            includes_partial_day: { type: boolean }
+            branch_count: { type: integer }
+            page: { type: integer }
+        data:
+          oneOf:
+            - $ref: "#/components/schemas/Section"
+            - type: object
+              required: [sales, inventory, procurement]
+              properties:
+                sales: { $ref: "#/components/schemas/Section" }
+                inventory: { $ref: "#/components/schemas/Section" }
+                procurement: { $ref: "#/components/schemas/Section" }
+    Section:
+      type: object
+      required: [summary, trend, groups, more]
+      properties:
+        summary:
+          oneOf:
+            - $ref: "#/components/schemas/Row"
+            - $ref: "#/components/schemas/Rows"
+        trend: { $ref: "#/components/schemas/Rows" }
+        groups:
+          allOf:
+            - $ref: "#/components/schemas/Rows"
+            - maxItems: 25
+        units: { $ref: "#/components/schemas/Rows" }
+        status: { $ref: "#/components/schemas/Rows" }
+        counts: { $ref: "#/components/schemas/Rows" }
+        more: { type: boolean }
+    Rows:
+      type: array
+      items: { $ref: "#/components/schemas/Row" }
+    Row:
+      type: object
+      additionalProperties:
+        type: [string, number, boolean, "null"]

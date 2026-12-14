@@ -8,7 +8,7 @@ import { fixtureClient } from "../scripts/fixture-db.mjs";
 import { openDatabase } from "../src/database.ts";
 import { createApp } from "../src/app.ts";
 import { readConfig } from "../src/config.ts";
-import { token, hashPassword } from "../src/identity/credentials.ts";
+import { digest, token, hashPassword } from "../src/identity/credentials.ts";
 import { createLogger } from "../src/logger.ts";
 const db = fixtureClient(true);
 const runtime = new URL(process.env.DATABASE_URL);
@@ -52,11 +52,11 @@ const receipt = async (sale) => (await items(owner, "sales?id=" + sale))[0];
 async function sale(lines, user = cashier) {
   return receipt((await post(user, "sales", await cart(lines, user)).expect(200)).body.id);
 }
-async function lot(product, code, qty, days = null, held = false) {
+async function lot(product, code, qty, days = null, held = false, cost = "1") {
   const row = await one(
     `INSERT INTO lot(business_id,branch_id,product_id,lot_code,expiry,unit_cost,quarantined)
- SELECT $1,$2,$3,$4,(clock_timestamp() AT TIME ZONE timezone)::date+$5::int,1,$6 FROM business WHERE id=$1 RETURNING id`,
-    [tenant, site, product, code, days, held],
+ SELECT $1,$2,$3,$4,(clock_timestamp() AT TIME ZONE timezone)::date+$5::int,$7,$6 FROM business WHERE id=$1 RETURNING id`,
+    [tenant, site, product, code, days, held, cost],
   );
   await q(
     "INSERT INTO stock_movement(business_id,branch_id,product_id,lot_id,actor_id,kind,delta) VALUES($1,$2,$3,$4,$5,'opening',$6)",
@@ -876,4 +876,599 @@ test("F02/F07/F09/F14 scoped keys, failure on final cart line, own history and o
     r.total,
   );
   await ledger();
+});
+
+const report = (user, path, filters = {}) =>
+  request(app)
+    .get("/api/v1/analytics/" + path)
+    .set(user)
+    .query(filters);
+
+test("F15/F16 snapshot revenue, exact stock cost, and partial and full mixed-inspection refunds", async () => {
+  const p = await product("SYN-BI-COST", "kg");
+  await lot(p, "first", "0.015");
+  const purchased = await sale([line(p, "0.015")]);
+  const read = async () =>
+    (await report(owner, "sales", { product: p, period: "today" }).expect(200)).body.data
+      .summary[0];
+  const posted = await read();
+  assert.deepEqual(
+    [posted.gross_sales, posted.revenue_ex_gst, posted.gst_collected],
+    ["0.16", "0.15", "0.01"],
+  );
+  assert.equal(Number(posted.cogs), 0.015);
+  assert.equal(Number(posted.gross_profit), 0.135);
+  await q("UPDATE product SET unit_price=80 WHERE id=$1", [p]);
+  for (let i = 0; i < 3; i++) {
+    const returned = (
+      await post(cashier, "returns", requestReturn(purchased, "0.005")).expect(200)
+    ).body.id;
+    await post(
+      owner,
+      "decisions",
+      approval(purchased, returned, "0.005", i === 0 ? "damaged" : "sellable"),
+    ).expect(200);
+    const row = await read();
+    assert.equal(row.refunds, ["0.05", "0.11", "0.16"][i]);
+    assert.equal(Number(row.cogs), [0.015, 0.01, 0.005][i]);
+  }
+  const actual = await read();
+  assert.deepEqual(
+    [
+      actual.sales_after_refunds,
+      actual.revenue_ex_gst,
+      actual.gst_refunded,
+      actual.margin_percent,
+    ],
+    ["0.00", "0.00", "0.01", null],
+  );
+  assert.equal(Number(actual.gross_profit), -0.005);
+  assert.equal(actual.completed_sales, 1);
+  assert.equal(actual.approved_return_lines, 3);
+  const dashboard = (
+    await report(owner, "dashboard", { period: "today", product: p, branch: site }).expect(200)
+  ).body;
+  assert.deepEqual(dashboard.data.sales.summary[0], actual);
+  assert.deepEqual(dashboard.data.inventory.units, [
+    {
+      unit: "kg",
+      physical: "0.015",
+      sellable: "0.010",
+      expired: "0",
+      quarantined: "0.005",
+      archived: "0",
+    },
+  ]);
+  const output = await report(owner, "sales.csv", {
+    period: "today",
+    product: p,
+    branch: site,
+  }).expect(200);
+  assert.match(output.headers["content-type"], /^text\/csv/);
+  const [header, selected] = output.text.split("\r\n");
+  assert.equal(
+    selected.split(",")[header.split(",").indexOf('"metric_gross_sales"')],
+    '"0.16"',
+  );
+});
+
+test("F02/F15/F16 scope, business calendar, ranges, and empty reports", async () => {
+  const outside = (await one("SELECT id FROM branch WHERE business_id<>$1 LIMIT 1", [tenant]))
+    .id;
+  const foreignProduct = (
+    await one("SELECT id FROM product WHERE business_id<>$1 LIMIT 1", [tenant])
+  ).id;
+  await report({}, "sales").expect(401);
+  await report(cashier, "revenue").expect(403);
+  await report(cashier, "inventory.csv").expect(403);
+  await report(manager, "sales", { branch: south }).expect(403);
+  await report(owner, "procurement.csv", { branch: outside }).expect(403);
+  await report(owner, "sales", { product: foreignProduct }).expect(403);
+  await report(foreign, "sales", { branch: site }).expect(403);
+  await report(owner, "sales", { branch: [site, south] }).expect(400);
+  await report(owner, "sales", {
+    period: "custom",
+    from: "2025-01-01",
+    to: "2026-01-03",
+  }).expect(400);
+  await report(owner, "sales", {
+    period: "custom",
+    from: "2025-02-29",
+    to: "2025-03-01",
+  }).expect(400);
+  await report(owner, "sales", {
+    period: "custom",
+    from: "2099-01-01",
+    to: "2099-01-01",
+  }).expect(400);
+  await report(owner, "sales", { method: "bank" }).expect(400);
+  await report(owner, "inventory", { method: "card" }).expect(400);
+  const { body } = await report(manager, "sales", {
+    period: "custom",
+    from: "2021-02-27",
+    to: "2021-03-01",
+  }).expect(200);
+  assert.deepEqual(
+    [
+      body.meta.previous_from,
+      body.meta.previous_to,
+      body.meta.timezone,
+      body.meta.branch_count,
+    ],
+    ["2021-02-24", "2021-02-26", "Asia/Kolkata", 1],
+  );
+  assert.deepEqual(body.data.summary, []);
+  assert.deepEqual(body.data.trend, []);
+  const managerAll = await report(manager, "sales").expect(200);
+  const managerOne = await report(manager, "sales", { branch: site }).expect(200);
+  assert.deepEqual(managerAll.body.data, managerOne.body.data);
+  const all = await report(owner, "sales").expect(200);
+  assert.equal(all.body.meta.branch_count, 2);
+  const names = (await report(owner, "products", { q: "SYN-BI-COST" }).expect(200)).body;
+  assert.equal(names.items[0].sku, "SYN-BI-COST");
+  const restricted = await one(
+    "SELECT has_table_privilege('stockflow_reporting','sale_line','SELECT') AS raw,has_schema_privilege('stockflow_reporting','analytics_api','USAGE') AS api,has_schema_privilege('stockflow_runtime','analytics_private','USAGE') AS private",
+  );
+  assert.deepEqual(restricted, { raw: false, api: false, private: false });
+});
+
+test("F15/F16 SQL analytics reads retain one committed checkout snapshot", async () => {
+  const p = await product("SYN-BI-RACE");
+  await lot(p, "batch", 10);
+  const quote = await cart([line(p, "1")]);
+  const outcome = await Promise.all([
+    post(cashier, "sales", quote).expect(200),
+    ...Array.from({ length: 6 }, () =>
+      report(owner, "dashboard", { product: p, period: "today" }).expect(200),
+    ),
+  ]);
+  for (const result of outcome.slice(1)) {
+    const sold = result.body.data.sales.summary[0]?.completed_sales ?? 0;
+    assert.equal(Number(result.body.data.inventory.units[0].sellable) + sold, 10);
+  }
+  const settled = await report(owner, "sales", { product: p, period: "today" }).expect(200);
+  assert.equal(settled.body.data.summary[0].completed_sales, 1);
+});
+
+test("F15/F16 local midnight includes the correct historical sale and excludes unpaid legacy value", async () => {
+  const p = await product("SYN-BI-MIDNIGHT");
+  const batch = await lot(p, "dated", 5);
+  await q("BEGIN");
+  try {
+    for (const [at, paid] of [
+      ["2024-01-01T18:29:59.999Z", true],
+      ["2024-01-01T18:30:00.000Z", true],
+      ["2024-01-01T18:30:00.001Z", false],
+    ]) {
+      const header = await one(
+        "INSERT INTO sale(business_id,branch_id,actor_id,currency,created_at) VALUES($1,$2,$3,'INR',$4) RETURNING id",
+        [tenant, site, actor, at],
+      );
+      const item = await one(
+        "INSERT INTO sale_line(business_id,branch_id,sale_id,product_id,quantity,unit_price,rate,discount,net,tax) VALUES($1,$2,$3,$4,1,10,5,0,10,0.5) RETURNING id",
+        [tenant, site, header.id, p],
+      );
+      await q(
+        "INSERT INTO allocation(business_id,branch_id,line_id,product_id,lot_id,quantity,unit_cost) VALUES($1,$2,$3,$4,$5,1,1)",
+        [tenant, site, item.id, p, batch],
+      );
+      if (paid)
+        await q(
+          "INSERT INTO payment(business_id,branch_id,sale_id,method,amount,created_at) VALUES($1,$2,$3,'cash',10.5,$4)",
+          [tenant, site, header.id, at],
+        );
+    }
+    await q("COMMIT");
+  } catch (error) {
+    await q("ROLLBACK");
+    throw error;
+  }
+  const day = "2024-01-02";
+  const res = await report(owner, "sales", {
+    product: p,
+    period: "custom",
+    from: day,
+    to: day,
+  }).expect(200);
+  const [current, previous] = res.body.data.summary;
+  assert.deepEqual(
+    [
+      current.completed_sales,
+      current.legacy_sales,
+      current.gross_sales,
+      current.revenue_ex_gst,
+    ],
+    [1, 1, "10.50", "10.00"],
+  );
+  assert.deepEqual(
+    [previous.completed_sales, previous.legacy_sales, previous.gross_sales],
+    [1, 0, "10.50"],
+  );
+  assert.equal(res.body.data.trend[0].label, day);
+});
+
+test("F06/F15/F16 procurement separates orders, partial receipts, and today’s operational valuation", async () => {
+  const product_id = await product("SYN-BI-RECEIVE");
+  const supplier = (
+    await one(
+      "INSERT INTO supplier(business_id,name) VALUES($1,'Synthetic analytics supplier') RETURNING id",
+      [tenant],
+    )
+  ).id;
+  await q(
+    "INSERT INTO supplier_product(business_id,supplier_id,product_id,pack_qty) VALUES($1,$2,$3,1)",
+    [tenant, supplier, product_id],
+  );
+  const orders = "/api/v1/supply/branches/" + site + "/orders";
+  const send = (path, body) =>
+    request(app)
+      .post(orders + path)
+      .set(owner)
+      .send(body);
+  const draft = {
+    supplier_id: supplier,
+    expected_date: null,
+    lines: [{ product_id, quantity: "3", unit_cost: "2.37" }],
+  };
+  const order = (await send("", draft).expect(201)).body.id;
+  await send("/" + order + "/submit", {}).expect(200);
+  const detail = (
+    await request(app)
+      .get(orders + "/" + order)
+      .set(owner)
+      .expect(200)
+  ).body;
+  await send("/" + order + "/receive", {
+    request_key: id(),
+    lines: [
+      {
+        order_item_id: detail.lines[0].id,
+        quantity: "1",
+        lot_code: "Synthetic partial",
+        expiry: null,
+      },
+    ],
+  }).expect(200);
+  await send("", draft).expect(201);
+  const filters = { product: product_id, period: "today" };
+  const { data } = (await report(owner, "procurement", filters).expect(200)).body;
+  assert.deepEqual(data.summary, {
+    pending_orders: 1,
+    partially_received_orders: 1,
+    overdue_orders: 0,
+    orders_created: 2,
+    receipt_count: 1,
+    ordered_value_with_gst: "7.47",
+    received_cost_ex_gst: "2.37",
+  });
+  assert.deepEqual(data.units, [
+    { unit: "each", ordered_quantity: "3", received_quantity: "1" },
+  ]);
+  const dashboard = (await report(owner, "dashboard", filters).expect(200)).body.data;
+  assert.deepEqual(dashboard.procurement.summary, data.summary);
+  assert.equal(dashboard.inventory.summary.sellable_value, "2.37");
+  const csv = await report(owner, "procurement.csv", filters).expect(200);
+  assert.match(csv.text, /"7\.47"/);
+  assert.match(csv.text, /"2\.37"/);
+});
+
+test("F16/F20 neutralizes spreadsheet formulas in authorized analytics exports", async () => {
+  const p = await product("=SYN-BI-FORMULA");
+  await lot(p, "synthetic", 2);
+  await sale([line(p, "1")]);
+  const filters = { product: p, group: "product", period: "today" };
+  const normal = (await report(owner, "revenue", filters).expect(200)).body.data.groups[0]
+    .label;
+  assert.match(normal, /^=/);
+  const csv = await report(owner, "revenue.csv", filters).expect(200);
+  assert.ok(csv.text.includes("\"'" + normal + '"'));
+});
+
+test("F15/F16 explains measured analytics queries on an expanded synthetic dataset", async () => {
+  const p = await product("SYN-BI-PERFORMANCE");
+  await lot(p, "synthetic-load", 1000);
+  await q(
+    "INSERT INTO payment(business_id,branch_id,sale_id,method,amount) SELECT $1,$2,post_sale($1,$2,$3,$4,1,gen_random_uuid()),'cash',10.61 FROM generate_series(1,750)",
+    [tenant, site, actor, p],
+  );
+  await q("ANALYZE");
+  const counts = await one(
+    "SELECT (SELECT count(*)::int FROM sale) AS sales,(SELECT count(*)::int FROM sale_line) AS lines,(SELECT count(*)::int FROM payment) AS payments,(SELECT count(*)::int FROM return_item) AS returns,(SELECT count(*)::int FROM lot) AS lots,(SELECT count(*)::int FROM stock_movement) AS movements,(SELECT count(*)::int FROM purchase_order) AS orders,(SELECT count(*)::int FROM goods_receipt) AS receipts",
+  );
+  const day = await one(
+    "SELECT d::text AS today,(d-29)::text AS start,(d-59)::text AS prior_start,(d-30)::text AS prior_end FROM (SELECT (now() AT TIME ZONE timezone)::date AS d FROM business WHERE id=$1) z",
+    [tenant],
+  );
+  const params = [
+    tenant,
+    [site, south],
+    "Asia/Kolkata",
+    [day.start, day.today, day.prior_start, day.prior_end, day.today],
+    { interval: "day", group: "product" },
+  ];
+  const plans = {};
+  for (const name of ["sales", "inventory", "procurement"]) {
+    const row = await one("SELECT prosrc FROM pg_proc WHERE oid=$1::regprocedure", [
+      "analytics_private." + name + "(uuid,uuid[],text,date[],jsonb)",
+    ]);
+    const sql = row.prosrc.replace(
+      /\b(tenant|sites|zone|dates|filters)\b/g,
+      (key) =>
+        ({
+          tenant: "$1::uuid",
+          sites: "$2::uuid[]",
+          zone: "$3::text",
+          dates: "($4::date[])",
+          filters: "$5::jsonb",
+        })[key],
+    );
+    const plan = (await one("EXPLAIN (ANALYZE,BUFFERS,FORMAT JSON) " + sql, params))[
+      "QUERY PLAN"
+    ][0];
+    const scans = [];
+    function walk(node) {
+      if (node["Relation Name"] || node["Index Name"])
+        scans.push([
+          node["Node Type"],
+          node["Index Name"] ?? node["Relation Name"],
+          node["Actual Rows"],
+          node["Actual Loops"],
+        ]);
+      for (const child of node.Plans ?? []) walk(child);
+    }
+    walk(plan.Plan);
+    plans[name] = {
+      execution_ms: plan["Execution Time"],
+      planning_ms: plan["Planning Time"],
+      buffer_hits: plan.Plan["Shared Hit Blocks"],
+      scans,
+    };
+    assert.ok(plan["Execution Time"] >= 0);
+  }
+  const http = [];
+  for (let i = 0; i < 5; i++) {
+    const start = performance.now();
+    await report(owner, "dashboard").expect(200);
+    http.push(Number((performance.now() - start).toFixed(2)));
+  }
+  const result = (await report(owner, "sales", { product: p, period: "today" }).expect(200))
+    .body.data.summary[0];
+  assert.equal(result.completed_sales, 750);
+  console.log(
+    "Synthetic F15/F16 performance",
+    JSON.stringify({ counts, plans, http_dashboard_ms: http }),
+  );
+});
+
+test("F15/F16 posts legacy refunds on their own dates without guessing a GST split or multiplying totals", async () => {
+  const p = await product("SYN-BI-LEGACY-RETURN");
+  const first = await lot(p, "fixture-first", 1, null, false, "4.00");
+  const second = await lot(p, "fixture-second", 1, null, false, "6.00");
+  await q("BEGIN");
+  try {
+    const original = await one(
+      "INSERT INTO sale(business_id,branch_id,actor_id,currency,created_at) VALUES($1,$2,$3,'INR','2024-02-01T18:29:59Z') RETURNING id",
+      [tenant, site, actor],
+    );
+    const item = await one(
+      "INSERT INTO sale_line(business_id,branch_id,sale_id,product_id,quantity,unit_price,rate,discount,net,tax) VALUES($1,$2,$3,$4,2,10,5,0,20,1) RETURNING id",
+      [tenant, site, original.id, p],
+    );
+    for (const [lotId, cost] of [
+      [first, "4.00"],
+      [second, "6.00"],
+    ]) {
+      await q(
+        "INSERT INTO allocation(business_id,branch_id,line_id,product_id,lot_id,quantity,unit_cost) VALUES($1,$2,$3,$4,$5,1,$6)",
+        [tenant, site, item.id, p, lotId, cost],
+      );
+    }
+    await q(
+      "INSERT INTO payment(business_id,branch_id,sale_id,method,amount) VALUES($1,$2,$3,'cash',10),($1,$2,$3,'card',11)",
+      [tenant, site, original.id],
+    );
+    const returned = await one(
+      "INSERT INTO return_item(business_id,branch_id,line_id,product_id,requested_by,approved_by,quantity,status,disposition) VALUES($1,$2,$3,$4,$5,$5,1,'approved','quarantine') RETURNING id",
+      [tenant, site, item.id, p, actor],
+    );
+    await q(
+      "INSERT INTO refund(business_id,branch_id,return_id,actor_id,amount,created_at) VALUES($1,$2,$3,$4,3.10,'2024-02-01T18:30:00Z'),($1,$2,$3,$4,4.20,'2024-02-01T18:30:01Z')",
+      [tenant, site, returned.id, actor],
+    );
+    await q("COMMIT");
+  } catch (error) {
+    await q("ROLLBACK");
+    throw error;
+  }
+  const params = { period: "custom", from: "2024-02-02", to: "2024-02-02", product: p };
+  const { data } = (await report(owner, "sales", { ...params, group: "method" }).expect(200))
+    .body;
+  const [current, prior] = data.summary;
+  assert.deepEqual(
+    [
+      current.completed_sales,
+      current.refunds,
+      current.sales_after_refunds,
+      current.revenue_ex_gst,
+      current.gst_refunded,
+      current.cogs,
+      current.gross_profit,
+      current.margin_percent,
+    ],
+    [0, "7.30", "-7.30", null, null, null, null, null],
+  );
+  assert.deepEqual(
+    [
+      prior.completed_sales,
+      prior.gross_sales,
+      prior.cogs,
+      prior.gross_profit,
+      prior.margin_percent,
+    ],
+    [1, "21.00", "10.00", "10.00", "50.00"],
+  );
+  assert.equal(data.groups[0].label, "Multiple recorded methods");
+  assert.equal(data.trend[0].refunds, "7.30");
+  for (const method of ["cash", "card"])
+    assert.deepEqual(
+      (await report(owner, "sales", { ...params, method }).expect(200)).body.data.summary,
+      [],
+    );
+  const exported = (await report(owner, "sales.csv", params).expect(200)).text;
+  assert.match(exported, /"7\.30"/);
+});
+
+test("F15/F16 includes real zero-total checkouts and posts negative revenue in the later refund period", async () => {
+  const free = await product("SYN-BI-ZERO");
+  await q("UPDATE product SET unit_price=0 WHERE id=$1", [free]);
+  await lot(free, "fixture-free", 2);
+  const zero = await sale([line(free, "1")]);
+  assert.equal(
+    (await one("SELECT count(*)::int AS n FROM payment WHERE sale_id=$1", [zero.id])).n,
+    0,
+  );
+  const freeReturn = (await post(cashier, "returns", requestReturn(zero, "1")).expect(200))
+    .body.id;
+  await post(owner, "decisions", approval(zero, freeReturn, "1")).expect(200);
+  const zeroRow = (
+    await report(owner, "sales", { period: "today", product: free }).expect(200)
+  ).body.data.summary[0];
+  assert.deepEqual(
+    [
+      zeroRow.completed_sales,
+      zeroRow.legacy_sales,
+      zeroRow.approved_return_lines,
+      Number(zeroRow.refunds),
+      Number(zeroRow.cogs),
+      zeroRow.margin_percent,
+    ],
+    [1, 0, 1, 0, 0, null],
+  );
+  assert.equal(
+    (await one("SELECT count(*)::int AS n FROM refund WHERE return_id=$1", [freeReturn])).n,
+    0,
+  );
+
+  const paid = await product("SYN-BI-LATER");
+  await lot(paid, "fixture-paid", 2);
+  await q(
+    "CREATE FUNCTION public.fixture_analytics_prior() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN NEW.created_at:=clock_timestamp()-interval '1 day'; RETURN NEW; END $$; CREATE TRIGGER synthetic_analytics_prior BEFORE INSERT ON sale FOR EACH ROW EXECUTE FUNCTION public.fixture_analytics_prior()",
+  );
+  let original;
+  try {
+    original = await sale([line(paid, "2")]);
+  } finally {
+    await q("ALTER TABLE sale DISABLE TRIGGER synthetic_analytics_prior");
+  }
+  const ret = (await post(cashier, "returns", requestReturn(original, "1")).expect(200)).body
+    .id;
+  await post(owner, "decisions", approval(original, ret, "1")).expect(200);
+  const day = (
+    await one(
+      "SELECT (f.created_at AT TIME ZONE b.timezone)::date::text AS day FROM refund f JOIN business b ON b.id=f.business_id WHERE f.return_id=$1",
+      [ret],
+    )
+  ).day;
+  const row = (
+    await report(owner, "revenue", {
+      period: "custom",
+      from: day,
+      to: day,
+      product: paid,
+    }).expect(200)
+  ).body.data.summary[0];
+  assert.deepEqual(
+    [
+      row.completed_sales,
+      row.refunds,
+      row.revenue_ex_gst,
+      Number(row.cogs),
+      Number(row.gross_profit),
+      row.margin_percent,
+    ],
+    [0, "10.61", "-10.10", -1, -9.1, null],
+  );
+});
+
+test("F15/F16 rounds large exact gross margins once and leaves incomplete allocation costs unavailable", async () => {
+  const large = await product("SYN-BI-PERCENT");
+  await q("UPDATE product SET unit_price=9000000000000000.01 WHERE id=$1", [large]);
+  await lot(large, "fixture-cost", 1, null, false, "8549550000000000.01");
+  await sale([line(large, "1")]);
+  const metrics = (
+    await report(owner, "revenue", { period: "today", product: large }).expect(200)
+  ).body.data.summary[0];
+  assert.deepEqual(
+    [metrics.revenue_ex_gst, metrics.cogs, metrics.gross_profit, metrics.margin_percent],
+    ["9000000000000000.01", "8549550000000000.01", "450450000000000.00", "5.00"],
+  );
+
+  // Synthetic imported history predating the deferred allocation invariant.
+  const incomplete = await product("SYN-BI-COST-MISSING");
+  await q("BEGIN");
+  try {
+    await q("ALTER TABLE sale_line DISABLE TRIGGER sale_line_allocated");
+    const original = await one(
+      "INSERT INTO sale(business_id,branch_id,actor_id,currency) VALUES($1,$2,$3,'INR') RETURNING id",
+      [tenant, site, actor],
+    );
+    await q(
+      "INSERT INTO sale_line(business_id,branch_id,sale_id,product_id,quantity,unit_price,rate,discount,net,tax) VALUES($1,$2,$3,$4,1,10,5,0,10,.5)",
+      [tenant, site, original.id, incomplete],
+    );
+    await q(
+      "INSERT INTO payment(business_id,branch_id,sale_id,method,amount) VALUES($1,$2,$3,'cash',10.5)",
+      [tenant, site, original.id],
+    );
+    await q("ALTER TABLE sale_line ENABLE TRIGGER sale_line_allocated");
+    await q("COMMIT");
+  } catch (error) {
+    await q("ROLLBACK");
+    throw error;
+  }
+  const data = (
+    await report(owner, "revenue", { period: "today", product: incomplete }).expect(200)
+  ).body.data.summary[0];
+  assert.deepEqual(
+    [data.gross_sales, data.revenue_ex_gst, data.cogs, data.gross_profit, data.margin_percent],
+    ["10.50", "10.00", null, null, null],
+  );
+});
+
+test("F02/F15 definer grants and direct runtime calls enforce live session and assigned branches", async () => {
+  const functions = await q(
+    "SELECT n.nspname AS schema,p.proname,p.prosecdef,r.rolsuper,p.proconfig, EXISTS (SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute, has_function_privilege('stockflow_runtime',p.oid,'EXECUTE') AS runtime_execute, has_function_privilege('stockflow_reporting',p.oid,'EXECUTE') AS reporting_execute FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace JOIN pg_roles r ON r.oid=p.proowner WHERE n.nspname IN ('analytics_api','analytics_private') ORDER BY 1,2",
+  );
+  assert.equal(functions.length, 4);
+  for (const entry of functions) {
+    const exposed = entry.schema === "analytics_api";
+    assert.equal(entry.prosecdef, exposed);
+    assert.equal(entry.runtime_execute, exposed);
+    assert.equal(entry.rolsuper, false);
+    assert.equal(entry.public_execute, false);
+    assert.equal(entry.reporting_execute, false);
+    if (exposed)
+      assert.deepEqual(entry.proconfig, ["search_path=pg_catalog, public, pg_temp"]);
+  }
+  const execute = (user, branch) => {
+    const hash = digest(user.Cookie.slice(user.Cookie.indexOf("=") + 1));
+    const filters = JSON.stringify({ period: "today", interval: "day", branch });
+    return api.client.$queryRawUnsafe(
+      "SELECT analytics_api.report($1,'dashboard',$2::jsonb) AS value",
+      hash,
+      filters,
+    );
+  };
+  const denied = (error) =>
+    (error.meta?.driverAdapterError?.cause?.originalCode ?? error.meta?.code) === "42501";
+  assert.equal((await execute(manager, site))[0].value.meta.branch_count, 1);
+  assert.equal((await execute(owner, south))[0].value.meta.branch_count, 1);
+  assert.equal((await execute({ Cookie: "stockflow=" + token() }, site))[0].value, null);
+  await assert.rejects(execute(cashier, site), denied);
+  await assert.rejects(execute(manager, south), denied);
+  await assert.rejects(execute(foreign, site), denied);
+  await assert.rejects(
+    api.client.$queryRawUnsafe("SELECT analytics_private.sales(NULL,NULL,NULL,NULL,NULL)"),
+    denied,
+  );
 });

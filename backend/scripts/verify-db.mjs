@@ -191,12 +191,13 @@ try {
       await api.close();
     }
     runNode("--test", "db-test/foundation.test.mjs");
-    runNode("--test", "db-test/supply.test.mjs");
-    runNode("--test", "db-test/retail.test.mjs");
+    // Exercise identity races before other HTTP fixtures share the loopback throttle.
+    runNode("--test", "db-test/identity.test.mjs");
     await pool.query(
       "UPDATE login_limit SET started_at=clock_timestamp()-interval '16 minutes', retry_at=clock_timestamp()-interval '1 minute'",
     );
-    runNode("--test", "db-test/identity.test.mjs");
+    runNode("--test", "db-test/supply.test.mjs");
+    runNode("--test", "db-test/retail.test.mjs");
     await pool.query("CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner");
     runNode("--test", "db-test/upgrade.test.mjs");
     await pool.query("CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner");

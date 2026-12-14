@@ -66,3 +66,12 @@ These decisions supersede earlier open questions on refund authority, accounting
 | D23 F09/F14 | Reverse the specific sold allocations. Restore only inspected sellable goods to the original eligible lot. Quarantine damaged, expired and uncertain units separately. Refund to the recorded method. Round cumulative proportional credits half-up separately for original net and GST, subtract prior credits and clear the residual on the final return. A zero credit leaves a recorded return without a cash movement. |
 | D24 F12/F13 | Assigned managers and owners may post signed corrections and reconcile directly with a reason. A movement since the count snapshot requires a recount even after a compensating movement. |
 | D25 F10/F11 | Owners and managers may configure branch SKU thresholds and warning windows. Default to zero and seven days. Acknowledgement keeps the alert open until recovery. |
+
+## Phase 6 approved business decisions · 2026-12-14
+
+| Decision | Agreed behavior |
+|---|---|
+| D26 F16 | Use exact historical allocation unit costs and priced/taxed sale snapshots. Reverse COGS only for quantities inspected and restored as sellable. Retain original cost for damaged, expired and uncertain returns. Make the affected profit measures unavailable when attribution is incomplete. |
+| D27 F16 | Use the business-local refund posting date for positive refunds and the approval date for zero-value returns. Count unpaid legacy sales separately outside financial KPIs. Include zero-total authenticated checkouts. |
+| D28 F15/F16 | Value current sellable stock at lot cost and report expired and quarantine costs separately. Gross margin is gross profit divided by GST-exclusive revenue after refunds and is unavailable for zero or negative revenue. |
+| D29 F22 | Use the approved React, Tailwind and Recharts stack. Pin the approved Recharts installation to 3.11.3 and keep expandable data tables alongside the charts. |

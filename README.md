@@ -8,6 +8,8 @@ Select **Catalog and supply** after sign-in to manage products, suppliers and pu
 
 Select **Sales and inventory** for cart checkout, receipts, returns, lot counts, adjustments, alerts and movement history. See the [operator and HTTP guide](docs/TRANSACTIONS.md) and [OpenAPI contract](docs/retail.openapi.json). Use disposable PostgreSQL and the current database grants for local testing.
 
+Select **Business dashboard** as an owner or manager to review assigned-branch sales, gross profit, inventory and procurement. Use the report filters and expand **View chart data** for accessible tables. See [metric definitions and exports](docs/ANALYTICS.md) and the [analytics API contract](docs/analytics.openapi.yaml).
+
 ## Run locally on Windows
 
 Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.

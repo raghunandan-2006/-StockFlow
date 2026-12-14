@@ -35,6 +35,8 @@ const messages: Record<string, string> = {
   conflict: "This login is unavailable. Try another.",
   try_later: "Too many attempts. Wait before trying again.",
   csrf_failed: "The security check failed. Reload this page.",
+  invalid_analytics_range:
+    "Select an inclusive range of up to 366 days ending today or earlier.",
   invalid_request: "Check the required fields and selected branches.",
   duplicate_or_conflicting_key:
     "A record already uses this identifier or the receipt key has a different payload.",

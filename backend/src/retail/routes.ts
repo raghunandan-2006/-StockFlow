@@ -15,7 +15,7 @@ function sqlState(error: unknown) {
   return String(adapter?.cause?.originalCode ?? error.meta?.code ?? "");
 }
 
-async function execute<T>(db: PrismaClient | undefined, expression: Prisma.Sql) {
+export async function execute<T>(db: PrismaClient | undefined, expression: Prisma.Sql) {
   check(db, "unavailable", 503);
   for (let attempt = 0; ; attempt++) {
     try {
@@ -48,6 +48,7 @@ async function execute<T>(db: PrismaClient | undefined, expression: Prisma.Sql) 
       if (code === "SF002") throw new Failure(409, "return_ineligible");
       if (code === "SF003") throw new Failure(409, "return_conflict");
       if (code === "SF004") throw new Failure(409, "quarantine_required");
+      if (code === "SF007") throw new Failure(400, "invalid_analytics_range");
       if (code === "SF006") throw new Failure(429, "try_later");
       if (code === "SF005") throw new Failure(409, "recount_required");
       if (code === "23514") throw new Failure(409, "stock_conflict");

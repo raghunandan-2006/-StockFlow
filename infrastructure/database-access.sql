@@ -41,3 +41,13 @@ TO stockflow_runtime;
 GRANT USAGE ON SCHEMA retail_api TO stockflow_runtime;
 GRANT EXECUTE ON FUNCTION retail_api.tick(),retail_api.browse(bytea,uuid,text,jsonb),
   retail_api.submit(bytea,uuid,text,jsonb,uuid) TO stockflow_runtime;
+
+-- F15/F16. Allow session-bound analytics only to the API runtime.
+-- The check also permits this grant file during rehearsal of earlier schema versions.
+DO $$
+BEGIN
+  IF to_regprocedure('analytics_api.report(bytea,text,jsonb)') IS NOT NULL THEN
+    GRANT USAGE ON SCHEMA analytics_api TO stockflow_runtime;
+    GRANT EXECUTE ON FUNCTION analytics_api.report(bytea,text,jsonb) TO stockflow_runtime;
+  END IF;
+END $$;

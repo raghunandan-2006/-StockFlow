@@ -38,18 +38,22 @@ IDs link scope to roadmap gates and [test evidence](PROGRESS.md). A passing blue
 | [x] F12 | Movement history | Every quantity delta links actor, lot, time, reason and source; opening balance plus deltas matches balance. |
 | [x] F13 | Reconciliation | Count records expected and counted units; stale count requires recount; reasoned correction posts delta, not overwrite. |
 | [x] F14 | Returns/refunds | Cumulative approved quantity and value cannot exceed original sale; only resellable returns re-enter sellable stock. |
-| [ ] F15 | Dashboard | Date-filtered summary agrees with ledger-backed fixtures; empty period displays explicit empty state. |
-| [ ] F16 | Financial analytics | Net sales exclude tax and refunds; gross profit deducts allocated lot cost with documented return treatment. |
+| [x] F15 | Dashboard | Date-filtered summary agrees with ledger-backed fixtures; empty period displays explicit empty state. |
+| [x] F16 | Financial analytics | Net sales exclude tax and refunds; gross profit deducts allocated lot cost with documented return treatment. |
 | [ ] F17 | Demand forecasts | Per-SKU horizon, generation date, uncertainty and model or fallback label visible; evaluation uses only earlier observations. |
 | [ ] F18 | Reorders | Explain demand, lead time, stock, inbound and rounding; recommendation creates at most a draft on human approval. |
 | [x] F19 | Discovery | Allowlisted filters/sorts and bounded pagination; equal sort keys use stable ID tie-break; no scope escape. |
 | [x] F20 | CSV | Catalog template round-trips valid rows; invalid import reports row errors with no partial writes; exports neutralize spreadsheet formulas. |
 | [x] F21 | Audit | Role changes, imports, refunds and adjustments record actor, action, outcome and correlation ID; ordinary API users cannot edit records. |
-| [ ] F22 | Accessible UI | Complete checkout and adjustment by keyboard, with labeled errors and visible focus at 320 px and desktop widths; charts have table alternatives. |
+| [x] F22 | Accessible UI | Complete checkout and adjustment by keyboard, with labeled errors and visible focus at 320 px and desktop widths; charts have table alternatives. |
 
 ## Phase 5 evidence
 
 The [transaction guide](TRANSACTIONS.md), [approved decisions](DECISIONS.md) and [verification log](PROGRESS.md) cover F07, F09 through F14 and F21. F08 has local two-window and authoritative checkout evidence. Its five-second target under sustained staging load remains open. F02 and F22 retain their broader release checks. The initial scope paragraph above is historical. D11 and D12 govern branch and unit handling.
+
+## Phase 6 evidence
+
+F15 and F16 passed disposable PostgreSQL calculations covering paid sales, weighted stock, costs and mixed-inspection refunds, business-local windows, procurement, isolated reads and matching CSV values. F22 passed the local Chrome keyboard checkout and adjustment checks at 320 and 1240 CSS px, including visible focus, labeled inputs and chart table alternatives. This is local acceptance evidence. Broader browser and assistive-technology review remains open. See the [analytics guide](ANALYTICS.md) and [verification record](PROGRESS.md).
 
 ## Non-functional gates
 

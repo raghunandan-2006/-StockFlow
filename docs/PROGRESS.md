@@ -304,3 +304,92 @@ Sustained F08 staging load, engine-selected deadlock victim behavior, upstream t
 Phase 5 completed its final engineering review with 117 passing automated tests, including all 111 prior cases. The reviewed change includes schema version 8, the forward revocation of legacy posting privileges, populated upgrade and repeat deployment checks, and verified checkout, refunds and inventory transactions. The user authorized committing and pushing this reviewed change to the existing origin/main. Phase 6 requires separate approval.
 
 Release checks remain open for sustained F08 staging load, broader F02 authorization coverage and F22 accessibility, business-wide write serialization under load, production database pooling, managed database and TLS, hosted CI, container vulnerability scanning, and backup and restore rehearsal.
+
+## Phase 6 final engineering review · 2026-12-14
+
+**Implementation readiness — PASS.** Baseline HEAD was bdefc0d3adec9ea96647f4e2ea2d04f053b185e2. The user approved Phase 6, disposable PostgreSQL, schema 9, the phase-gate edit, the D26–D29 financial definitions and Recharts registry installation. F15, F16 and the local F22 acceptance cases passed. Stop at this review gate. No commit, push, Phase 7, Neon or production access.
+
+The owner and manager workspace now has an overview, sales, revenue and gross profit, current inventory, and procurement reports. It supports business-local date and comparison periods, weekly and monthly bucketing, assigned-branch and catalog filters, recorded payment filters, product ranking, linked chart tables and formula-protected CSV pages. Inventory measures cover units, valuation, expiry, movements, slow movement, turnover and count discrepancies. Procurement tracks purchase orders, their current status, receipts and current pending, partial and overdue orders. See [metrics and formulas](ANALYTICS.md), [D26–D29](DECISIONS.md) and the [HTTP contract](analytics.openapi.yaml).
+
+### Exact verification
+
+| Check | Evidence |
+|---|---|
+| npm.cmd test | **20 frontend** across five files and **42 backend** across five files. The new F15/F20 HTTP test checks the 2 MB CSV response boundary and attachment headers. Two new F02/F15/F22 frontend cases cover cashier navigation, report loading, labeled date filters, empty states, table headers and a safe error. After correcting an unused mock parameter flagged by ESLint, reran both new cases successfully. |
+| npm.cmd run test:db | **59 PostgreSQL tests** on disposable PostgreSQL 17.12. Breakdown is 7 foundation, 9 supply, 27 retail and analytics, 14 identity and 2 upgrade. Seven new F02/F06/F15/F16/F20 cases. Both existing 50-request stock races retain 10 commits and 40 stock conflicts. |
+| ml/.venv/Scripts/python.exe -m pytest -q ml/tests | **6 passed**. The combined count is **127 passed**, including the original 117. |
+| Fresh and populated migrations | Applied migrations 1–9, repeated deploy with no pending migrations and Prisma reported no difference in both databases. The populated test stages v5, v6, v7, v8 and v9, verifies identical application row digests and the older login and order paths, and probes readiness before and after grants. Migrations 1–8 match baseline. |
+| npm.cmd run lint, npm.cmd run format:check, npm.cmd run typecheck, npm.cmd run build, npm.cmd run test:smoke | Passed. The smoke test exercised both direct and proxied health endpoints and the built frontend entry. |
+| Local Chrome 158.0.8127.108, production build, disposable PostgreSQL | Owner, manager and cashier in isolated contexts at 320 and 1240 CSS px. Reversed manager and cashier widths for the second run. Verified no horizontal page overflow, keyboard checkout and adjustment, focus visibility, labeled invalid date field, chart rendering and keyboard data-table disclosure, report navigation, and cashier denial. Existing return, refund, count, alert and movement paths passed. The first run included 48 successful extra synthetic HTTP clients. The other window observed checkout stock in 1,369 ms for that run and 1,730 ms for the reversed-width run without the extra traffic. |
+| npm.cmd audit and git diff --check | Zero npm vulnerabilities reported for the updated lockfile. Reused Phase 5 Python dependency audit evidence because the Python locks are unchanged. The OpenAPI YAML parsed successfully. Local signature scanning found zero matches across 128 Git-visible files, 23 build files and 199 historical blobs. |
+
+The primary correctness fixture sold 0.015 kg with gross INR 0.16, net INR 0.15 and GST INR 0.01. Three 0.005 kg refunds posted INR 0.05, INR 0.06 and INR 0.05. Two sellable restorations reversed exactly INR 0.010 of allocated cost. The damaged portion retained INR 0.005 COGS and left a null margin with zero net revenue. Inventory contained 0.010 kg sellable and 0.005 kg quarantined. The approved refund records, CSV and dashboard agreed. Separate UTC instants on either side of business-local midnight landed in the intended periods, and the unpaid legacy row did not contribute value. The procurement fixture ordered three units at INR 2.37 plus 5% GST, yielding INR 7.47 ordered, and received one unit, yielding INR 2.37 receipt cost and INR 2.37 sellable lot value. The remaining open order was partial. Concurrent checkout and dashboard reads reflected fully committed snapshots.
+
+Unauthenticated calls, cashier requests including direct CSV, an unassigned manager branch and foreign-tenant branches and product filters were refused. Repeated filters, malformed dates, excessive ranges and future dates were rejected. All-assigned and single-branch manager output agreed. The reporting role cannot select sale lines or access the analytics schema and the runtime role cannot access the private schema. Formula-like catalog text was neutralized. The original role matrix and all 22 feature contracts were preserved.
+
+### Synthetic PostgreSQL measurements
+
+The disposable dataset held 796 sales, 799 sale lines, 781 payments, 15 return items, 67 lots, 889 stock movements, 11 purchase orders and 7 receipts. It included 750 added paid one-line synthetic sales. Measured a two-assigned-branch last-30-days dashboard with the preceding 30 days available to the financial query. EXPLAIN ANALYZE executed the bound private query bodies with buffer statistics. Five sequential HTTP calls through Supertest took **85.51, 61.71, 59.38, 57.65 and 78.50 ms**, including the API and serialization.
+
+| Query | Execution | Planning | Shared buffer hits | Relevant plan |
+|---|---:|---:|---:|---|
+| Sales | 30.408 ms | 14.897 ms | 5,658 | Bitmap on sale_period, payment_sale and allocation_line_id_lot_id_key index probes over 782 lines. Sales dominated work, with repeated lookups and small-table sequential scans. |
+| Inventory | 7.539 ms | 4.315 ms | 121 | Bitmap on branch_timeline for window movements and a sequential ledger scan for verified opening/closing balances. |
+| Procurement | 1.021 ms | 3.247 ms | 12 | Sequential scans on small order, purchase-line and receipt tables. |
+
+No additional index was justified by this dataset. Benchmark scale, cache state, purchasing sparsity and local hardware limit generalization. Production performance and historical ledger growth remain unverified.
+
+### Corrections and remaining checks
+
+The first populated rehearsal still expected v8 readiness after adding migration 9. Staged v8 explicitly, added v9 and exercised grant-sensitive readiness. The first procurement fixture omitted the required nullable expected date, and the first plan harness cast a date array before subscripting it. Corrected both and reran the full DB suite. Fixed strict optional chart color typing and a frontend test query option during build validation. The oversized-export test caught an attachment header set before the size check. The handler now validates the CSV before preparing the attachment. Fixed the frontend mock's unused parameter and reran lint sequentially after the database verifier removed its temporary migration directory. Docker Desktop was stopped when resuming. Restarted the installed local service and reran the disposable checks.
+
+F02 broader coverage, sustained F08 staging load, additional browser engines, assistive-technology walkthrough, production pooling, TLS, edge abuse controls, hosted CI, image scanning and restore rehearsal remain release checks. The WCAG 2.2 AA target is a review goal. Analytics has no external payment settlement, supplier payment or formal inventory accounting data. Pre-Phase 5 return records without reliable attribution, current-category classification, bounded CSV group pages and sparse turnover coverage are documented in the [analytics guide](ANALYTICS.md).
+
+### Files for review
+
+| Area | Added | Updated |
+|---|---|---|
+| PostgreSQL and fixtures | `backend/prisma/migrations/202612140009_analytics/migration.sql` | `backend/db-test/retail.test.mjs`, `backend/db-test/supply-upgrade.test.mjs`, `infrastructure/database-access.sql` |
+| Backend | `backend/src/analytics/input.ts`, `backend/src/analytics/routes.ts`, `backend/test/analytics.test.ts` | `backend/src/database.ts`, `backend/src/identity/routes.ts`, `backend/src/retail/routes.ts`, `backend/src/supply/csv.ts` |
+| Frontend | `frontend/src/analytics/Analytics.tsx`, `frontend/src/analytics/Filters.tsx`, `frontend/src/analytics/ReportViews.tsx`, `frontend/src/analytics/analytics.css`, `frontend/test/Analytics.test.tsx` | `frontend/src/identity/Access.tsx`, `frontend/src/identity/api.ts`, `frontend/package.json`, `package-lock.json` |
+| Documentation | `docs/ANALYTICS.md`, `docs/analytics.openapi.yaml` | `AGENTS.md`, `README.md`, `infrastructure/README.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/DEVELOPMENT_ROADMAP.md`, `docs/PROGRESS.md`, `docs/REQUIREMENTS.md`, `docs/SECURITY.md`, `docs/TECH_STACK.md`, `docs/TESTING_STRATEGY.md` |
+
+## Phase 6 commit readiness review · 2026-12-14
+
+**Commit readiness — PASS.** The canonical database verifier passed after fixture isolation. Reviewed baseline bdefc0d3adec9ea96647f4e2ea2d04f053b185e2 and the uncommitted Phase 6 change set. Preserved the 22 requirements, the original permission matrix and migrations 1–8. Migration 9 is the sole new forward migration. All database checks used disposable PostgreSQL 17.12.
+
+### Findings and corrections
+
+- F16. Paid legacy refund rows have reliable recorded amounts and dates even without the Phase 5 method and credit snapshots. Include each recorded refund once on its business-local posting date. Leave the GST split and related profitability fields unavailable when attribution is incomplete. Legacy receipts with multiple tender methods now appear in a separate group, preserving the overall totals and preventing a full sale from being assigned to one of several methods.
+- F16. Rounded ratios were susceptible to rounding twice near a boundary. PostgreSQL returned 5.01% for the old expression on a synthetic INR 450,450,000,000,000.00 gross profit over INR 9,000,000,000,000,000.01 revenue. The corrected single-rounding expression returned 5.00%. The average sale uses the same exact quotient approach. Prices, metered quantities, GST, allocation costs, return credits and valuations use PostgreSQL numeric or stored decimal snapshots.
+- F15/F16/F22. Chart coordinates use numeric display values. Tooltips, cards and accessible tables format the original decimal strings. Kept unavailable monetary columns visible, selected identifying row headers, and removed keyboard stops in the hidden chart visualization while keeping the data-table disclosure keyboard operable.
+
+### Financial and security evidence
+
+The multi-batch historical fixture reports one INR 21.00 sale and INR 10.00 COGS with two payment entries, two stock allocations and two later refund entries. It reports INR 7.30 of refunds in the following business-local period and leaves legacy GST-exclusive figures unavailable. The modern later-period refund fixture produces INR −10.10 revenue, INR −1.00 COGS, INR −9.10 gross profit and an unavailable margin. A zero-total checkout and its zero-value return count without a payment or refund row. A paid sale with missing allocation history keeps gross and GST-exclusive revenue while COGS, profit and margin are unavailable. The original fixtures retain mixed damaged and sellable inspections, weighted batches, midnight, unpaid legacy exclusion, comparisons, procurement and lot valuation, concurrent reporting and checkout, and dashboard and CSV checks. Quantities remain grouped by their immutable product units. Procurement distinguishes orders including GST and receipts excluding GST. Supplier settlement is outside the report data.
+
+The restricted analytics schema gives the runtime role one non-superuser SECURITY DEFINER entry point with a fixed search path. Private functions have no runtime or reporting execute permission. None of the four analytics functions has PUBLIC execute. The reporting and ML service roles retain their prior trusted-job aggregate views. Direct runtime calls independently verified live session checks, owner and manager assignments, cashier denial, foreign branch denial and private-function denial. API and CSV share validated parameters and one parameterized report path and return consistent scopes. Fresh and populated schema 9 deployment, repeat deployment, grant-sensitive readiness, unchanged application rows and zero Prisma drift passed.
+
+### Performance and dependencies
+
+The updated query plan on the same synthetic workload of 796 sales, 799 sale lines, 781 payments, 15 return items, 67 lots, 889 movements, 11 orders and 7 receipts recorded SQL execution of 41.748 ms for sales, 9.062 ms for inventory and 1.434 ms for procurement in the green canonical run. Planning took 20.592, 4.926 and 4.473 ms, respectively. Shared buffer hits were 7,980, 121 and 12. Five sequential in-process HTTP samples were 184.98, 69.77, 61.97, 60.61 and 58.34 ms. Updated sales used sale_period, payment_sale, sale_line_header and scoped allocation indexes. Inventory used branch_timeline for the selected range with a separate scan of scoped historical movements. Small procurement and refund tables used sequential scans. The calendar is bounded to 366 days, comparison to one additional equal period, group pages to 25 rows and CSV bodies to 2 MB. The API uses a 1.5 s statement timeout and 1.8 s driver query deadline. The overview uses one statement snapshot and does not poll. The benchmark is a local sample. Longer ledger histories, sparse legacy refund distributions, deep offsets and concurrent production load remain unmeasured.
+
+Recharts is pinned to 3.11.3. Compared baseline and current npm lock package paths, versions and integrity fields. The 19 added packages belong to the Recharts dependency tree and no previous package was removed or upgraded. npm ls --all resolved the installed tree with no peer errors. Reused the previous zero-vulnerability npm audit on the same Phase 6 lockfile, SHA-256 F1410C3E9EF5173E001CC9C18BC544D2C89A2C6D0A13805C0AFF37E72ED07E07. No registry activity or dependency changes were needed in this review.
+
+### Regression evidence and open gates
+
+Three full database attempts in the original suite order passed all 47 foundation, supply and retail/analytics cases and recorded an HTTP 429 while racing an identity reset. The test stopped before its owner cleanup, so the next sole-owner assertion also failed. Isolated reruns on freshly migrated schema 9 passed all 14 identity cases and both upgrade cases, with the assertions and implementation unchanged. The canonical verifier now runs identity before the other HTTP fixtures acquire its loopback throttle bucket, and advances the bucket window before supply and retail. This changes fixture order only. The new frontend test initially expected US digit grouping on an Indian-localized host. It now checks the exact digits independent of grouping and passed.
+
+The final canonical run passed **63 PostgreSQL tests**, comprising 7 foundation, 14 identity, 9 supply, 31 retail and analytics, and 2 upgrades. npm.cmd test passed **21 frontend** and **42 backend** cases. The Python command passed **6**. Total **132 passing automated tests**, including all 127 before review. Lint, formatting, type checks, production builds, smoke and Git whitespace checks passed. Signature scans found zero matches across 128 Git-visible files, 23 build files and 199 historical blobs. Generated files are outside the change set.
+
+Production-build Chrome 158.0.8127.108 at 320 and 1240 CSS px verified keyboard checkout and adjustment, return approval, reconciliation, alert and history views, labeled date validation, chart disclosure, no hidden keyboard stops, procurement navigation and cashier denial. The other screen saw the changed balance after 1,561 ms in that isolated run. This is a local observation.
+
+F15, F16 and the local F22 criteria remain accepted. Broader F02 coverage, sustained F08 staging load, production pooling, TLS, assistive technology and additional browser engines, hosted CI, image scanning and backup restoration remain open. The review stops at the Phase 6 final gate.
+
+## Phase 6 completion · 2026-12-14
+
+Phase 6 completed its final engineering review with 132 passing automated tests, including all 127 pre-review cases. The reviewed results cover schema 9, financial accuracy, scoped analytics and exports, and local keyboard and responsive checks. The user authorized committing and pushing this reviewed change to the existing origin/main. Phase 7 requires separate approval.
+
+Release checks remain open for sustained F08 staging load, broader F02 authorization and F22 accessibility verification, business-wide write serialization, production database pooling, production-scale analytics performance, managed database and TLS verification, hosted CI, container vulnerability scanning, and backup and restore rehearsal.
+
+Phase 8 includes isolating the HTTP fixtures that share loopback rate-limit buckets and demonstrating order-independent regression execution with production limits and existing assertions intact. See the [delivery roadmap](DEVELOPMENT_ROADMAP.md).
