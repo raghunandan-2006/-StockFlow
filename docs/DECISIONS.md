@@ -75,3 +75,13 @@ These decisions supersede earlier open questions on refund authority, accounting
 | D27 F16 | Use the business-local refund posting date for positive refunds and the approval date for zero-value returns. Count unpaid legacy sales separately outside financial KPIs. Include zero-total authenticated checkouts. |
 | D28 F15/F16 | Value current sellable stock at lot cost and report expired and quarantine costs separately. Gross margin is gross profit divided by GST-exclusive revenue after refunds and is unavailable for zero or negative revenue. |
 | D29 F22 | Use the approved React, Tailwind and Recharts stack. Pin the approved Recharts installation to 3.11.3 and keep expandable data tables alongside the charts. |
+
+## Phase 7 approved business decisions · 2026-12-14
+
+| Decision | Approved behavior |
+|---|---|
+| D30 F17 | Forecast completed gross checkout quantities. Keep approved returns separate. Infer zero only on observed branch trading days with continuous availability. Censor stockouts and missing days without imputing lost sales. Require at least 28 observed days in 42 and five in seven. Withhold unavailable forecasts and exclude archived SKUs. |
+| D31 F18 | Staff choose an active linked supplier. Use configured lead days plus one review day. Require manual review when missing or beyond 30 days of coverage. Use the branch threshold as safety and a configured pack as the minimum. Round up to full packs and require a confirmed unit cost. |
+| D32 F18 | Exclude stock expiring during coverage. Count only the outstanding portion of submitted or partial orders dated within coverage. Flag uncertain inbound. Show one current recommendation per branch SKU. Expire it at local midnight or replacement and prevent duplicate open drafts. Acceptance creates only a draft. |
+
+These decisions govern the [Phase 7 model card](FORECASTING.md). The validation margin, training sample limits and direct regression choice are engineering settings, separate from approved business rules.

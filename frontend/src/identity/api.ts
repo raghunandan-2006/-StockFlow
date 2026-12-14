@@ -14,6 +14,7 @@ export type Me = Pick<Employee, "id" | "name" | "login" | "role"> & {
 };
 export type Page = { employees: Employee[]; after: string | null };
 const messages: Record<string, string> = {
+  advice_changed: "This recommendation changed or expired. Refresh before reviewing it again.",
   quote_changed: "Prices or GST changed. Edit the cart and review totals again.",
   invalid_transaction:
     "Check the selected records and quantities. Whole items need full units and kilograms allow three decimal places.",

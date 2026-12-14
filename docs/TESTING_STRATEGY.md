@@ -44,3 +44,9 @@ Run the regular PostgreSQL verifier and frontend test suite. The retail integrat
 The disposable verifier also expands synthetic history with 750 paid one-line sales, runs PostgreSQL EXPLAIN ANALYZE with buffer statistics on each private query body, and records database and five HTTP dashboard timings. Review scan type, indexes and loops together. This fixture sizes a local query plan, while the earlier sustained staging gate remains a separate workload.
 
 In a production build, sign in as owner, manager and cashier in isolated local browser contexts. Check filters, report navigation, keyboard focus, figure data-table alternatives and horizontal fit at 320 and 1240 CSS px. Repeat core checkout, return, adjustment and reconciliation flows. Keep browser observations and release-level assistive-technology review separate in the evidence.
+
+## Phase 7 verification · F02/F17/F18/F21/F22
+
+D30–D32 and the [model card](FORECASTING.md) supersede the earlier proposed horizon, safety and model defaults. Use ml/tests/test_planning.py for deterministic calendar validation, missing targets, lags, direct windows, untouched holdout, model choice and metrics. Regenerate the [synthetic comparison](SYNTHETIC_RESULTS.md) separately from the application database.
+
+Run npm.cmd test and npm.cmd run test:db. The Windows database verifier includes the actual Python subprocess. The Linux SQL suite uses an independent synthetic constant-series adapter with the same PostgreSQL assertions. Check 200 paid local-midnight sales and one cold start, read-only extraction, grants, failed publication rollback, job overlap, replay, changed stock, two reviewers, expiry and partial receipts. Rehearse history, all three horizons, chart tables, dismissal and an unsubmitted draft on the built frontend at 320 and 1240 CSS px. Confirm cashier denial. Keep the existing Phase 8 shared-rate-fixture task open.

@@ -26,7 +26,17 @@ GRANT EXECUTE ON FUNCTION
   identity_api.password_action(bytea,text,uuid,text,bytea,uuid),
   identity_api.redeem(bytea,text,uuid)
 TO stockflow_runtime;
--- Forecast publication privileges will accompany the validated publisher.
+-- F17/F18. Only operator-assigned job logins may extract or publish a branch.
+DO $$
+BEGIN
+  IF to_regprocedure('planning_api.extract(uuid,uuid)') IS NOT NULL THEN
+    GRANT USAGE ON SCHEMA planning_api TO stockflow_runtime,stockflow_ml,stockflow_reporting;
+    GRANT EXECUTE ON FUNCTION planning_api.visible(uuid,uuid) TO stockflow_reporting,stockflow_ml;
+    GRANT EXECUTE ON FUNCTION planning_api.extract(uuid,uuid),planning_api.publish(uuid,uuid,jsonb) TO stockflow_ml;
+    GRANT EXECUTE ON FUNCTION planning_api.browse(bytea,uuid,jsonb),
+      planning_api.review(bytea,uuid,jsonb,uuid) TO stockflow_runtime;
+  END IF;
+END $$;
 -- Phase 4 supply grants apply after migration 6.
 GRANT USAGE ON SCHEMA supply_api TO stockflow_runtime;
 GRANT EXECUTE ON FUNCTION

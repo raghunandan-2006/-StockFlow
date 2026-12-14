@@ -49,6 +49,7 @@ export async function execute<T>(db: PrismaClient | undefined, expression: Prism
       if (code === "SF003") throw new Failure(409, "return_conflict");
       if (code === "SF004") throw new Failure(409, "quarantine_required");
       if (code === "SF007") throw new Failure(400, "invalid_analytics_range");
+      if (code === "SF008") throw new Failure(409, "advice_changed");
       if (code === "SF006") throw new Failure(429, "try_later");
       if (code === "SF005") throw new Failure(409, "recount_required");
       if (code === "23514") throw new Failure(409, "stock_conflict");

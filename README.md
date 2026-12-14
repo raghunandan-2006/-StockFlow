@@ -10,6 +10,8 @@ Select **Sales and inventory** for cart checkout, receipts, returns, lot counts,
 
 Select **Business dashboard** as an owner or manager to review assigned-branch sales, gross profit, inventory and procurement. Use the report filters and expand **View chart data** for accessible tables. See [metric definitions and exports](docs/ANALYTICS.md) and the [analytics API contract](docs/analytics.openapi.yaml).
 
+Choose **Demand planning** as an assigned owner or manager to compare 7, 14 and 30-day forecasts, inspect historical error and review supplier-specific replenishment. Approval creates one draft. Read the [F17/F18 model card and local runbook](docs/FORECASTING.md), [synthetic results](docs/SYNTHETIC_RESULTS.md) and [API](docs/forecasts.openapi.json). The local job runs only against marked disposable databases. Windows database verification now also requires the existing ML virtual environment.
+
 ## Run locally on Windows
 
 Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.

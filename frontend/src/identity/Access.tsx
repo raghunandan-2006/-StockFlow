@@ -6,6 +6,7 @@ import { Retail } from "../retail/Retail";
 import { Supply } from "../supply/Supply";
 import "./access.css";
 
+const Planning = lazy(() => import("../planning/Planning"));
 const Analytics = lazy(() =>
   import("../analytics/Analytics").then(({ Analytics }) => ({ default: Analytics })),
 );
@@ -18,6 +19,7 @@ type Mode =
   | "directory"
   | "supply"
   | "retail"
+  | "planning"
   | "analytics";
 export type Run = (task: () => Promise<void>) => void;
 
@@ -140,9 +142,14 @@ export function Access() {
               Catalog and supply
             </button>
             {(me.role === "owner" || me.role === "manager") && (
-              <button className="quiet" disabled={busy} onClick={() => show("analytics")}>
-                Business dashboard
-              </button>
+              <>
+                <button className="quiet" disabled={busy} onClick={() => show("planning")}>
+                  Demand planning
+                </button>
+                <button className="quiet" disabled={busy} onClick={() => show("analytics")}>
+                  Business dashboard
+                </button>
+              </>
             )}
             {me.role === "owner" && (
               <button className="quiet" disabled={busy} onClick={() => show("directory")}>
@@ -173,7 +180,11 @@ export function Access() {
         </p>
       )}
       {note && <p role="status">{note}</p>}
-      {mode === "analytics" && me && (me.role === "owner" || me.role === "manager") ? (
+      {mode === "planning" && me && (me.role === "owner" || me.role === "manager") ? (
+        <Suspense fallback={<p role="status">Loading forecasts…</p>}>
+          <Planning {...{ me, csrf, run, busy }} />
+        </Suspense>
+      ) : mode === "analytics" && me && (me.role === "owner" || me.role === "manager") ? (
         <Suspense fallback={<p role="status">Loading analytics…</p>}>
           <Analytics me={me} />
         </Suspense>

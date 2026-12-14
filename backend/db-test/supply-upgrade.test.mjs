@@ -31,7 +31,7 @@ async function deployThrough(url, version) {
   try {
     const files = (await readdir(migrations)).filter(
       (name) =>
-        (/^2026121[34]000[1-8]_/.test(name) && Number(name[11]) <= version) ||
+        (/^2026121[34]000[1-9]_/.test(name) && Number(name[11]) <= version) ||
         name === "migration_lock.toml",
     );
     assert.equal(files.length, version + 1);
@@ -139,7 +139,7 @@ async function addLegacyReceipt(owner) {
   return { ...line, receiptId: receipt.id, lotId: lot.id };
 }
 
-test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8-to-v9 Prisma deploy preserves records and identity", async () => {
+test("F01/F02/F04/F06/F09/F12/F17/F18/F21 populated v5-to-v6-to-v7-to-v8-to-v9-to-v10 Prisma deploy preserves records and identity", async () => {
   const [adminUrl, ownerUrl, runtimeUrl] = [
     process.env.TEST_DATABASE_URL,
     process.env.DIRECT_URL,
@@ -385,8 +385,15 @@ test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8-to-v9 Prisma de
       code: "42501",
     });
     await request(app).get("/health/ready").expect(503);
-    prisma(ownerUrl, "migrate", "deploy");
+    await deployThrough(ownerUrl, 9);
     assert.equal(await count(), 9);
+    assert.deepEqual(await dataSnapshot(owner, {}), after);
+    await request(app).get("/health/ready").expect(503);
+    await admin.query(access);
+    await request(app).get("/health/ready").expect(503);
+    assert.equal((await runtime.query("SELECT stockflow_schema_version() AS v")).rows[0].v, 9);
+    prisma(ownerUrl, "migrate", "deploy");
+    assert.equal(await count(), 10);
     assert.deepEqual(await dataSnapshot(owner, {}), after);
     await request(app).get("/health/ready").expect(503);
     await admin.query(access);
@@ -396,7 +403,7 @@ test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8-to-v9 Prisma de
     await owner.query("REVOKE EXECUTE ON FUNCTION " + legacy + " FROM stockflow_runtime");
     await request(app).get("/health/ready").expect(200);
     prisma(ownerUrl, "migrate", "deploy");
-    assert.equal(await count(), 9);
+    assert.equal(await count(), 10);
     assert.deepEqual(await dataSnapshot(owner, {}), after);
     assert.deepEqual((await current(cookie)).body, me);
     prisma(ownerUrl, "migrate", "status");

@@ -90,3 +90,9 @@ Stock views poll every 2.5 s while visible and refresh on visibility and local w
 ## Phase 6 analytics · F15, F16, F22
 
 The analytics router validates bounded queries and calls one PostgreSQL statement with bound session and filter parameters. A restricted read-only definer resolves the live staff role and assigned branches. Its stable snapshot keeps sales, stock and procurement internally consistent while posting commits. The private SQL functions group events and project bounded report results. Allocation and inspection costs are reduced before joining money events. The API shares the report contract between JSON and CSV, and the browser lazy-loads the report and chart module when opened. Migration 9 adds functions and readiness requirements without changing existing data tables. See [metric rules and API](ANALYTICS.md).
+
+## Phase 7 planning · F17/F18
+
+A local operator starts backend/scripts/forecast.mjs. A dedicated pg connection holds a branch advisory lock, reads one aggregate statement in a read-only transaction and closes that transaction before training. Only scoped JSON crosses the private Python pipe. The job writes the report with a single restricted function. The public forecast tables hold point estimates while planning_private stores worker assignments, ordered batch metadata, per-SKU evidence including unavailable states, and the unique decision-to-order link. Failed statements roll back completely. No HTTP training endpoint exists.
+
+The lazy-loaded planning page uses [two session-bound operations](forecasts.openapi.json). A supplier preview is computed on demand. The review path reauthorizes under the existing business lock, compares the revision, calls supply_api.order_command for a draft when approved, and commits the recommendation, review, audit, draft link and command_result together. See [the model card](FORECASTING.md).

@@ -5,6 +5,7 @@ import { check, Failure, fields } from "./validation.ts";
 import { csrfFor, token, validToken } from "./credentials.ts";
 import { identity } from "./service.ts";
 import { analyticsRouter } from "../analytics/routes.ts";
+import { planningRouter } from "../planning/routes.ts";
 import { retailRouter } from "../retail/routes.ts";
 import { supplyRouter } from "../supply/routes.ts";
 
@@ -95,6 +96,7 @@ export function identityRouter(config: Config, db: PrismaClient | undefined) {
     res.json(await service(req, res).password(req.body, req.params.id)),
   );
   router.use("/analytics", analyticsRouter(db, read));
+  router.use("/forecasts", planningRouter(db, read));
   router.use("/retail", retailRouter(db, read));
   router.use("/supply", supplyRouter(db, read));
   const failure: ErrorRequestHandler = (err, _req, res, next) => {

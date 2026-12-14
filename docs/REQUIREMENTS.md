@@ -40,8 +40,8 @@ IDs link scope to roadmap gates and [test evidence](PROGRESS.md). A passing blue
 | [x] F14 | Returns/refunds | Cumulative approved quantity and value cannot exceed original sale; only resellable returns re-enter sellable stock. |
 | [x] F15 | Dashboard | Date-filtered summary agrees with ledger-backed fixtures; empty period displays explicit empty state. |
 | [x] F16 | Financial analytics | Net sales exclude tax and refunds; gross profit deducts allocated lot cost with documented return treatment. |
-| [ ] F17 | Demand forecasts | Per-SKU horizon, generation date, uncertainty and model or fallback label visible; evaluation uses only earlier observations. |
-| [ ] F18 | Reorders | Explain demand, lead time, stock, inbound and rounding; recommendation creates at most a draft on human approval. |
+| [x] F17 | Demand forecasts | Per-SKU horizon, generation date, uncertainty and model or fallback label visible; evaluation uses only earlier observations. |
+| [x] F18 | Reorders | Explain demand, lead time, stock, inbound and rounding; recommendation creates at most a draft on human approval. |
 | [x] F19 | Discovery | Allowlisted filters/sorts and bounded pagination; equal sort keys use stable ID tie-break; no scope escape. |
 | [x] F20 | CSV | Catalog template round-trips valid rows; invalid import reports row errors with no partial writes; exports neutralize spreadsheet formulas. |
 | [x] F21 | Audit | Role changes, imports, refunds and adjustments record actor, action, outcome and correlation ID; ordinary API users cannot edit records. |
@@ -54,6 +54,10 @@ The [transaction guide](TRANSACTIONS.md), [approved decisions](DECISIONS.md) and
 ## Phase 6 evidence
 
 F15 and F16 passed disposable PostgreSQL calculations covering paid sales, weighted stock, costs and mixed-inspection refunds, business-local windows, procurement, isolated reads and matching CSV values. F22 passed the local Chrome keyboard checkout and adjustment checks at 320 and 1240 CSS px, including visible focus, labeled inputs and chart table alternatives. This is local acceptance evidence. Broader browser and assistive-technology review remains open. See the [analytics guide](ANALYTICS.md) and [verification record](PROGRESS.md).
+
+## Phase 7 evidence
+
+F17 and F18 passed the local synthetic acceptance cases. See the [model card](FORECASTING.md), [held-out synthetic results](SYNTHETIC_RESULTS.md) and [verification log](PROGRESS.md) for chronological evaluation, stale and unavailable behavior, scoped approvals, single draft and browser checks. Real-world forecasting performance and rollout remain unverified.
 
 ## Non-functional gates
 

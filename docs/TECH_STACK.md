@@ -35,3 +35,7 @@ The backend uses Prisma CLI, client and PostgreSQL adapter 7.10.1 with pg 8.23.1
 ## Phase 6 reporting
 
 The frontend pins Recharts 3.11.3 under the approved stack. Vite loads analytics separately from the base staff workspace. SQL reporting uses the existing PostgreSQL, Prisma and Express boundaries. Exports use the shared CSV escaping code.
+
+## Phase 7 offline planning
+
+F17/F18 reuse the locked Windows Python environment, NumPy, pandas, scikit-learn and pytest. Node pg supplies the SQL transport, avoiding a second driver or service. Recharts is shared by the lazy-loaded planning and analytics modules. No package, dependency lock or registry installation changed. Linux database CI uses a constant-series test fixture to exercise the SQL boundary. Full local job verification uses Windows and Docker PostgreSQL.

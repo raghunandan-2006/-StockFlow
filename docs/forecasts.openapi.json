@@ -1,0 +1,891 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "StockFlow demand planning · F17/F18",
+    "version": "1"
+  },
+  "security": [
+    {
+      "staffSession": []
+    }
+  ],
+  "paths": {
+    "/api/v1/forecasts/{branch}": {
+      "get": {
+        "summary": "Get an assigned branch forecast page, product history or live supplier preview",
+        "description": "Owners and managers. Supply product for a supplier preview. Omit after for product lookups. Supply run for history. Reuse the same filters between pages. Latest run by default.",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "horizon",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "enum": [
+                7,
+                14,
+                30
+              ]
+            }
+          },
+          {
+            "name": "product",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "supplier",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Up to 25 items. Empty runs and items when unpublished.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or pack",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role, branch, origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scoped record unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale advice or conflicting replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasts/{branch}/reviews": {
+      "post": {
+        "summary": "Dismiss or approve one recommendation as a draft",
+        "description": "Use a fresh request_key and the preview revision. Retry an identical request with the same key. Owners and managers only. A positive quantity must be a pack multiple. Submission is separate.",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid"
+            }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "run": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "product": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "supplier": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "request_key": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "decision": {
+                        "const": "approved"
+                      },
+                      "quantity": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,11})(\\.[0-9]{1,3})?$"
+                      },
+                      "unit_cost": {
+                        "type": "string",
+                        "pattern": "^(0|[1-9][0-9]{0,15})(\\.[0-9]{1,2})?$"
+                      }
+                    },
+                    "required": [
+                      "run",
+                      "product",
+                      "supplier",
+                      "request_key",
+                      "revision",
+                      "decision",
+                      "quantity",
+                      "unit_cost"
+                    ],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "run": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "product": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "supplier": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "request_key": {
+                        "type": "string",
+                        "format": "uuid"
+                      },
+                      "revision": {
+                        "type": "string",
+                        "pattern": "^[a-f0-9]{64}$"
+                      },
+                      "decision": {
+                        "const": "rejected"
+                      }
+                    },
+                    "required": [
+                      "run",
+                      "product",
+                      "supplier",
+                      "request_key",
+                      "revision",
+                      "decision"
+                    ],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Recommendation ID and nullable draft ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "order_id": {
+                      "anyOf": [
+                        {
+                          "type": "string",
+                          "format": "uuid"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "order_id"
+                  ]
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Invalid input or pack",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "401": {
+            "description": "No active session",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "403": {
+            "description": "Role, branch, origin or CSRF denied",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Scoped record unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Stale advice or conflicting replay",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "413": {
+            "description": "Too large",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "429": {
+            "description": "Try later",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Busy or unavailable",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "staffSession": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-stockflow",
+        "description": "Development cookie is stockflow."
+      }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "requestId": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "error"
+        ]
+      },
+      "Page": {
+        "type": "object",
+        "properties": {
+          "run": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "generated": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "cutoff": {
+            "type": "string",
+            "format": "date"
+          },
+          "stale": {
+            "type": "boolean"
+          },
+          "synthetic": {
+            "type": "boolean"
+          },
+          "runs": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "created_at": {
+                  "type": "string",
+                  "format": "date-time"
+                }
+              },
+              "required": [
+                "id",
+                "created_at"
+              ]
+            },
+            "maxItems": 20
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Product"
+            },
+            "maxItems": 25
+          },
+          "after": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "runs",
+          "items",
+          "after"
+        ]
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "name": {
+            "type": "string"
+          },
+          "sku": {
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "each",
+              "kg"
+            ]
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "observed": {
+            "type": "integer"
+          },
+          "total": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "history": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "date": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "observed": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "demand": {
+                  "anyOf": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "stockout": {
+                  "anyOf": [
+                    {
+                      "type": "boolean"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              },
+              "required": [
+                "date",
+                "observed",
+                "demand",
+                "stockout"
+              ]
+            },
+            "maxItems": 30
+          },
+          "forecast": {
+            "$ref": "#/components/schemas/Forecast"
+          },
+          "decision": {
+            "enum": [
+              "approved",
+              "rejected",
+              null
+            ]
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suppliers": {
+            "anyOf": [
+              {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "name": {
+                      "type": "string"
+                    },
+                    "lead_days": {
+                      "anyOf": [
+                        {
+                          "type": "integer"
+                        },
+                        {
+                          "type": "null"
+                        }
+                      ]
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "name",
+                    "lead_days"
+                  ]
+                },
+                "maxItems": 25
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "advice": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Advice"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "sku",
+          "unit",
+          "active",
+          "observed",
+          "total",
+          "history",
+          "forecast",
+          "decision",
+          "order_id",
+          "suppliers",
+          "advice"
+        ]
+      },
+      "Forecast": {
+        "type": "object",
+        "properties": {
+          "method": {
+            "enum": [
+              "last",
+              "seasonal",
+              "mean",
+              "zero",
+              "ridge",
+              "unavailable"
+            ]
+          },
+          "baseline": {
+            "type": "string"
+          },
+          "horizon": {
+            "type": "integer",
+            "enum": [
+              7,
+              14,
+              30
+            ]
+          },
+          "daily": {
+            "type": "array",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 30
+          },
+          "train": {
+            "type": "integer"
+          },
+          "folds": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "start": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "end": {
+                  "type": "string",
+                  "format": "date"
+                },
+                "train": {
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "start",
+                "end",
+                "train"
+              ]
+            },
+            "maxItems": 3
+          },
+          "validation": {
+            "$ref": "#/components/schemas/Scores"
+          },
+          "test": {
+            "type": "object",
+            "properties": {
+                "method": {
+                  "description": "Method chosen before the holdout, independent of live availability.",
+                  "enum": ["last", "seasonal", "mean", "zero", "ridge"]
+                },
+              "start": {
+                "type": "string",
+                "format": "date"
+              },
+              "end": {
+                "type": "string",
+                "format": "date"
+              },
+              "train": {
+                "type": "integer"
+              },
+              "scores": {
+                "$ref": "#/components/schemas/Scores"
+              }
+            },
+            "required": []
+          }
+        },
+        "required": [
+          "method",
+          "horizon",
+          "daily",
+          "validation",
+          "test"
+        ]
+      },
+      "Scores": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "object",
+          "properties": {
+            "n": {
+              "type": "integer"
+            },
+            "mae": {
+              "type": "number"
+            },
+            "rmse": {
+              "type": "number"
+            },
+            "bias": {
+              "type": "number"
+            },
+            "wape": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "improvement": {
+              "anyOf": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "n",
+            "mae",
+            "rmse",
+            "bias",
+            "wape",
+            "improvement"
+          ]
+        }
+      },
+      "Advice": {
+        "type": "object",
+        "properties": {
+          "forecast": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "supplier": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "revision": {
+            "type": "string"
+          },
+          "horizon": {
+            "type": "integer",
+            "enum": [
+              7,
+              14,
+              30
+            ]
+          },
+          "coverage": {
+            "type": "integer"
+          },
+          "lead": {
+            "type": "integer"
+          },
+          "expected": {
+            "type": "string",
+            "format": "date"
+          },
+          "demand": {
+            "type": "string"
+          },
+          "available": {
+            "type": "string"
+          },
+          "usable": {
+            "type": "string"
+          },
+          "incoming": {
+            "type": "string"
+          },
+          "uncertain": {
+            "type": "string"
+          },
+          "safety": {
+            "type": "string"
+          },
+          "pack": {
+            "type": "string"
+          },
+          "quantity": {
+            "type": "string"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  }
+}
