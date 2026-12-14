@@ -65,6 +65,8 @@ The [employee lifecycle](IDENTITY.md) and [OpenAPI contract](identity.openapi.ya
 
 Publish OpenAPI schemas including pagination, auth, idempotency, validation and conflict responses. Use cursor pagination for growing histories, bounded date ranges for reports, allowlisted sorting and projection; avoid N+1 reads. Audit postings within the transaction; emit operational logs separately.
 
+Phase 4 implements the [catalog and supply contract](SUPPLY.md). Receiving serializes per order, derives identity from the server session, resolves scoped lines, and posts the receipt, lots, ledger and audit under one PostgreSQL transaction.
+
 ## Deployment and recovery
 
 Local development can use PostgreSQL in a container after tooling approval. CI tests against real PostgreSQL, builds immutable non-root images and static assets, and promotes the same artifacts through staging to production. Serve static files and API under one HTTPS origin. Use separate environment databases and secrets. Run reviewed migrations once with a dedicated migration identity/direct connection; runtime replicas use the Neon pooled endpoint, with per-replica limits sized below the database connection budget. Use expand/contract migrations; roll back the app only while schema-compatible.

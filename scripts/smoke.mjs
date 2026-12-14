@@ -2,17 +2,16 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
-import { createRequire } from "node:module";
-import path from "node:path";
+import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
+import { createServer as createViteServer } from "vite";
 import { checkHealth } from "../tests/health-contract.mjs";
 
 const children = [];
 const root = new URL("../", import.meta.url);
 const frontend = new URL("frontend/", root);
 const backend = new URL("backend/", root);
-const require = createRequire(new URL("package.json", frontend));
-const vite = path.join(path.dirname(require.resolve("vite/package.json")), "bin", "vite.js");
+let web;
 
 async function freePort() {
   const socket = createServer();
@@ -63,13 +62,13 @@ try {
   await waitFor(api, apiOrigin + "/health/live");
   await checkHealth(apiOrigin);
   const port = await freePort();
-  const web = start(
-    [vite, "--host", "127.0.0.1", "--port", String(port), "--strictPort"],
-    frontend,
-    { DEV_API_ORIGIN: apiOrigin },
-  );
+  process.env.DEV_API_ORIGIN = apiOrigin;
+  web = await createViteServer({
+    configFile: fileURLToPath(new URL("vite.config.ts", frontend)),
+    server: { host: "127.0.0.1", port, strictPort: true },
+  });
+  await web.listen();
   const origin = "http://127.0.0.1:" + port;
-  await waitFor(web, origin);
   const page = await fetch(origin);
   assert.match(await page.text(), /<title>StockFlow/);
   const entry = await fetch(origin + "/src/main.tsx");
@@ -81,12 +80,17 @@ try {
   assert.ok(challenge.headers.get("set-cookie")?.includes("Secure"));
   assert.ok((await challenge.json()).csrf?.length === 43);
   assert.equal((await fetch(origin + "/api/v1/sessions/current")).status, 503);
+  assert.equal((await fetch(origin + "/api/v1/supply/catalog/products")).status, 503);
   console.log(
     "Frontend entry and both health endpoints passed directly and through the Vite proxy.",
   );
 } finally {
-  for (const { child, closed } of children.reverse()) {
-    if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
-    await closed;
+  try {
+    await web?.close();
+  } finally {
+    for (const { child, closed } of children.reverse()) {
+      if (child.exitCode === null && child.signalCode === null) child.kill("SIGTERM");
+      await closed;
+    }
   }
 }

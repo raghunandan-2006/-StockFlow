@@ -4,6 +4,8 @@ StockFlow is a supermarket inventory and demand-planning platform in development
 
 Phase 3 adds **Staff sign in** at `/?staff`. See [employee access](docs/IDENTITY.md) for the required database, operator provisioning, browser configuration, role boundaries and invitation workflow. Health checks still work without a configured database.
 
+Select **Catalog and supply** after sign-in to manage products, suppliers and purchase orders or review inventory. See [catalog and supply](docs/SUPPLY.md) for operator and API details.
+
 ## Run locally on Windows
 
 Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.

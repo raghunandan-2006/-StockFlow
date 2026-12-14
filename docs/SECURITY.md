@@ -1,5 +1,7 @@
 # Security design and assurance
 
+Phase 4 uses the Phase 3 session and CSRF boundary. Catalog administration and CSV require owner or manager. Branch-scoped data requires a current assignment. Cashier reads expose active catalog and sellable quantities without purchase costs. The restricted supply functions recheck the caller in PostgreSQL and use bound values, fixed search paths and explicit grants. Receipt retries check scope before replay. See the [catalog and supply contract](SUPPLY.md).
+
 ## Implemented identity controls · F01–F03, F21
 
 See [the operator and API guide](IDENTITY.md) and decisions D15–D17. Use HTTPS for the whole site and serve static pages with a restrictive CSP and frame protections. Express headers cover the API. The production cookie is host-only, Secure, HttpOnly and SameSite=Lax with path /. Its 32 random bytes come from Node crypto. PostgreSQL stores a SHA-256 digest. A separate domain-prefixed SHA-256 value binds the CSRF header to the current anonymous or authenticated cookie. An exact browser Origin is mandatory. Rotation and login replace tokens. The server rejects idle sessions after 30 minutes and all sessions after eight hours, including rotated ones. Password, role, assignment and activation changes require fresh login.
@@ -25,7 +27,7 @@ Use [ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_App
 | Controls sampled | Evidence |
 |---|---|
 | V7.2.4, V7.3.1–2, V7.4.1–3 | PostgreSQL identity tests exercise login replacement, explicit rotation, expiration, logout, disable, change and reset. Owner reauthentication for issuing another employee's code keeps the actor's session. |
-| V7.4.4 | Frontend access tests exercise sign-out and expired-session recovery. Real browser and assistive-technology review remain open. |
+| V7.4.4 | Frontend access tests exercise sign-out and expired-session recovery. The Phase 4 Chrome walkthrough verified sign-out and signing back in as a cashier on the same browser. Assistive-technology review remains open. |
 | V8.2.1–3 | Matrix and validation tests plus limited-login PostgreSQL requests covering role, tenant, full branch scope and writable fields. |
 
 Federation and external identity providers are outside D03. The operator owns TLS, proxy settings, secure handoff, retention and offline recovery rehearsal. The backend lead owns workload tests for lock contention and Argon2 capacity.

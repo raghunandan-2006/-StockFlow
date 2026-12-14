@@ -177,6 +177,9 @@ try {
       await pool.query("REVOKE USAGE ON SCHEMA identity_api FROM stockflow_runtime");
       assert.equal(await api.probe(), "unavailable");
       await pool.query("GRANT USAGE ON SCHEMA identity_api TO stockflow_runtime");
+      await pool.query("REVOKE USAGE ON SCHEMA supply_api FROM stockflow_runtime");
+      assert.equal(await api.probe(), "unavailable");
+      await pool.query("GRANT USAGE ON SCHEMA supply_api TO stockflow_runtime");
       const app = createApp(
         readConfig({ NODE_ENV: "test", LOG_LEVEL: "silent", DATABASE_URL: url.href }),
         undefined,
@@ -188,9 +191,18 @@ try {
       await api.close();
     }
     runNode("--test", "db-test/foundation.test.mjs");
+    runNode("--test", "db-test/supply.test.mjs");
+    await pool.query(
+      "UPDATE login_limit SET started_at=clock_timestamp()-interval '16 minutes', retry_at=clock_timestamp()-interval '1 minute'",
+    );
     runNode("--test", "db-test/identity.test.mjs");
     await pool.query("CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner");
     runNode("--test", "db-test/upgrade.test.mjs");
+    await pool.query("CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner");
+    await pool.query(
+      "COMMENT ON DATABASE stockflow_synthetic_dev IS 'StockFlow synthetic fixtures only'",
+    );
+    runNode("--test", "db-test/supply-upgrade.test.mjs");
   } finally {
     await pool.end();
   }

@@ -27,11 +27,20 @@ const messages: Record<string, string> = {
   try_later: "Too many attempts. Wait before trying again.",
   csrf_failed: "The security check failed. Reload this page.",
   invalid_request: "Check the required fields and selected branches.",
+  duplicate_or_conflicting_key:
+    "A record already uses this identifier or the receipt key has a different payload.",
+  invalid_catalog_or_order: "Check the selected records, quantities and order status.",
+  not_found: "This record is unavailable.",
+  csv_too_large: "Select a CSV file of up to 12,000 bytes.",
+  csv_row_limit: "Import no more than 100 products at a time.",
+  malformed_csv: "Check the CSV fields and quotation marks.",
+  invalid_csv_header: "Use the column headings in the product CSV template.",
+  empty_csv: "Add at least one product row to the CSV.",
 };
 export class ApiError extends Error {
   code: string;
-  constructor(code: string) {
-    super(messages[code] ?? "Service unavailable. Please try again.");
+  constructor(code: string, message?: string) {
+    super(message ?? messages[code] ?? "Service unavailable. Please try again.");
     this.code = code;
   }
 }
@@ -54,7 +63,24 @@ export async function api<T>(
         : {}),
     });
     const data = await response.json();
-    if (!response.ok) throw new ApiError(data.error);
+    if (!response.ok) {
+      const rows = Array.isArray(data.errors)
+        ? data.errors
+        : typeof data.row === "number"
+          ? [{ row: data.row, error: data.error }]
+          : [];
+      if (rows.length)
+        throw new ApiError(
+          "csv_rows",
+          rows
+            .map(
+              (item: { row: number; error: string }) =>
+                "Row " + item.row + " " + item.error.replaceAll("_", " "),
+            )
+            .join(". "),
+        );
+      throw new ApiError(data.error);
+    }
     return data;
   } catch (error) {
     throw error instanceof ApiError ? error : new ApiError("offline");

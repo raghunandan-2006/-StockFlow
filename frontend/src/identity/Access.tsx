@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api, ApiError, type Me } from "./api";
 import { Directory } from "./Directory";
+import { Supply } from "../supply/Supply";
 import "./access.css";
 
-type Mode = "login" | "redeem" | "account" | "password" | "directory";
+type Mode = "login" | "redeem" | "account" | "password" | "directory" | "supply";
 export type Run = (task: () => Promise<void>) => void;
 
 export function Access() {
@@ -118,6 +119,9 @@ export function Access() {
             </p>
           </div>
           <div className="actions">
+            <button className="quiet" disabled={busy} onClick={() => show("supply")}>
+              Catalog and supply
+            </button>
             {me.role === "owner" && (
               <button className="quiet" disabled={busy} onClick={() => show("directory")}>
                 Employees
@@ -147,7 +151,9 @@ export function Access() {
         </p>
       )}
       {note && <p role="status">{note}</p>}
-      {mode === "directory" && me ? (
+      {mode === "supply" && me ? (
+        <Supply {...{ me, csrf, busy, run }} />
+      ) : mode === "directory" && me ? (
         <Directory {...{ me, csrf, busy, run }} />
       ) : mode === "account" && me ? (
         <section className="panel">

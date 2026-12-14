@@ -1,0 +1,34 @@
+.supply h2,
+.supply h3,
+.supply dl,
+.supply ul {
+  margin: 16px 0;
+}
+.supply dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
+  gap: 12px;
+}
+.supply dt {
+  font-weight: 650;
+  text-transform: capitalize;
+}
+.supply dd {
+  margin: 2px 0 0;
+}
+.supply fieldset {
+  border: 1px solid #c6cdc3;
+  border-radius: 6px;
+  padding: 12px;
+}
+.supply .supply-filters {
+  display: flex;
+  align-items: end;
+  margin-bottom: 14px;
+}
+.supply .supply-filters label {
+  flex: 1 1 140px;
+}
+.supply a {
+  text-decoration: underline;
+}

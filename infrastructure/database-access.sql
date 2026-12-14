@@ -27,3 +27,13 @@ GRANT EXECUTE ON FUNCTION
   identity_api.redeem(bytea,text,uuid)
 TO stockflow_runtime;
 -- Forecast publication privileges will accompany the validated publisher.
+-- Phase 4 supply grants apply after migration 6.
+GRANT USAGE ON SCHEMA supply_api TO stockflow_runtime;
+GRANT EXECUTE ON FUNCTION
+  supply_api.save_catalog(bytea,text,uuid,jsonb,uuid),
+  supply_api.catalog(bytea,text,uuid,text,text,uuid,boolean,text,uuid,integer,boolean),
+  supply_api.import_catalog(bytea,jsonb,uuid),
+  supply_api.order_command(bytea,uuid,uuid,text,jsonb,uuid),
+  supply_api.inventory(bytea,uuid,text,uuid,uuid,text,text,date,uuid,uuid,integer,boolean),
+  supply_api.availability(bytea,uuid,uuid)
+TO stockflow_runtime;

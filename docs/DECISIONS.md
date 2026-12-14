@@ -46,3 +46,11 @@ Resolve role and unit assumptions before schema freeze, finance policy before ch
 | D15 Private handoff (F01, F03) | Show a short-lived, single-use invite or reset code once to the authorized owner. Verify the recipient and deliver privately. Employees set their own passwords. |
 | D16 Credential recovery (F01, F21) | Require the current password for self-change and owner reauthentication for administrative reset. Another authorized owner may reset a peer. Sole-owner recovery stays offline. MFA is deferred. |
 | D17 Branch scope (F02, F03) | Only owners manage accounts. Require the employee's entire active branch set to be within the owner's assignments. Grant only assigned branches. Apply this limit to directory search, edits and reset. |
+
+## Phase 4 purchasing decisions
+
+| Decision | Boundary |
+|---|---|
+| D18 Order approval (F06) | Owner or manager submit serves as approval within an assigned branch. |
+| D19 Purchase GST (F06) | Snapshot configured rate per line at draft creation. Round net and GST per line using the existing two-decimal convention. Present one GST total. |
+| D20 Receipt expiry (F06, F09) | Reject any batch expiring on or before the current business-local date. The whole receipt rolls back. |

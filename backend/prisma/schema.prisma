@@ -176,6 +176,8 @@ model forecast_run {
 }
 
 model goods_receipt {
+  request_key       String?           @db.Uuid
+  request_payload   Json?             @db.JsonB
   id                String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   business_id       String            @db.Uuid
   branch_id         String            @db.Uuid
@@ -186,6 +188,7 @@ model goods_receipt {
   purchase_order    purchase_order    @relation(fields: [business_id, branch_id, order_id], references: [business_id, branch_id, id], onUpdate: Restrict)
   receipt_item      receipt_item[]
 
+  @@unique([business_id, branch_id, actor_id, request_key])
   @@unique([business_id, branch_id, id, order_id])
 }
 
@@ -246,6 +249,7 @@ model lot {
 
   @@unique([business_id, branch_id, product_id, id])
   @@unique([business_id, branch_id, product_id, lot_code])
+  @@index([business_id, branch_id, id], map: "lot_catalog_page")
   @@index([business_id, branch_id, expiry], map: "lot_expiry", where: raw("((expiry IS NOT NULL) AND (on_hand > (0)::numeric))"))
   @@index([business_id, branch_id, product_id, expiry, id], map: "lot_fefo", where: raw("((on_hand > (0)::numeric) AND (NOT quarantined))"))
 }
@@ -297,6 +301,8 @@ model payment {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model product {
+  description      String             @default("")
+  purchase_cost    Decimal            @default(0) @db.Decimal(18, 2)
   id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   business_id      String             @db.Uuid
   category_id      String             @db.Uuid
@@ -320,10 +326,12 @@ model product {
   @@unique([business_id, barcode])
   @@unique([business_id, id])
   @@unique([business_id, sku])
+  @@index([business_id, name, id], map: "product_catalog_page")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model purchase_item {
+  tax_rate         Decimal          @default(0) @db.Decimal(7, 4)
   id               String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   business_id      String           @db.Uuid
   branch_id        String           @db.Uuid
@@ -341,6 +349,7 @@ model purchase_item {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model purchase_order {
+  expected_date DateTime?       @db.Date
   id            String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   business_id   String          @db.Uuid
   branch_id     String          @db.Uuid
@@ -355,6 +364,7 @@ model purchase_order {
   @@unique([business_id, branch_id, id])
   @@unique([business_id, branch_id, id, supplier_id])
   @@index([business_id, branch_id, status, created_at], map: "purchase_order_queue")
+  @@index([business_id, branch_id, id], map: "purchase_order_branch_page")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -375,6 +385,7 @@ model receipt_item {
   stock_movement stock_movement[]
 
   @@unique([business_id, branch_id, product_id, lot_id, id])
+  @@index([business_id, branch_id, order_id, order_item_id], map: "receipt_order_lines")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
@@ -544,6 +555,7 @@ model stock_movement {
   lot               lot               @relation(fields: [business_id, branch_id, product_id, lot_id], references: [business_id, branch_id, product_id, id], onUpdate: Restrict)
   receipt_item      receipt_item?     @relation(fields: [business_id, branch_id, product_id, lot_id, receipt_item_id], references: [business_id, branch_id, product_id, lot_id, id], onUpdate: Restrict)
 
+  @@index([business_id, branch_id, id], map: "movement_branch_page")
   @@index([business_id, branch_id, product_id, created_at, id], map: "movement_history")
 }
 
@@ -563,6 +575,8 @@ model stock_policy {
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.
 model supplier {
+  contact          String             @default("")
+  business_info    String             @default("")
   id               String             @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   business_id      String             @db.Uuid
   name             String
@@ -572,6 +586,7 @@ model supplier {
   supplier_product supplier_product[]
 
   @@unique([business_id, id])
+  @@index([business_id, name, id], map: "supplier_catalog_page")
 }
 
 /// This table contains check constraints and requires additional setup for migrations. Visit https://pris.ly/d/check-constraints for more info.

@@ -29,6 +29,7 @@ export function createApp(
     });
     next();
   });
+  app.use("/api/v1/supply/catalog.csv", express.json({ limit: "80kb", inflate: false }));
   app.use(
     "/api/v1",
     express.json({ limit: "16kb", inflate: false }),
