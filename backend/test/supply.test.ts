@@ -1,5 +1,12 @@
 import { expect, it } from "vitest";
-import { decodeCell, exportCsv, headers, parseCsv } from "../src/supply/csv.ts";
+import {
+  csvPage,
+  maxCsvBytes,
+  decodeCell,
+  exportCsv,
+  headers,
+  parseCsv,
+} from "../src/supply/csv.ts";
 import { date, orderInput } from "../src/supply/order-input.ts";
 import { catalogFields, decimal } from "../src/supply/validation.ts";
 it("F20 quoted CSV round-trips and neutralizes formula prefixes", () => {
@@ -43,4 +50,18 @@ it("F04/F06 decimal and date validation rejects invalid values without coercion"
   expect(() =>
     orderInput("receive", { request_key: crypto.randomUUID(), lines: [] }),
   ).toThrow();
+});
+
+it("F20 exact UTF-8 boundary preserves complete quoted records and resumes at the next row", () => {
+  const first = { name: '=Synthetic "milk" \u20b9', description: "a\r\nb" };
+  const pad = maxCsvBytes - Buffer.byteLength(exportCsv([first, {}]));
+  const exact = [first, { description: "x".repeat(pad) }];
+  const next = { sku: "@next" };
+  expect(csvPage([...exact, next])).toEqual({ csv: exportCsv(exact), count: 2 });
+  expect(csvPage([first, { description: "x".repeat(pad - 1) + "\u20b9" }, next])).toEqual({
+    csv: exportCsv([first]),
+    count: 1,
+  });
+  expect(csvPage([])).toEqual({ csv: exportCsv([]), count: 0 });
+  expect(csvPage([next]).csv).toBe(exportCsv([next]));
 });

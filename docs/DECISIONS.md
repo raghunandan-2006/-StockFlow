@@ -89,3 +89,9 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## Phase 8A engineering decision · 2026-12-14
 
 **D33 · F01/F02/F06/F15/F16** — Preserve D15–D17 and D30–D32. Schema 11 adds a comparison bound to the current handoff code so the API can apply its existing login-name restriction without sending a plaintext password to PostgreSQL. Redemption remains a locked, single-use operation. Reporting now requires at least one active assignment, including for unfiltered lookups. Refuse readiness on the previous schema or mixed service membership. Order creation remains a collection action. See the [findings](SECURITY_FINDINGS.md) for evidence. These are implementation controls with no change to business permissions.
+
+## Phase 8B engineering decisions · 2026-12-14
+
+**D34 · F01/F02/F04/F07/F13/F20** — Keep production rate limits intact. Isolate synthetic scenarios with separate databases, actors and real loopback sources. Keep the shared-IP regression. Return 503 busy consistently for recognized database timeouts, with no new automatic retry. Encode complete catalog CSV records once under the existing byte limit. See [before and after](PERFORMANCE.md).
+
+**D35 · F06–F18/F21** — Retain D01–D04 and D11–D33. Local contention is measurable, including between branches. It does not justify changing lock ordering, authority, posting semantics or connection limits here. Keep the current pool and defer caching and index changes. The [alternatives and release checks](SCALABILITY.md) require a separate decision before implementation. Local Node load generation uses existing dependencies and the marked disposable database.

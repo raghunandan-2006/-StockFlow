@@ -88,10 +88,25 @@ export function decodeCell(text: string) {
   return text;
 }
 
+function encodeRow(row: Record<string, unknown>) {
+  return headers.map((key) => encodeCell(row[key])).join(",") + "\r\n";
+}
+const headerLine = headers.join(",") + "\r\n";
 export function exportCsv(rows: Record<string, unknown>[]) {
-  return (
-    headers.join(",") +
-    "\r\n" +
-    rows.map((row) => headers.map((key) => encodeCell(row[key])).join(",") + "\r\n").join("")
-  );
+  return headerLine + rows.map(encodeRow).join("");
+}
+
+// F20. Count complete UTF-8 records including quotes and CRLF exactly once.
+export function csvPage(rows: Record<string, unknown>[]) {
+  let csv = headerLine,
+    bytes = Buffer.byteLength(csv),
+    count = 0;
+  for (const row of rows) {
+    const line = encodeRow(row);
+    bytes += Buffer.byteLength(line);
+    if (bytes > maxCsvBytes) break;
+    csv += line;
+    count++;
+  }
+  return { csv, count };
 }

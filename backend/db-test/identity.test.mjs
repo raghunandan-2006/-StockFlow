@@ -1,5 +1,6 @@
 // Synthetic F01–F03, F21. Only run inside verify-db's disposable cluster.
-import { before, after, test } from "node:test";
+import { Agent } from "node:http";
+import { before, beforeEach, after, test as register } from "node:test";
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { Writable } from "node:stream";
@@ -29,10 +30,7 @@ const api = openDatabase(process.env.DATABASE_URL);
 const app = createApp(config, logger, api.probe, api.client);
 const secret = token(),
   replacement = token();
-const business = randomUUID(),
-  north = randomUUID(),
-  south = randomUUID(),
-  login = "synthetic-" + randomUUID();
+let business, north, south, login, primary;
 const query = (text, params) => admin.query(text, params).then((r) => r.rows);
 const bootstrap = () =>
   execFileSync(
@@ -52,6 +50,13 @@ before(async () => {
     const expected = new URL(process.env.TEST_DATABASE_URL);
     assert.ok(url.host === expected.host && url.pathname === expected.pathname && !url.search);
   }
+});
+beforeEach(async () => {
+  source = syntheticClient();
+  business = randomUUID();
+  north = randomUUID();
+  south = randomUUID();
+  login = "synthetic-" + randomUUID();
   await query("INSERT INTO business(id,name) VALUES($1,'Synthetic identity tests')", [
     business,
   ]);
@@ -61,6 +66,7 @@ before(async () => {
   );
   bootstrap();
   [owner] = await query("SELECT id FROM membership WHERE business_id=$1", [business]);
+  primary = await signIn();
   [foreign] = await query(
     "SELECT member_id AS id,branch_id FROM branch_assignment WHERE business_id<>$1 LIMIT 1",
     [business],
@@ -85,10 +91,20 @@ function session(res) {
   );
   return { cookie: value.split(";")[0], csrf: res.body.csrf };
 }
-function send(s, path, body = {}, method = "post", server = app) {
+// F01. Give each scenario a real loopback source. Race participants use
+// different sockets and IP buckets while sharing the same code and database.
+// Keep 127.0.0.1 for the explicit same-IP multi-instance throttle test.
+let nextSource = 2,
+  source;
+function syntheticClient() {
+  return new Agent({ localAddress: "127.0.0." + nextSource++, keepAlive: false });
+}
+
+function send(s, path, body = {}, method = "post", server = app, client = source) {
   const agent = request(server);
   const operation = agent[method]("/api/v1/" + path);
   return operation
+    .agent(client)
     .set("Origin", origin)
     .set("Cookie", s.cookie)
     .set("X-CSRF-Token", s.csrf)
@@ -118,8 +134,8 @@ const invite = async (s, role = "cashier", branches = [north]) => {
   const rows = await get(s, "employees?q=" + username).expect(200);
   return { login: username, id: rows.body.employees[0].id, code: res.body.code };
 };
-const redeem = async (code, password = secret) =>
-  send(await guest(), "password-resets", { code, password });
+const redeem = async (code, password = secret, client = source) =>
+  send(await guest(), "password-resets", { code, password }, "post", app, client);
 const worker = async (s, role, branches) => {
   const emp = await invite(s, role, branches);
   assert.equal((await redeem(emp.code)).status, 200);
@@ -131,6 +147,18 @@ async function deniedLogin(user, password) {
   assert.equal(res.body.error, "invalid_credentials");
   assert.equal(res.headers["set-cookie"], undefined);
 }
+
+// Register the same scenarios in either order with fresh actors, sessions and counters.
+const cases = [];
+function test(title, body) {
+  cases.push({ title, body });
+}
+const assignSouth = () =>
+  query("INSERT INTO branch_assignment(business_id,member_id,branch_id) VALUES($1,$2,$3)", [
+    business,
+    owner.id,
+    south,
+  ]);
 
 test("F01/F02 limited SQL role gets only a salt and cannot use it as login proof", async () => {
   const [result] = await api.client.$queryRaw`SELECT
@@ -219,12 +247,13 @@ test("F01 absolute and idle expiration are enforced in PostgreSQL", async () => 
     await send(s, "sessions/rotate").expect(401);
   }
 });
-let primary;
 test("F01/F03 invite expiry, concurrent redemption, password rules and generic failures", async () => {
-  primary = await signIn();
   const emp = await invite(primary);
   assert.equal((await redeem(emp.code, "short")).status, 400);
-  const results = await Promise.all([redeem(emp.code), redeem(emp.code)]);
+  const results = await Promise.all([
+    redeem(emp.code),
+    redeem(emp.code, secret, syntheticClient()),
+  ]);
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
   const expiring = await invite(primary);
   await query("UPDATE membership SET code_expires=now() WHERE id=$1", [expiring.id]);
@@ -332,6 +361,7 @@ test("F01/F03 only the newest peer-owner code is valid, and a role change cancel
   assert.ok(!logs.join("").includes(first.body.code));
 });
 test("F01/F03 expired resets stay closed, preserve scoped recovery and allow authenticated reissue", async () => {
+  await assignSouth();
   const person = await worker(primary, "owner", [north, south]);
   const path = "employees/" + person.id + "/reset";
   const issued = await send(primary, path, { currentPassword: secret }).expect(200);
@@ -359,7 +389,7 @@ test("F01/F03 expired resets stay closed, preserve scoped recovery and allow aut
   assert.equal((await redeem(issued.body.code, replacement)).status, 400);
   const results = await Promise.all([
     redeem(reissued.body.code, replacement),
-    redeem(reissued.body.code, replacement),
+    redeem(reissued.body.code, replacement, syntheticClient()),
   ]);
   assert.deepEqual(results.map((r) => r.status).sort(), [200, 400]);
   await deniedLogin(person.login, secret);
@@ -398,7 +428,14 @@ test("F01/F03 two owners cannot simultaneously reset each other", async () => {
   const a = await worker(primary, "owner"),
     b = await worker(primary, "owner");
   const reset = (actor, subject) =>
-    send(actor, "employees/" + subject.id + "/reset", { currentPassword: secret });
+    send(
+      actor,
+      "employees/" + subject.id + "/reset",
+      { currentPassword: secret },
+      "post",
+      app,
+      syntheticClient(),
+    );
   const replies = await Promise.all([reset(a, b), reset(b, a)]);
   assert.deepEqual(replies.map((r) => r.status).sort(), [200, 401]);
   const winner = replies[0].status === 200 ? a : b;
@@ -415,6 +452,7 @@ test("F01/F03 two owners cannot simultaneously reset each other", async () => {
 });
 
 test("F03 pending owner is insufficient and concurrent owner self-removals serialize", async () => {
+  await assignSouth();
   await invite(primary, "owner");
   await edit(primary, owner.id, details("manager")).expect(409);
   const peer = await worker(primary, "owner", [north, south]);
@@ -429,14 +467,22 @@ test("F03 pending owner is insufficient and concurrent owner self-removals seria
   );
   assert.equal(active.length, 1);
 });
-test("F01 shared progressive throttles work across API instances for unknown accounts", async () => {
-  // Advance the disposable loopback bucket past its window independently of earlier tests.
-  const refreshed = await query(
-    `UPDATE login_limit SET started_at=now()-interval '16 minutes',retry_at=now()-interval '1 minute'
-     WHERE bucket IN ($1,$2) RETURNING 1`,
-    [digest("ip:127.0.0.1"), digest("ip:::1")],
+test("F01 shared progressive throttles work across API instances for unknown accounts", async (t) => {
+  source = new Agent({ localAddress: "127.0.0.1", keepAlive: false });
+  // Create the loopback bucket even when selected in isolation.
+  await send(await guest(), "password-resets", { code: "invalid", password: secret }).expect(
+    400,
   );
+  // Advance the disposable loopback bucket past its window independently of earlier tests.
+  const expireLoopback = () =>
+    query(
+      `UPDATE login_limit SET started_at=now()-interval '16 minutes',retry_at=now()-interval '1 minute'
+     WHERE bucket IN ($1,$2) RETURNING 1`,
+      [digest("ip:127.0.0.1"), digest("ip:::1")],
+    );
+  const refreshed = await expireLoopback();
   assert.equal(refreshed.length, 1);
+  t.after(expireLoopback);
   const server = createApp(config, logger, api.probe, api.client);
   const s = await guest(),
     body = { login: randomUUID(), password: secret };
@@ -459,6 +505,25 @@ test("F01 shared progressive throttles work across API instances for unknown acc
     .expect(429);
 });
 test("F21 append-only audit, expected events and redacted logs", async () => {
+  // Generate the audit trail here so this check also covers a standalone run.
+  await deniedLogin(login, replacement);
+  await deniedLogin("synthetic-" + randomUUID(), secret);
+  const person = await worker(primary, "manager");
+  await send(person, "password", { currentPassword: token(), password: replacement }).expect(
+    403,
+  );
+  await send(person, "password", { currentPassword: secret, password: replacement }).expect(
+    200,
+  );
+  const issue = await send(primary, "employees/" + person.id + "/reset", {
+    currentPassword: secret,
+  }).expect(200);
+  assert.equal((await redeem(issue.body.code)).status, 200);
+  const active = await signIn(person.login);
+  const rotated = session(await send(active, "sessions/rotate").expect(200));
+  await send(rotated, "sessions/current", {}, "delete").expect(200);
+  await edit(primary, person.id, details("cashier", [north], false)).expect(200);
+  await edit(primary, person.id, details()).expect(200);
   const events = await query("SELECT * FROM audit_event WHERE business_id=$1", [business]);
   for (const action of [
     "login.failed",
@@ -496,3 +561,6 @@ test("F21 append-only audit, expected events and redacted logs", async () => {
   for (const value of [secret, replacement, primary.cookie.split("=")[1], primary.csrf, login])
     assert.ok(!recorded.includes(value));
 });
+
+if (process.env.STOCKFLOW_REVERSE_IDENTITY === "1") cases.reverse();
+for (const { title, body } of cases) register(title, body);

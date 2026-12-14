@@ -68,3 +68,7 @@ The [authorization matrix](AUTHORIZATION.md) records local coverage of 70 protec
 Phase 4 acceptance evidence is in [Progress](PROGRESS.md#phase-4-catalog-and-supply). Phase 5 extends the purchasing evidence through checkout, returns, adjustment and reconciliation. F19 and F20 evidence covers the Phase 4 catalog and supply surface.
 
 Security: [threat/control tests](SECURITY.md) required before release. Reliability: no negative balances, duplicate postings or orphan ledger entries under retries or races. Performance, recovery and ML validation targets are specified in [Testing](TESTING_STRATEGY.md); these are proposed gates, not measured guarantees. Target WCAG 2.2 AA for core journeys. Operability requires structured logs, readiness, alerting and a witnessed restore before production.
+
+## Phase 8B evidence
+
+The [reliability review](SCALABILITY.md) covers F01/F02, F06–F14, F17/F18 and F21 using isolated database suites, independent runtime pools and controlled failures. The [performance review](PERFORMANCE.md) covers F04/F15–F20 plans, job growth and CSV byte parity. All 22 contracts and their checklist states are unchanged. F02 retains deployment and audit review. F08 requires sustained staging verification including the visible second screen. F22 retains local acceptance with wider accessibility verification open.

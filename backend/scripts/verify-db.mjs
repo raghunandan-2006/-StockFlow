@@ -33,6 +33,9 @@ let started = false;
 try {
   docker(
     "run",
+    process.env.GITHUB_ACTIONS === "true" && !process.argv.includes("--benchmark")
+      ? "--pull=missing"
+      : "--pull=never",
     "--detach",
     "--rm",
     "--name",
@@ -190,25 +193,55 @@ try {
     } finally {
       await api.close();
     }
-    runNode("--test", "db-test/foundation.test.mjs");
-    // Exercise identity races before other HTTP fixtures share the loopback throttle.
-    runNode("--test", "db-test/identity.test.mjs");
-    await pool.query(
-      "UPDATE login_limit SET started_at=clock_timestamp()-interval '16 minutes', retry_at=clock_timestamp()-interval '1 minute'",
-    );
-    runNode("--test", "db-test/supply.test.mjs");
-    runNode("--test", "db-test/retail.test.mjs");
-    runNode("--test", "db-test/planning.test.mjs");
-    runNode("--test", "db-test/security.test.mjs");
-    await pool.query("CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner");
-    runNode("--test", "db-test/upgrade.test.mjs");
-    await pool.query("CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner");
-    await pool.query(
-      "COMMENT ON DATABASE stockflow_synthetic_dev IS 'StockFlow synthetic fixtures only'",
-    );
-    runNode("--test", "db-test/supply-upgrade.test.mjs");
   } finally {
     await pool.end();
+  }
+  if (process.argv.includes("--benchmark")) {
+    runNode("scripts/performance/run.mjs");
+  } else {
+    // F01/F02. Keep the exact database name required by the synthetic guards.
+    // Each suite gets its own copy, including real, empty throttle tables.
+    const control = new pg.Client({
+      connectionString: new URL("/postgres", env.TEST_DATABASE_URL).href,
+    });
+    await control.connect();
+    try {
+      const suites = [
+        "foundation",
+        "identity",
+        "supply",
+        "retail",
+        "planning",
+        "security",
+        "reliability",
+        "capacity",
+      ];
+      env.STOCKFLOW_REVERSE_IDENTITY = process.argv.includes("--reverse") ? "1" : "0";
+      if (env.STOCKFLOW_REVERSE_IDENTITY === "1") suites.reverse();
+      await control.query("ALTER DATABASE stockflow_test RENAME TO stockflow_template");
+      for (const suite of suites) {
+        await control.query(
+          "CREATE DATABASE stockflow_test TEMPLATE stockflow_template OWNER fixture_schema_owner",
+        );
+        await control.query(
+          "COMMENT ON DATABASE stockflow_test IS 'StockFlow synthetic fixtures only'",
+        );
+        runNode("--test", "db-test/" + suite + ".test.mjs");
+        await control.query("ALTER DATABASE stockflow_test RENAME TO verified_" + suite);
+      }
+      await control.query("ALTER DATABASE stockflow_template RENAME TO stockflow_test");
+      await control.query("CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner");
+      runNode("--test", "db-test/upgrade.test.mjs");
+      await control.query(
+        "CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner",
+      );
+      await control.query(
+        "COMMENT ON DATABASE stockflow_synthetic_dev IS 'StockFlow synthetic fixtures only'",
+      );
+      runNode("--test", "db-test/supply-upgrade.test.mjs");
+    } finally {
+      await control.end();
+    }
   }
 } finally {
   if (started) docker("stop", name);

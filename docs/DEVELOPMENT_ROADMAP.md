@@ -13,10 +13,7 @@ Each gate requires passing linked acceptance cases, security negatives, document
 | 6 — insight and UX | F15–F16, F22; accessibility applies from first screen | Golden financial fixtures, mobile and assistive-technology walkthrough |
 | 7 — demand planning | F17–F18 | Reproducible backtest or explicit insufficient-data outcome; baseline, uncertainty and human-reviewed drafts |
 | 8A — security review | F01–F22, trust boundaries, authorization and hardening | [Local security review](SECURITY.md), [findings](SECURITY_FINDINGS.md), [matrix](AUTHORIZATION.md) and disposable schema 11 verification |
+| 8B — performance, concurrency and recovery | F01–F21, schema 11, disposable load and overload checks | [Performance](PERFORMANCE.md), [results](BENCHMARK_RESULTS.md), [scalability](SCALABILITY.md) and regression evidence |
 | 8 — remaining release gates | Recheck all F-IDs and non-functional gates | Staging load, restore, hosted security checks, operational runbook and deployment approval |
 
-Stop at Phase 8A final engineering review. No further stage, commit, push or deployment is approved. See the [verification record](PROGRESS.md) and [master checklist](REQUIREMENTS.md). Production ML execution remains deferred to Phase 8E.
-
-### Phase 8B engineering task · deferred
-
-Isolate HTTP test fixtures that currently share loopback rate-limit buckets. Verify that the regression suites pass independently and in different orders while preserving production rate limits and every existing assertion. The current verifier runs identity before the other HTTP fixtures as a temporary ordering measure.
+Stop at Phase 8B final engineering review. No Phase 8C work, commit, push or production deployment is authorized. The fixture isolation work is locally verified. F02 deployment and audit review, F08 sustained staging and F22 broader accessibility remain open. See [Progress](PROGRESS.md) and the [master checklist](REQUIREMENTS.md). Production ML remains deferred.

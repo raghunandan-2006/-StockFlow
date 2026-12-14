@@ -1,3 +1,4 @@
+import { databaseBusy } from "../database-errors.ts";
 import { Router, type Request, type Response, type ErrorRequestHandler } from "express";
 import type { PrismaClient } from "@prisma/client";
 import type { Config } from "../config.ts";
@@ -100,6 +101,7 @@ export function identityRouter(config: Config, db: PrismaClient | undefined) {
   router.use("/retail", retailRouter(db, read));
   router.use("/supply", supplyRouter(db, read));
   const failure: ErrorRequestHandler = (err, _req, res, next) => {
+    if (databaseBusy(err)) err = new Failure(503, "busy");
     if (!(err instanceof Failure)) return next(err);
     res.status(err.status).json({ error: err.message, requestId: res.locals.requestId });
   };

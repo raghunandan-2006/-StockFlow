@@ -2,7 +2,7 @@ import { Prisma, type PrismaClient } from "@prisma/client";
 import { Router, type Request, type Response, type ErrorRequestHandler } from "express";
 import { digest } from "../identity/credentials.ts";
 import { check, Failure, fields, string } from "../identity/validation.ts";
-import { decodeCell, exportCsv, headers, maxCsvBytes, parseCsv } from "./csv.ts";
+import { decodeCell, csvPage, headers, maxCsvBytes, parseCsv } from "./csv.ts";
 import { date, orderInput } from "./order-input.ts";
 import { catalogFields, key, resource, text } from "./validation.ts";
 
@@ -74,15 +74,11 @@ export function supplyRouter(db: PrismaClient | undefined, read: (req: Request) 
   }
   router.get("/catalog.csv", async (req, res) => {
     const page = await catalog(req, "products", null, true);
-    const rows: Row[] = [];
-    for (const row of page.items) {
-      if (Buffer.byteLength(exportCsv([...rows, row])) > maxCsvBytes) break;
-      rows.push(row);
-    }
-    const last = rows.at(-1);
-    const after = last && rows.length < page.items.length ? cursor(last) : page.after;
+    const { csv, count } = csvPage(page.items);
+    const last = page.items[count - 1];
+    const after = last && count < page.items.length ? cursor(last) : page.after;
     if (after) res.set("X-Next-Cursor", after);
-    res.attachment("stockflow-products.csv").type("text/csv").send(exportCsv(rows));
+    res.attachment("stockflow-products.csv").type("text/csv").send(csv);
   });
   router.post("/catalog.csv", async (req, res) => {
     const body = fields(req.body, ["csv"]);

@@ -6,14 +6,7 @@ import { digest } from "../identity/credentials.ts";
 import { check, Failure } from "../identity/validation.ts";
 import { key } from "../supply/validation.ts";
 import { command, filters } from "./input.ts";
-
-function sqlState(error: unknown) {
-  if (!(error instanceof Prisma.PrismaClientKnownRequestError)) return "";
-  if (error.code === "P2034") return "40001";
-  const adapter = error.meta?.driverAdapterError as
-    { cause?: { originalCode?: string } } | undefined;
-  return String(adapter?.cause?.originalCode ?? error.meta?.code ?? "");
-}
+import { sqlState } from "../database-errors.ts";
 
 export async function execute<T>(db: PrismaClient | undefined, expression: Prisma.Sql) {
   check(db, "unavailable", 503);
@@ -31,16 +24,6 @@ export async function execute<T>(db: PrismaClient | undefined, expression: Prism
         await wait(randomInt(10, 60) * (attempt + 1));
         continue;
       }
-      // Pool acquisition and PostgreSQL statement timeouts are temporary.
-      // Only a confirmed transaction abort qualifies for automatic retry.
-      if (
-        code === "57014" ||
-        (error instanceof Prisma.PrismaClientKnownRequestError &&
-          ["P2024", "P1008", "P2028"].includes(error.code)) ||
-        (error instanceof Error &&
-          error.message.includes("timeout exceeded when trying to connect"))
-      )
-        throw new Failure(503, "busy");
       if (code === "42501") throw new Failure(403, "forbidden");
       if (code === "P0002") throw new Failure(404, "not_found");
       if (code === "23505") throw new Failure(409, "duplicate_or_conflicting_key");

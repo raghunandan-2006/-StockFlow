@@ -516,3 +516,59 @@ The Phase 8A publication review confirmed the 27 reviewed paths against baseline
 ### Release limitations and stop
 
 Keep F02 deployed authorization and audit-access review, F08 sustained staging load, F22 broader browser and assistive technology checks, business-wide write serialization, production pooling, production-scale analytics and forecasting performance, real-world forecast accuracy, calibrated uncertainty, secure production ML execution, hosted scheduling, managed database and TLS verification, hosted CI, container scanning, backup and restore rehearsal and Phase 8B shared rate-limit fixture isolation open. MFA remains deferred. Verify password timing, resource limits, proxy trust, static security headers, HTTPS cookie behavior, monitoring, retention, credential rotation procedures and actual hung-worker termination before relying on them in production. ASVS evidence is partial. No additional scanner was available on PATH. Stop at Phase 8A final review.
+
+## Phase 8B engineering review · 2026-12-14
+
+Started from a clean main at 010ee592cc0ae2c63df0ef0a5de8b09fb1eb42b9 with the Phase 8A record of 198 tests and 11 migrations. Verified the local origin/main tracking state without fetching. The attached Phase 8B request authorized this increment. No install, registry query, image download, hosted or production action, real settlement, new infrastructure, commit or push. All fixtures and results below are synthetic. See [methods and plans](PERFORMANCE.md), [measured results](BENCHMARK_RESULTS.md), [scalability](SCALABILITY.md) and D34–D35.
+
+### Local checks
+
+From the workspace root, npm offline mode and update notifications disabled, Prisma checkpoint and update notifications disabled, pip no-index and version checks disabled. Used existing tools and the cached digest in the verifier. The Windows sandbox initially failed to start with a setup refresh error. Reviewed local commands ran outside that failing helper. An initial rg glob for migrations was invalid in PowerShell. Repeated using directory paths.
+
+| Check | Evidence |
+|---|---|
+| git status --short --branch and git rev-parse HEAD | Clean baseline matched the request. No remote operation. |
+| node backend/scripts/performance/csv.mjs | Equal encoded bytes and row counts. Paired 50-row p50 fell from 4.0296 to 0.1602 ms. A later repetition measured 3.6599 to 0.1449 ms. F20 exact multibyte boundary and escaping regression added. |
+| node backend/scripts/verify-db.mjs --benchmark | Successful rerun completed 17,786 HTTP samples. One to 200 local clients. All success workloads returned 200/201. F04/F07/F08/F12/F13 mixed at 50 users had 220.39 ms read and 275.44 ms checkout p95. At 200 write-only p95 was 1,352.71 ms and four of five connections were observed waiting on locks. The ledger and posting checks matched 3,566 checkouts, 495 adjustments, ten receipts and ten refunds. |
+| ml/.venv/Scripts/python.exe -m ml.stockflow_ml.profile_synthetic | With OPENBLAS_NUM_THREADS, OMP_NUM_THREADS and MKL_NUM_THREADS set to one, traced Python heap grew from 588,041 to 5,888,928 bytes across 2 to 30 synthetic series. Separate real job timings on the marked database are in the results. |
+| npm.cmd run lint, npm.cmd run format:check, npm.cmd run typecheck, npm.cmd run build, npm.cmd run test:smoke | Passed. Built both workspaces and checked the frontend entry and live/ready routes directly and through Vite. Lint and format repeated after test harness changes. |
+| npm.cmd test and ml/.venv/Scripts/python.exe -m pytest -q ml/tests | Frontend 25, backend 54 and Python 33 passed. Repeated pytest after adding the heap probe. |
+| npm.cmd ls --all, ml/.venv/Scripts/python.exe -m pip check and pip list --disable-pip-version-check --format=json | Offline consistency passed. All 17 installed Python package versions match bootstrap.lock and requirements-win.lock. No fresh advisory lookup. |
+| git diff --exit-code HEAD -- backend/prisma backend/package.json frontend/package.json package.json package-lock.json ml/requirements-win.lock ml/bootstrap.lock .github/workflows | No changes. Eleven migration files, schema 11 readiness and existing grants retained. Both fresh and populated checks cover repeat deployment, retained historical data and sessions, status and zero public Prisma drift. No migration or rollback procedure changed. |
+
+### Corrections and failed attempts
+
+- F01/F03/F21 initially passed all 87 original database cases in reversed suite order with separate clones. A later rerun still returned 200/429 in the same-IP concurrent reset instead of 200/400. The second failure was a 200 instead of 409 in the subsequent sole-owner check after interrupted cleanup. Separate real loopback peers isolate the concurrent code-use test. Each identity case now provisions a fresh business, owner, login and session. Cases needing two branches set up the second assignment directly. The audit check creates its entire event history. Shared-IP, account and untrusted-forwarding assertions remain. The verifier no longer ages all counters or depends on running identity first. The exact internal cause of the same-IP 429 was not traced. The existing throttle samples time before its conflict update, so out-of-order arrivals deserve staging observation. No production limit changed.
+- The first extended verifier run passed 5 of 6 new cases. F01/F04 returned 500 under statement cancellation while F13 returned 503. Centralized classification now returns sanitized 503 busy across those routes without adding retries. The test helper also issued simultaneous validation queries on a single pg client. Sequencing those checks removed the deprecation warning while the HTTP race stays concurrent.
+- The first benchmark completed its HTTP stages but failed the final F18/F21 audit assertion. The harness expected a retail event for a planning decision. Matched migration 10's actual reorder action and strengthened audit and count checks before running against a fresh database.
+- The first eight-case reliability run saw ECONNREFUSED before the server finished binding. A bounded readiness connection retry during setup fixed the harness. SIGTERM drain, crash rollback, transaction deadline, deadlock, actual pool contention, role connection exhaustion and recovery all have separate local evidence. An overlapping ESLint check reported ENOENT while the populated upgrade was cleaning its temporary Prisma directory. Serial lint passed with the original lint configuration.
+- The first attempt to reverse individual identity cases via a trailing Node test argument left their order unchanged. Verified the printed sequence and changed the verifier to set a private child environment flag. Repeated executions count only once.
+
+### Scope and remaining work
+
+F02 authorization and audit review, F08 sustained staging load and five-second visible-screen target, and F22 wider browser and assistive-technology coverage remain open. No live browser test, external load, hosted CI, image or current advisory scan, TLS or proxy rehearsal, actual OS shutdown signal, cluster-wide connection outage, disk or host memory exhaustion, forced shutdown deadline, managed pool, restore, failover, long soak, forecast accuracy study, real data, cache benchmark or secure production ML was attempted. The peak catalog plan uses 2,004 rows. Larger ledgers, branch contention, production connection budgets and increasing the worker's current 100-product cap require separate evaluation. The benchmark grows the catalog beyond 100 only after completing the guarded forecast jobs. No claim of hosted scalability.
+
+### Final local disposition
+
+**PASS at the Phase 8B engineering review gate only.** The original 198 tests plus 11 additions give **209 distinct passes**. No skipped, cancelled or failed cases in the final runs.
+
+- `npm.cmd run test:db` and `node backend/scripts/verify-db.mjs --reverse` each passed 97 tests. Normal order was foundation 7, identity 14, supply 9, retail/analytics 31, planning 9, security 15, reliability 8 and capacity 2, then two upgrade cases. Confirmed by comparing logged titles that all 14 identity cases also executed in exact reverse order. Other suites keep their internal workflows. The two local verifier processes used distinct disposable clusters. Timing comparisons of their query plans are illustrative. Benchmark load was run separately.
+- F02/F06–F14/F18/F21 verified 10 committed sales and 40 stock conflicts against ten units, duplicate replay, rollback of partial writes, cancellation versus receipt, competing full returns and refund decisions, cumulative exact credits, recount and adjustment races, FEFO allocation, and one human-reviewed reorder draft. Multiple pools shared sessions, revocation, throttling and replay. F01–F03/F15–F18 all retained their recovery, CSRF, role, scope, definer, synthetic boundary and audit checks. The [Phase 8A matrix](AUTHORIZATION.md) still applies.
+- `node tmp/p8-integrity.mjs` is the existing ignored workspace signature check over Git-visible content, builds, reachable history and local text scratch files. No credential/private-key match, exposed database setting in client output or source maps in build output. It checks the 22 contracts, permission matrix and first ten migrations. A separate Git comparison covers all eleven. Ran `git diff --check`, `git diff --no-index --check -- NUL <path>` per new file and `git status --short --branch --untracked-files=all`. No whitespace errors. There are 13 modified and 15 new paths, all unstaged.
+
+### Changed file inventory
+
+| Area | Paths relative to repository root |
+|---|---|
+| API | backend/src/database-errors.ts, backend/src/identity/routes.ts, backend/src/retail/routes.ts, backend/src/supply/csv.ts, backend/src/supply/routes.ts |
+| Tests and local verifier | backend/test/supply.test.ts, backend/scripts/verify-db.mjs, backend/db-test/identity.test.mjs, backend/db-test/capacity.test.mjs, backend/db-test/reliability.test.mjs, backend/db-test/drain.mjs, backend/db-test/interrupt.mjs |
+| Measurements | backend/scripts/performance/common.mjs, backend/scripts/performance/csv.mjs, backend/scripts/performance/load.mjs, backend/scripts/performance/measure.mjs, backend/scripts/performance/run.mjs, backend/scripts/performance/scale.mjs, ml/stockflow_ml/profile_synthetic.py |
+| Documentation | docs/PERFORMANCE.md, docs/BENCHMARK_RESULTS.md, docs/SCALABILITY.md, docs/ARCHITECTURE.md, docs/DECISIONS.md, docs/DEVELOPMENT_ROADMAP.md, docs/PROGRESS.md, docs/REQUIREMENTS.md, docs/TESTING_STRATEGY.md |
+
+Stopped for review. No Phase 8C, production release, commit or push.
+
+### Phase 8B completion and publication review
+
+Local engineering verification passed with 209 distinct tests, including all 198 previous tests and 11 additions. Both database runs passed 97 tests and the recorded titles confirm the 14 identity cases ran in opposite orders. The publication review reused those results and the synthetic benchmark with 17,786 successful HTTP responses and zero unexpected errors. Production release remains pending.
+
+Keep F02 deployed authorization and audit access, F08 sustained staging load and screen freshness, and F22 broader accessibility open. Release verification still includes business-wide write contention, production connection budgets, durable storage, long-duration memory stability, managed database failover, backup and restore, HTTPS and TLS, authentication timing, the deferred MFA decision, dedicated security scanning, current dependency advisories, container scanning and hosted CI. Production-scale analytics and forecasting, secure production ML, hosted ML scheduling, hung-worker termination, real-world accuracy and calibrated uncertainty also remain open. Stop at Phase 8B publication verification.
