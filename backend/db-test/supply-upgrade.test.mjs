@@ -24,15 +24,17 @@ const additions = {
   goods_receipt: ["request_key", "request_payload"],
 };
 
-async function deployVersionFive(url) {
+async function deployThrough(url, version) {
   const tmp = join(backend, "tmp");
   await mkdir(tmp, { recursive: true });
   const stage = await mkdtemp(join(tmp, "supply-upgrade-"));
   try {
     const files = (await readdir(migrations)).filter(
-      (name) => /^20261213000[1-5]_/.test(name) || name === "migration_lock.toml",
+      (name) =>
+        (/^2026121[34]000[1-8]_/.test(name) && Number(name[11]) <= version) ||
+        name === "migration_lock.toml",
     );
-    assert.equal(files.length, 6);
+    assert.equal(files.length, version + 1);
     for (const name of files) {
       await cp(join(migrations, name), join(stage, "migrations", name), { recursive: true });
     }
@@ -65,7 +67,7 @@ function prisma(url, ...args) {
   );
 }
 
-async function dataSnapshot(db) {
+async function dataSnapshot(db, omit = additions) {
   const { rows: tables } = await db.query(`
     SELECT tablename FROM pg_tables
     WHERE schemaname='public' AND tablename<>'_prisma_migrations'
@@ -75,7 +77,7 @@ async function dataSnapshot(db) {
     assert.match(tablename, /^[a-z_]+$/);
     const { rows } = await db.query(
       `SELECT (to_jsonb(t)-$1::text[])::text AS row FROM public."${tablename}" t ORDER BY 1`,
-      [additions[tablename] ?? []],
+      [omit[tablename] ?? []],
     );
     snapshot[tablename] = {
       count: rows.length,
@@ -137,7 +139,7 @@ async function addLegacyReceipt(owner) {
   return { ...line, receiptId: receipt.id, lotId: lot.id };
 }
 
-test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6 Prisma deploy preserves records and identity", async () => {
+test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6-to-v7-to-v8 Prisma deploy preserves records and identity", async () => {
   const [adminUrl, ownerUrl, runtimeUrl] = [
     process.env.TEST_DATABASE_URL,
     process.env.DIRECT_URL,
@@ -197,7 +199,7 @@ test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6 Prisma deploy preserves rec
       ).rows[0].marker,
       "StockFlow synthetic fixtures only",
     );
-    await deployVersionFive(ownerUrl);
+    await deployThrough(ownerUrl, 5);
     await admin.query(access.slice(0, supplyGrants));
     await owner.query(await readFile(join(backend, "prisma/synthetic.sql"), "utf8"));
     const {
@@ -232,10 +234,20 @@ test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6 Prisma deploy preserves rec
     const before = await dataSnapshot(owner);
     const oldConstraints = await constraints(owner);
 
-    prisma(ownerUrl, "migrate", "deploy");
+    await deployThrough(ownerUrl, 6);
     await request(app).get("/health/ready").expect(503);
-    await admin.query(access);
-    await request(app).get("/health/ready").expect(200);
+    const retailGrants = access.indexOf("-- Phase 5 retail grants");
+    assert.ok(retailGrants > supplyGrants);
+    await admin.query(access.slice(0, retailGrants));
+    await request(app).get("/health/ready").expect(503);
+    assert.equal(
+      (
+        await runtime.query(
+          "SELECT has_function_privilege(current_user,'supply_api.order_command(bytea,uuid,uuid,text,jsonb,uuid)','EXECUTE') AS ok",
+        )
+      ).rows[0].ok,
+      true,
+    );
     assert.equal(
       (await runtime.query("SELECT stockflow_schema_version() AS version")).rows[0].version,
       6,
@@ -297,10 +309,90 @@ test("F01/F02/F04/F06/F09/F12/F21 populated v5-to-v6 Prisma deploy preserves rec
         )
       ).rows[0].n;
     assert.equal(await count(), 6);
-    const after = await dataSnapshot(owner);
-    prisma(ownerUrl, "migrate", "deploy");
+    const v6 = await dataSnapshot(owner, {});
+    await deployThrough(ownerUrl, 6);
     assert.equal(await count(), 6);
-    assert.deepEqual(await dataSnapshot(owner), after);
+    assert.deepEqual(await dataSnapshot(owner, {}), v6);
+    await deployThrough(ownerUrl, 7);
+    await request(app).get("/health/ready").expect(503);
+    await admin.query(access);
+    await request(app).get("/health/ready").expect(503);
+    assert.equal(await count(), 7);
+    assert.equal((await runtime.query("SELECT stockflow_schema_version() AS v")).rows[0].v, 7);
+    const preserved = await dataSnapshot(owner, {
+      sale_line: ["sold_name", "sold_sku"],
+      stock_count: ["product_id", "lot_id", "expected", "revision"],
+      inventory_alert: ["acknowledged_by", "acknowledged_at"],
+      stock_adjustment: ["inspection", "return_id", "original_lot", "reversed_allocation"],
+      return_item: ["reason", "decided_at", "net_credit", "tax_credit"],
+      refund: ["method"],
+    });
+    for (const [name, state] of Object.entries(v6))
+      assert.deepEqual(preserved[name], state, name);
+    assert.ok((await constraints(owner)).every((c) => c.convalidated));
+    assert.deepEqual((await current(cookie)).body, me);
+    await login(user.login_name, password);
+    const existing = await request(app)
+      .get(`/api/v1/supply/branches/${branchId}/orders/${orderId}`)
+      .set("Cookie", renewed)
+      .expect(200);
+    assert.deepEqual(existing.body, order.body);
+    await request(app)
+      .get(`/api/v1/retail/${branchId}/sales`)
+      .set("Cookie", renewed)
+      .expect(200);
+    const after = await dataSnapshot(owner, {});
+    const legacy = "public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid)";
+    await owner.query("GRANT EXECUTE ON FUNCTION " + legacy + " TO stockflow_runtime");
+    const privilege = async () =>
+      (
+        await runtime.query("SELECT has_function_privilege(current_user,$1,'EXECUTE') AS ok", [
+          legacy,
+        ])
+      ).rows[0].ok;
+    assert.equal(await privilege(), true);
+    const legacyProduct = (
+      await owner.query("SELECT product_id FROM lot WHERE id=$1", [lotId])
+    ).rows[0].product_id;
+    await admin.query("BEGIN");
+    try {
+      await admin.query("SET LOCAL ROLE fixture_api");
+      const {
+        rows: [posted],
+      } = await admin.query("SELECT post_sale($1,$2,$3,$4,1,gen_random_uuid()) AS id", [
+        businessId,
+        branchId,
+        me.id,
+        legacyProduct,
+      ]);
+      await admin.query("RESET ROLE");
+      const {
+        rows: [record],
+      } = await admin.query(
+        `SELECT actor_id,
+        (SELECT count(*)::int FROM payment WHERE sale_id=s.id) AS payments FROM sale s WHERE id=$1`,
+        [posted.id],
+      );
+      assert.deepEqual(record, { actor_id: me.id, payments: 0 });
+    } finally {
+      await admin.query("ROLLBACK");
+    }
+    prisma(ownerUrl, "migrate", "deploy");
+    assert.equal(await count(), 8);
+    assert.equal(await privilege(), false);
+    assert.deepEqual(await dataSnapshot(owner, {}), after);
+    await assert.rejects(runtime.query("SELECT post_sale(NULL,NULL,NULL,NULL,1,NULL)"), {
+      code: "42501",
+    });
+    await request(app).get("/health/ready").expect(200);
+    await owner.query("GRANT EXECUTE ON FUNCTION " + legacy + " TO stockflow_runtime");
+    await request(app).get("/health/ready").expect(503);
+    await owner.query("REVOKE EXECUTE ON FUNCTION " + legacy + " FROM stockflow_runtime");
+    await request(app).get("/health/ready").expect(200);
+    prisma(ownerUrl, "migrate", "deploy");
+    assert.equal(await count(), 8);
+    assert.deepEqual(await dataSnapshot(owner, {}), after);
+    assert.deepEqual((await current(cookie)).body, me);
     prisma(ownerUrl, "migrate", "status");
     prisma(
       ownerUrl,

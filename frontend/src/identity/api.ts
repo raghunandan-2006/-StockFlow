@@ -14,6 +14,15 @@ export type Me = Pick<Employee, "id" | "name" | "login" | "role"> & {
 };
 export type Page = { employees: Employee[]; after: string | null };
 const messages: Record<string, string> = {
+  quote_changed: "Prices or GST changed. Edit the cart and review totals again.",
+  invalid_transaction:
+    "Check the selected records and quantities. Whole items need full units and kilograms allow three decimal places.",
+  stock_conflict:
+    "Insufficient eligible stock or invalid quantity. Check current balances and units.",
+  return_ineligible: "Returns require a recorded checkout within 30 local calendar days.",
+  return_conflict: "Check the remaining quantities, selected batches and return status.",
+  quarantine_required: "This batch cannot be sold. Select a quarantine reason.",
+  recount_required: "Stock changed or the count closed. Start a new count.",
   invalid_credentials: "Sign-in failed. Check your login and password.",
   invalid_code: "This code is invalid or expired. Ask an owner for a new one.",
   unauthorized: "Your session ended. Sign in again.",

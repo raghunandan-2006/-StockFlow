@@ -54,3 +54,15 @@ Resolve role and unit assumptions before schema freeze, finance policy before ch
 | D18 Order approval (F06) | Owner or manager submit serves as approval within an assigned branch. |
 | D19 Purchase GST (F06) | Snapshot configured rate per line at draft creation. Round net and GST per line using the existing two-decimal convention. Present one GST total. |
 | D20 Receipt expiry (F06, F09) | Reject any batch expiring on or before the current business-local date. The whole receipt rolls back. |
+
+## Phase 5 approved business decisions · 2026-12-14
+
+These decisions supersede earlier open questions on refund authority, accounting at checkout, and stock warnings. The original permission matrix remains binding.
+
+| Decision | Agreed behavior |
+|---|---|
+| D21 F07 | INR default, configured business currency, tax-exclusive price, zero discount. Record the full amount received as cash, card or other. No external settlement. A zero-total sale creates no positive payment. |
+| D22 F14 | Original branch only. Request on sale day through business-local day 30 inclusive. A different owner or manager must decide. No cap beyond the original quantity and paid amount. Cashiers may request only their own sales. Legacy unpaid records require review. |
+| D23 F09/F14 | Reverse the specific sold allocations. Restore only inspected sellable goods to the original eligible lot. Quarantine damaged, expired and uncertain units separately. Refund to the recorded method. Round cumulative proportional credits half-up separately for original net and GST, subtract prior credits and clear the residual on the final return. A zero credit leaves a recorded return without a cash movement. |
+| D24 F12/F13 | Assigned managers and owners may post signed corrections and reconcile directly with a reason. A movement since the count snapshot requires a recount even after a compensating movement. |
+| D25 F10/F11 | Owners and managers may configure branch SKU thresholds and warning windows. Default to zero and seven days. Acknowledgement keeps the alert open until recovery. |

@@ -24,7 +24,7 @@ function docker(...args) {
   return execFileSync("docker", args, { env, encoding: "utf8", timeout: 120000 }).trim();
 }
 function runNode(...args) {
-  execFileSync(process.execPath, args, { env, cwd, stdio: "inherit", timeout: 120000 });
+  execFileSync(process.execPath, args, { env, cwd, stdio: "inherit", timeout: 300000 });
 }
 const prisma = fileURLToPath(
   new URL("../../node_modules/prisma/build/index.js", import.meta.url),
@@ -61,7 +61,7 @@ try {
         await pool.query("SELECT 1");
         break;
       } catch (error) {
-        if (attempt >= 59) throw error;
+        if (attempt >= 119) throw error;
         await delay(500);
       }
     }
@@ -192,6 +192,7 @@ try {
     }
     runNode("--test", "db-test/foundation.test.mjs");
     runNode("--test", "db-test/supply.test.mjs");
+    runNode("--test", "db-test/retail.test.mjs");
     await pool.query(
       "UPDATE login_limit SET started_at=clock_timestamp()-interval '16 minutes', retry_at=clock_timestamp()-interval '1 minute'",
     );

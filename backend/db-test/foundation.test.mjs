@@ -33,6 +33,14 @@ before(async () => {
       .rows[0]?.action,
     "synthetic_seed.v1",
   );
+  // Preserve the original restricted-login race with a grant exclusive to the synthetic fixture.
+  await owner.query(`DO $$ BEGIN
+      IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname='fixture_legacy_posting') THEN
+        CREATE ROLE fixture_legacy_posting NOLOGIN;
+      END IF;
+    END $$;
+    GRANT USAGE ON SCHEMA public TO fixture_legacy_posting;
+    GRANT EXECUTE ON FUNCTION public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid) TO fixture_legacy_posting`);
 });
 after(() => owner.end());
 
@@ -62,7 +70,7 @@ async function runtimePost(options) {
   const connection = fixtureClient(true);
   try {
     await connection.connect();
-    await connection.query("SET ROLE stockflow_runtime");
+    await connection.query("SET ROLE fixture_legacy_posting");
     return await post(connection, options);
   } finally {
     await connection.end();
@@ -76,6 +84,7 @@ async function denied(role, sql, code = "42501") {
 }
 
 test("F02/F12/F17/F21 database roles expose only their approved operations", async () => {
+  await denied("stockflow_runtime", "SELECT post_sale(NULL,NULL,NULL,NULL,1,NULL)");
   await denied("stockflow_runtime", "SELECT id FROM app_user");
   await denied("stockflow_runtime", "SELECT id FROM sale_line");
   await denied("stockflow_runtime", "SELECT id FROM allocation");

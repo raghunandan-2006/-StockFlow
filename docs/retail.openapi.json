@@ -1,0 +1,1329 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "StockFlow retail · F07–F14, F21",
+    "version": "7.0.0",
+    "description": "Production session cookie. See TRANSACTIONS.md for branch permissions, idempotency, lifecycle and projection details. Unknown write fields are rejected."
+  },
+  "security": [{ "session": [] }],
+  "paths": {
+    "/api/v1/retail/{branch}/products": {
+      "get": {
+        "operationId": "listProducts",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "barcode",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 64 }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Product" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Assigned employees. "
+      }
+    },
+    "/api/v1/retail/{branch}/sales": {
+      "get": {
+        "operationId": "listReceipts",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "id",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Receipt" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Assigned employees. Cashiers limited to own sales. "
+      },
+      "post": {
+        "operationId": "submit_sales",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product_id": { "type": "string", "format": "uuid" },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                          "not": { "pattern": "^0(\\.0+)?$" }
+                        }
+                      },
+                      "required": ["product_id", "quantity"],
+                      "additionalProperties": false
+                    }
+                  },
+                  "method": { "enum": ["cash", "card", "other"] }
+                },
+                "required": ["request_key", "revision", "lines", "method"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Assigned employees. Cashiers limited to own sales. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/returns": {
+      "get": {
+        "operationId": "listReturns",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "enum": ["requested", "approved", "rejected"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Return" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Assigned employees. Cashiers limited to own sales. "
+      },
+      "post": {
+        "operationId": "submit_returns",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "sale_id": { "type": "string", "format": "uuid" },
+                  "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "line_id": { "type": "string", "format": "uuid" },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                          "not": { "pattern": "^0(\\.0+)?$" }
+                        }
+                      },
+                      "required": ["line_id", "quantity"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["request_key", "sale_id", "reason", "lines"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Assigned employees. Cashiers limited to own sales. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/lots": {
+      "get": {
+        "operationId": "listLots",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Lot" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. "
+      }
+    },
+    "/api/v1/retail/{branch}/counts": {
+      "get": {
+        "operationId": "listCounts",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": { "enum": ["open", "posted", "cancelled"] }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Count" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. "
+      },
+      "post": {
+        "operationId": "submit_counts",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "lot_id": { "type": "string", "format": "uuid" }
+                },
+                "required": ["request_key", "lot_id"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/alerts": {
+      "get": {
+        "operationId": "listAlerts",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["open", "low", "out", "upcoming", "expired", "acknowledged", "resolved"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Alert" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. "
+      }
+    },
+    "/api/v1/retail/{branch}/movements": {
+      "get": {
+        "operationId": "listMovements",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "maxLength": 80 }
+          },
+          {
+            "name": "after",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": ["opening", "receipt", "sale", "return", "adjustment", "reconciliation"]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "items": {
+                      "type": "array",
+                      "items": { "$ref": "#/components/schemas/Movement" },
+                      "maxItems": 25
+                    },
+                    "after": {
+                      "anyOf": [{ "type": "string", "format": "uuid" }, { "type": "null" }]
+                    }
+                  },
+                  "required": ["items", "after"],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. "
+      }
+    },
+    "/api/v1/retail/{branch}/quote": {
+      "post": {
+        "operationId": "submit_quote",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "lines": {
+                    "type": "array",
+                    "minItems": 1,
+                    "maxItems": 50,
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "product_id": { "type": "string", "format": "uuid" },
+                        "quantity": {
+                          "type": "string",
+                          "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                          "not": { "pattern": "^0(\\.0+)?$" }
+                        }
+                      },
+                      "required": ["product_id", "quantity"],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": ["lines"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Quote" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Assigned employees. "
+      }
+    },
+    "/api/v1/retail/{branch}/decisions": {
+      "post": {
+        "operationId": "submit_decisions",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "request_key": { "type": "string", "format": "uuid" },
+                      "return_id": { "type": "string", "format": "uuid" },
+                      "decision": { "const": "approve" },
+                      "parts": {
+                        "type": "array",
+                        "minItems": 1,
+                        "maxItems": 100,
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "allocation_id": { "type": "string", "format": "uuid" },
+                            "quantity": {
+                              "type": "string",
+                              "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                              "not": { "pattern": "^0(\\.0+)?$" }
+                            },
+                            "inspection": {
+                              "enum": ["sellable", "damaged", "uncertain", "expired"]
+                            }
+                          },
+                          "required": ["allocation_id", "quantity", "inspection"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["request_key", "return_id", "decision", "parts"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "request_key": { "type": "string", "format": "uuid" },
+                      "return_id": { "type": "string", "format": "uuid" },
+                      "decision": { "const": "reject" }
+                    },
+                    "required": ["request_key", "return_id", "decision"],
+                    "additionalProperties": false
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Requester cannot decide. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/adjustments": {
+      "post": {
+        "operationId": "submit_adjustments",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "lot_id": { "type": "string", "format": "uuid" },
+                  "reason": { "type": "string", "minLength": 1, "maxLength": 300 },
+                  "delta": {
+                    "type": "string",
+                    "pattern": "^-?(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                    "not": { "pattern": "^-?0(\\.0+)?$" }
+                  }
+                },
+                "required": ["request_key", "lot_id", "reason", "delta"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/reconcile": {
+      "post": {
+        "operationId": "submit_reconcile",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "count_id": { "type": "string", "format": "uuid" },
+                  "counted": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$"
+                  },
+                  "reason": { "type": "string", "minLength": 1, "maxLength": 300 }
+                },
+                "required": ["request_key", "count_id", "counted", "reason"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/cancel": {
+      "post": {
+        "operationId": "submit_cancel",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "count_id": { "type": "string", "format": "uuid" }
+                },
+                "required": ["request_key", "count_id"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/policy": {
+      "post": {
+        "operationId": "submit_policy",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "product_id": { "type": "string", "format": "uuid" },
+                  "threshold": {
+                    "type": "string",
+                    "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$"
+                  },
+                  "days": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+                },
+                "required": ["request_key", "product_id", "threshold", "days"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Reuse the same request_key and payload when retrying."
+      }
+    },
+    "/api/v1/retail/{branch}/acknowledge": {
+      "post": {
+        "operationId": "submit_acknowledge",
+        "parameters": [
+          {
+            "name": "branch",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string", "format": "uuid" }
+          },
+          {
+            "name": "Origin",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": true,
+            "schema": { "type": "string" }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "request_key": { "type": "string", "format": "uuid" },
+                  "alert_id": { "type": "string", "format": "uuid" }
+                },
+                "required": ["request_key", "alert_id"],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success. Decimal quantities and money use strings.",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Result" } }
+            }
+          },
+          "default": {
+            "description": "400 invalid, 401 session, 403 scope/CSRF, 404 unavailable, 409 conflict, 413 size, 429 throttled, 500 failure, 503 unavailable",
+            "content": {
+              "application/json": { "schema": { "$ref": "#/components/schemas/Error" } }
+            }
+          }
+        },
+        "description": "Owner or manager. Reuse the same request_key and payload when retrying."
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": { "type": "apiKey", "in": "cookie", "name": "__Host-stockflow" }
+    },
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "properties": {
+          "error": { "type": "string" },
+          "requestId": { "type": "string", "format": "uuid" }
+        },
+        "required": ["error"],
+        "additionalProperties": false
+      },
+      "Result": {
+        "type": "object",
+        "properties": { "id": { "type": "string", "format": "uuid" } },
+        "required": ["id"],
+        "additionalProperties": false
+      },
+      "Quote": {
+        "type": "object",
+        "properties": {
+          "currency": { "type": "string" },
+          "total": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "net": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "tax": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "revision": { "type": "string", "pattern": "^[0-9a-f]{64}$" },
+          "lines": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 50,
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "sku": { "type": "string" },
+                "unit": { "type": "string" },
+                "quantity": {
+                  "type": "string",
+                  "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                  "not": { "pattern": "^0(\\.0+)?$" }
+                },
+                "unit_price": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                "net": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                "tax": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                "total": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                "rate": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                "product_id": { "type": "string", "format": "uuid" }
+              },
+              "required": [
+                "name",
+                "sku",
+                "unit",
+                "quantity",
+                "unit_price",
+                "net",
+                "tax",
+                "total",
+                "rate",
+                "product_id"
+              ],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["currency", "total", "net", "tax", "revision", "lines"],
+        "additionalProperties": false
+      },
+      "Product": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "name": { "type": "string" },
+          "sku": { "type": "string" },
+          "unit": { "type": "string" },
+          "unit_price": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "currency": { "type": "string" },
+          "sellable": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "physical": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "expired": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "quarantined": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "threshold": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "days": { "type": "integer", "minimum": 0, "maximum": 2147483647 }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "Receipt": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "currency": { "type": "string" },
+          "total": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "net": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "tax": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "actor_id": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "method": { "anyOf": [{ "enum": ["cash", "card", "other"] }, { "type": "null" }] },
+          "lines": {
+            "anyOf": [
+              {
+                "type": "array",
+                "minItems": 1,
+                "maxItems": 50,
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "name": { "type": "string" },
+                    "sku": { "type": "string" },
+                    "unit": { "type": "string" },
+                    "quantity": {
+                      "type": "string",
+                      "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+                      "not": { "pattern": "^0(\\.0+)?$" }
+                    },
+                    "unit_price": {
+                      "type": "string",
+                      "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$"
+                    },
+                    "net": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                    "tax": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                    "total": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                    "rate": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                    "id": { "type": "string", "format": "uuid" },
+                    "discount": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+                    "remaining": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" }
+                  },
+                  "required": [],
+                  "additionalProperties": true
+                }
+              },
+              { "type": "null" }
+            ]
+          },
+          "eligible": { "type": "boolean" }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "Return": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "sale_id": { "type": "string", "format": "uuid" },
+          "line_id": { "type": "string", "format": "uuid" },
+          "requested_by": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "status": { "type": "string" },
+          "quantity": {
+            "type": "string",
+            "pattern": "^(?:0|[1-9]\\d{0,11})(?:\\.\\d{1,3})?$",
+            "not": { "pattern": "^0(\\.0+)?$" }
+          },
+          "estimate": { "type": ["string", "null"] },
+          "method": { "type": ["string", "null"] },
+          "amount": { "type": ["string", "null"] },
+          "batches": { "type": ["array", "null"], "items": { "type": "object" } }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "Lot": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "lot_code": { "type": "string" },
+          "product": { "type": "string" },
+          "on_hand": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "quarantined": { "type": "boolean" }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "Count": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "lot_id": { "type": "string", "format": "uuid" },
+          "expected": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "status": { "type": "string" },
+          "stale": { "type": "boolean" }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "Movement": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "kind": { "type": "string" },
+          "delta": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "actor_id": { "type": "string", "format": "uuid" },
+          "lot_id": { "type": "string", "format": "uuid" },
+          "reason": { "type": "string" }
+        },
+        "required": [],
+        "additionalProperties": true
+      },
+      "Alert": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "format": "uuid" },
+          "created_at": { "type": "string", "format": "date-time" },
+          "threshold": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" },
+          "status": { "type": "string" },
+          "sellable": { "type": "string", "pattern": "^-?[0-9]+(\\.[0-9]{1,4})?$" }
+        },
+        "required": [],
+        "additionalProperties": true
+      }
+    }
+  }
+}

@@ -31,7 +31,8 @@ export function openDatabase(url: string | undefined) {
         adapter: new PrismaPg({
           connectionString: url,
           max: 5,
-          connectionTimeoutMillis: 1200,
+          // Bound pool queueing separately from the query and readiness deadlines.
+          connectionTimeoutMillis: 10000,
           idleTimeoutMillis: 10000,
           statement_timeout: 1500,
           query_timeout: 1800,
@@ -50,9 +51,14 @@ export function openDatabase(url: string | undefined) {
         WHERE has_schema_privilege(current_user,'identity_api','USAGE')
         AND has_function_privilege(current_user,'identity_api.current_employee(bytea)','EXECUTE')
         AND has_schema_privilege(current_user,'supply_api','USAGE')
-        AND has_function_privilege(current_user,'supply_api.order_command(bytea,uuid,uuid,text,jsonb,uuid)','EXECUTE')`
+        AND has_function_privilege(current_user,'supply_api.order_command(bytea,uuid,uuid,text,jsonb,uuid)','EXECUTE')
+        AND has_schema_privilege(current_user,'retail_api','USAGE')
+        AND has_function_privilege(current_user,'retail_api.browse(bytea,uuid,text,jsonb)','EXECUTE')
+        AND has_function_privilege(current_user,'retail_api.submit(bytea,uuid,text,jsonb,uuid)','EXECUTE')
+        AND has_function_privilege(current_user,'retail_api.tick()','EXECUTE')
+        AND NOT has_function_privilege(current_user,'public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid)','EXECUTE')`
         .then((rows) =>
-          rows[0]?.version === 6 ? ("ready" as const) : ("unavailable" as const),
+          rows[0]?.version === 8 ? ("ready" as const) : ("unavailable" as const),
         )
         .catch(() => "unavailable" as const)
         .finally(() => {

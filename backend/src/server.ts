@@ -19,6 +19,22 @@ server.listen(config.port, config.host, () =>
 );
 
 let closing = false;
+// F11. A short transaction per due branch, with business-local catch-up on restart.
+async function refreshAlerts() {
+  if (!database.client || closing) return;
+  try {
+    for (let n = 0; n < 50 && !closing; n++) {
+      const [result] = await database.client.$queryRaw<
+        { processed: boolean }[]
+      >`SELECT retail_api.tick() AS processed`;
+      if (!result?.processed) break;
+    }
+  } catch {
+    logger.error("Inventory alert refresh failed");
+  }
+  if (!closing) setTimeout(refreshAlerts, 60000).unref();
+}
+void refreshAlerts();
 function shutdown() {
   if (closing) return;
   closing = true;

@@ -10,7 +10,7 @@ BEGIN
   END LOOP;
 END $$;
 GRANT USAGE ON SCHEMA public TO stockflow_runtime, stockflow_reporting, stockflow_ml;
-GRANT EXECUTE ON FUNCTION post_sale(uuid,uuid,uuid,uuid,numeric,uuid), stockflow_schema_version() TO stockflow_runtime;
+GRANT EXECUTE ON FUNCTION stockflow_schema_version() TO stockflow_runtime;
 GRANT SELECT ON daily_demand, inventory_balance TO stockflow_reporting;
 GRANT SELECT ON daily_demand TO stockflow_ml;
 -- F01–F03, F21. No table access or bootstrap rights.
@@ -37,3 +37,7 @@ GRANT EXECUTE ON FUNCTION
   supply_api.inventory(bytea,uuid,text,uuid,uuid,text,text,date,uuid,uuid,integer,boolean),
   supply_api.availability(bytea,uuid,uuid)
 TO stockflow_runtime;
+-- Phase 5 retail grants apply after migration 7.
+GRANT USAGE ON SCHEMA retail_api TO stockflow_runtime;
+GRANT EXECUTE ON FUNCTION retail_api.tick(),retail_api.browse(bytea,uuid,text,jsonb),
+  retail_api.submit(bytea,uuid,text,jsonb,uuid) TO stockflow_runtime;

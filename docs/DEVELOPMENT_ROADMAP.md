@@ -14,4 +14,4 @@ Each gate requires passing linked acceptance cases, security negatives, document
 | 7 — demand planning | F17–F18 | Reproducible backtest or explicit insufficient-data outcome; baseline, uncertainty and human-reviewed drafts |
 | 8 — release candidate | Recheck all F-IDs and non-functional gates | Staging load, restore, security review, operational runbook and deployment approval |
 
-Phase 4 implementation and disposable verification are approved. Stop before Phase 5. The [master checklist](REQUIREMENTS.md) retains the full acceptance criteria for F01–F22.
+Phase 5 implementation and disposable verification are approved. Implementation is at the Phase 5 final review gate. See the [verification record](PROGRESS.md) for the outstanding F08 load check. Stop before Phase 6. The [master checklist](REQUIREMENTS.md) retains the full acceptance criteria for F01–F22.

@@ -6,6 +6,8 @@ Phase 3 adds **Staff sign in** at `/?staff`. See [employee access](docs/IDENTITY
 
 Select **Catalog and supply** after sign-in to manage products, suppliers and purchase orders or review inventory. See [catalog and supply](docs/SUPPLY.md) for operator and API details.
 
+Select **Sales and inventory** for cart checkout, receipts, returns, lot counts, adjustments, alerts and movement history. See the [operator and HTTP guide](docs/TRANSACTIONS.md) and [OpenAPI contract](docs/retail.openapi.json). Use disposable PostgreSQL and the current database grants for local testing.
+
 ## Run locally on Windows
 
 Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.
