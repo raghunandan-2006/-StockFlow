@@ -27,7 +27,7 @@
   justify-content: space-between;
 }
 .access nav,
-.access > p {
+.access main > p {
   margin-bottom: 20px;
 }
 .panel {
@@ -73,14 +73,14 @@
   font: inherit;
   font-weight: 400;
   padding: 10px;
-  border: 1px solid #708d7f;
+  border: 1px solid #526f61;
   border-radius: 5px;
   min-height: 46px;
   margin-top: 6px;
 }
 .access input[type="checkbox"] {
-  width: 20px;
-  height: 20px;
+  width: 24px;
+  height: 24px;
   accent-color: #204b3c;
 }
 .tick {
@@ -92,12 +92,13 @@
 .access button.quiet {
   background: transparent;
   color: #204b3c;
-  border: 1px solid #829889;
+  border: 1px solid #526f61;
 }
 .access button.quiet:hover {
   background: #e4ebe1;
 }
 .access output,
+.access .handoff,
 .access .error {
   display: block;
   padding: 16px;
@@ -105,7 +106,7 @@
   border-radius: 6px;
   margin: 16px 0;
 }
-.access output {
+.access .handoff {
   font-family: monospace;
   user-select: all;
 }
@@ -129,6 +130,60 @@
 .access li {
   padding: 18px 0;
   border-top: 1px solid #d7dfd4;
+}
+.access :is(fieldset, label, .actions, .spread > *, button, select, input) {
+  min-width: 0;
+  max-width: 100%;
+}
+.access form {
+  grid-template-columns: minmax(0, 1fr);
+}
+.access label:has(:required)::before {
+  content: "Required" / "";
+  display: block;
+  font-size: 0.79rem;
+  font-weight: 400;
+  color: #405d50;
+}
+.access nav button[aria-current="page"] {
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+.access button:disabled {
+  cursor: not-allowed;
+}
+.access summary,
+.access .supply a {
+  min-height: 32px;
+  padding-block: 6px;
+}
+.access .supply a {
+  display: inline-block;
+}
+.access dialog {
+  margin: auto;
+  max-width: min(28rem, calc(100% - 2rem));
+  max-height: calc(100% - 2rem);
+  overflow: auto;
+  padding: 1.25rem;
+  color: inherit;
+  background: #fffef8;
+  border: 1px solid #526f61;
+  border-radius: 12px;
+}
+.access dialog::backdrop {
+  background: rgb(13 36 26 / 55%);
+}
+.access dialog h3 {
+  font-size: 1.15rem;
+  font-weight: 650;
+  margin: 0 0 1rem;
+}
+@media (max-width: 520px) {
+  .access input:not([type="checkbox"]),
+  .access select {
+    font-size: 1rem;
+  }
 }
 @media (max-width: 520px) {
   .entry .workspace {

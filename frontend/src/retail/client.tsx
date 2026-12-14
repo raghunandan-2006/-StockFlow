@@ -29,24 +29,30 @@ export type Product = {
 export type Page<T> = { items: T[]; after: string | null };
 
 export function useRead<T>(ctx: Context, resource: string, live = false) {
-  const [result, setResult] = useState<{ path: string; data: T }>();
+  const [result, setResult] = useState<{ path: string; refresh: number; data: T }>();
   const [failure, setFailure] = useState("");
   const [retry, setRetry] = useState(0);
+  const [stale, setStale] = useState(false);
   const path = ctx.path + resource;
   const run = useRef(ctx.run);
   run.current = ctx.run;
   useEffect(() => {
     let active = true,
       reading = false;
+    const controller = new AbortController();
+    let expiry: number | undefined;
     setFailure("");
     async function read() {
       if (!active || reading || document.hidden) return;
       reading = true;
       try {
-        const data = await api<T>(path);
+        const data = await api<T>(path, "", "GET", undefined, controller.signal);
         if (active) {
           setFailure("");
-          setResult({ path, data });
+          setStale(false);
+          window.clearTimeout(expiry);
+          if (live) expiry = window.setTimeout(() => setStale(true), 5000);
+          setResult({ path, refresh: ctx.refresh, data });
         }
       } catch (e) {
         if (!active) return;
@@ -67,23 +73,30 @@ export function useRead<T>(ctx: Context, resource: string, live = false) {
     document.addEventListener("visibilitychange", read);
     return () => {
       active = false;
+      controller.abort();
+      window.clearTimeout(expiry);
       clearInterval(timer);
       document.removeEventListener("visibilitychange", read);
     };
   }, [path, live, ctx.refresh, retry]);
-  const data = result?.path === path ? result.data : undefined;
+  const data =
+    result?.path === path && result.refresh === ctx.refresh ? result.data : undefined;
   const notice = failure ? (
     <div role="alert" className="error">
       {failure} <button onClick={() => setRetry((n) => n + 1)}>Retry</button>
     </div>
   ) : !data ? (
     <p role="status">Loading records…</p>
+  ) : stale && live ? (
+    <p role="status" className="error">
+      Refresh delayed. Displayed balances may be out of date.
+    </p>
   ) : null;
   return { data, notice };
 }
 
 // Keep an ambiguous network outcome attached to the original key, even after another render.
-export function usePost(ctx: Context) {
+export function usePost(ctx: Context, onUncertain?: () => void) {
   const last = useRef({ fingerprint: "", key: "" });
   const lock = useRef(false);
   return (action: string, body: object, done: (id: string) => void) => {
@@ -101,6 +114,9 @@ export function usePost(ctx: Context) {
         last.current = { fingerprint: "", key: "" };
         done(result.id);
         ctx.changed();
+      } catch (error) {
+        if (error instanceof ApiError && error.code === "uncertain") onUncertain?.();
+        throw error;
       } finally {
         lock.current = false;
       }
@@ -168,18 +184,28 @@ export function Records<T extends { id: string }>({
           <li key={row.id}>{render(row)}</li>
         ))}
       </ul>
-      <div className="actions">
-        {!!pages.length && (
-          <button className="quiet" onClick={() => setPages((p) => p.slice(0, -1))}>
-            Previous page
-          </button>
-        )}
-        {data?.after && (
-          <button className="quiet" onClick={() => setPages((p) => [...p, data.after!])}>
-            Next page
-          </button>
-        )}
-      </div>
+      {(pages.length > 0 || data?.after) && (
+        <nav aria-label={kind + " pages"} className="actions">
+          {!!pages.length && (
+            <button
+              disabled={ctx.busy}
+              className="quiet"
+              onClick={() => setPages((p) => p.slice(0, -1))}
+            >
+              Previous page
+            </button>
+          )}
+          {data?.after && (
+            <button
+              disabled={ctx.busy}
+              className="quiet"
+              onClick={() => setPages((p) => [...p, data.after!])}
+            >
+              Next page
+            </button>
+          )}
+        </nav>
+      )}
     </>
   );
 }

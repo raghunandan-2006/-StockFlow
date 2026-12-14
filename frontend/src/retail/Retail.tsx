@@ -5,13 +5,21 @@ import { Checkout } from "./Checkout";
 import { Sales, Detail, Returns } from "./Receipts";
 import { Adjustments, Counts, Inventory, Alerts, Movements } from "./Inventory";
 import "./retail.css";
+import { PageHeading } from "../components/PageHeading";
 type Props = { me: Me; csrf: string; run: Run; busy: boolean };
 export function Retail(props: Props) {
-  const [branch, setBranch] = useState(props.me.branches[0]!.id);
+  const [branch, setBranch] = useState(props.me.branches[0]?.id ?? "");
+  if (!branch)
+    return (
+      <section className="panel">
+        <PageHeading>Sales & inventory</PageHeading>
+        <p role="status">No assigned branch.</p>
+      </section>
+    );
   return (
     <section className="panel retail">
       <div className="spread">
-        <h1>Sales & inventory</h1>
+        <PageHeading>Sales & inventory</PageHeading>
         <label>
           Branch
           <select
@@ -85,7 +93,7 @@ function Workspace({ me, csrf, run, busy, branch }: Props & { branch: string }) 
         <Checkout ctx={ctx} complete={(id) => open(id, true)} />
       ) : receipt ? (
         <>
-          <button className="quiet" onClick={() => change("Sales history")}>
+          <button disabled={busy} className="quiet" onClick={() => change("Sales history")}>
             Back to sales
           </button>
           <Detail

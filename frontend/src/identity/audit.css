@@ -1,0 +1,43 @@
+.access .audit form {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr));
+  align-items: end;
+  padding-bottom: 1.5rem;
+  border-bottom: 1px solid #c6cdc3;
+  margin-bottom: 1.5rem;
+}
+.audit form .actions {
+  grid-column: 1/-1;
+}
+.audit-list {
+  padding: 0;
+  list-style: none;
+  margin: 1rem 0;
+}
+.access .audit-list li {
+  display: grid;
+  grid-template-columns: 1.3fr 1fr 1.35fr;
+  gap: 1rem;
+  border-top: 1px solid #c6cdc3;
+  padding: 1.2rem 0;
+  line-height: 1.5;
+}
+.audit-list li > div {
+  min-width: 0;
+}
+.audit-list :is(time, code, strong) {
+  display: block;
+}
+.audit-list time,
+.audit-list code {
+  font-size: 0.9rem;
+  color: #405d50;
+}
+.audit-list strong {
+  margin: 0.2rem 0;
+}
+@media (max-width: 52rem) {
+  .access .audit-list li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.5rem;
+  }
+}

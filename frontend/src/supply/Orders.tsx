@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { api } from "../identity/api";
 import type { Page, Row } from "./types";
+import { ConfirmOrder } from "./ConfirmOrder";
 type Command = (name: string, data: unknown, onSuccess?: () => void) => void;
 
 export function DraftOrder({ save, busy }: { save: (data: unknown) => void; busy: boolean }) {
@@ -187,28 +188,27 @@ export function OrderActions({
       </ul>
       <div className="actions">
         {row.status === "draft" && (
-          <button
+          <ConfirmOrder
             disabled={busy}
-            onClick={() => {
-              if (window.confirm("Approve and submit this order?")) command("submit", {});
-            }}
-          >
-            Approve and submit
-          </button>
+            label="Approve and submit"
+            question="Approve and submit this order?"
+            confirm={() => command("submit", {})}
+          />
         )}
         {["draft", "submitted", "partial"].includes(String(row.status)) && (
-          <button
+          <ConfirmOrder
             disabled={busy}
-            onClick={() => {
-              if (window.confirm("Cancel the remaining order quantities?"))
-                command("cancel", {});
-            }}
-          >
-            Cancel remaining
-          </button>
+            label="Cancel remaining"
+            question="Cancel the remaining order quantities?"
+            confirm={() => command("cancel", {})}
+          />
         )}
         {canReceive && (
-          <button disabled={busy} onClick={() => setReceiving(!receiving)}>
+          <button
+            disabled={busy}
+            aria-expanded={receiving}
+            onClick={() => setReceiving(!receiving)}
+          >
             Receive batches
           </button>
         )}

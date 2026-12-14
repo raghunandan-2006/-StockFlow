@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from "react";
 import type { Run } from "./Access";
 import { api, type Employee, type Me, type Page } from "./api";
+import { PageHeading } from "../components/PageHeading";
 
 type Props = { me: Me; csrf: string; busy: boolean; run: Run };
 export function Directory({ me, csrf, busy, run }: Props) {
@@ -52,6 +53,10 @@ export function Directory({ me, csrf, busy, run }: Props) {
       );
       if (result.code) setCode(result.code);
       else {
+        setEditing(null);
+        setRows([]);
+        setLoaded(false);
+        setAfter(null);
         setNotice("Employee updated.");
         if (target?.id === me.id) {
           window.location.reload();
@@ -67,12 +72,13 @@ export function Directory({ me, csrf, busy, run }: Props) {
   if (code)
     return (
       <section className="panel narrow">
-        <h1>Private handoff</h1>
+        <PageHeading>Private handoff</PageHeading>
         <p>
           Verify the employee’s identity and share this code privately. It works once, expires
           in 15 minutes and won’t be shown again.
         </p>
-        <output aria-label="Single-use code">{code}</output>
+        <p>Single-use code</p>
+        <code className="handoff">{code}</code>
         <button
           disabled={busy}
           onClick={() => {
@@ -87,7 +93,9 @@ export function Directory({ me, csrf, busy, run }: Props) {
   if (editing || reset)
     return (
       <section className="panel narrow">
-        <h1>{reset ? "Reset password" : target ? "Edit employee" : "Invite employee"}</h1>
+        <PageHeading>
+          {reset ? "Reset password" : target ? "Edit employee" : "Invite employee"}
+        </PageHeading>
         <p>{reset?.login ?? target?.login}</p>
         <form onSubmit={submit}>
           {reset ? (
@@ -141,7 +149,7 @@ export function Directory({ me, csrf, busy, run }: Props) {
                 </select>
               </label>
               <fieldset>
-                <legend>Assigned branches</legend>
+                <legend>Assigned branches (at least one required)</legend>
                 {me.branches.map((b) => (
                   <label className="tick" key={b.id}>
                     <input
@@ -193,7 +201,7 @@ export function Directory({ me, csrf, busy, run }: Props) {
   return (
     <section className="panel">
       <div className="spread">
-        <h1>Employees</h1>
+        <PageHeading>Employees</PageHeading>
         <button
           disabled={busy}
           onClick={() => {

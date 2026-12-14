@@ -46,10 +46,16 @@ const metric = (field: string) =>
   names[field] ?? field.replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());
 const financial =
   /^(gross_sales|sales_after_refunds|refunds|revenue_ex_gst|gst_collected|gst_refunded|cogs|gross_profit|average_sale|.*_value|ordered_value_with_gst|received_cost_ex_gst)$/;
+// F16. Reuse the formatter only. Decimal strings go straight to Intl, never via Number.
+let last: { currency: string; format: Intl.NumberFormat } | undefined;
+const compactNumber = new Intl.NumberFormat(undefined, { notation: "compact" });
 function money(value: Cell, currency: string) {
-  return new Intl.NumberFormat(undefined, { style: "currency", currency }).format(
-    value as number,
-  );
+  if (last?.currency !== currency)
+    last = {
+      currency,
+      format: new Intl.NumberFormat(undefined, { style: "currency", currency }),
+    };
+  return last.format.format(value as number);
 }
 function display(field: string, value: Cell | undefined, currency: string) {
   if (value == null) return "Unavailable";
@@ -190,10 +196,13 @@ export function TrendChart({
             <YAxis
               width={88}
               tick={{ fontSize: 11 }}
-              label={{ value: unit ?? currency, angle: -90, position: "insideLeft" }}
-              tickFormatter={(value: number) =>
-                new Intl.NumberFormat(undefined, { notation: "compact" }).format(value)
-              }
+              label={{
+                value: unit ?? currency,
+                angle: -90,
+                position: "insideLeft",
+                fill: "#405d50",
+              }}
+              tickFormatter={(value: number) => compactNumber.format(value)}
             />
             <Tooltip
               formatter={(_value, key, item) => {
@@ -219,6 +228,7 @@ export function TrendChart({
                   key={key}
                   dataKey={key}
                   stroke={colors[i % colors.length]!}
+                  strokeDasharray={["none", "7 3", "2 3"][i % 3]!}
                   strokeWidth={2}
                   dot={points.length < 32}
                   connectNulls={false}

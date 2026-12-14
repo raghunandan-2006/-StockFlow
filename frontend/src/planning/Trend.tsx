@@ -43,7 +43,8 @@ export function Trend({ item, cutoff }: { item: Item; cutoff: string }) {
             <Line
               dataKey="observed"
               name="Recorded sales"
-              stroke="#81988b"
+              stroke="#536558"
+              strokeDasharray="2 3"
               strokeWidth={2}
               dot={false}
               isAnimationActive={false}
@@ -68,15 +69,18 @@ export function Trend({ item, cutoff }: { item: Item; cutoff: string }) {
           </LineChart>
         </ResponsiveContainer>
       </div>
-      <p>Grey · recorded sales &nbsp; Green · uncensored demand &nbsp; Orange · forecast</p>
+      <p>Dotted · recorded sales &nbsp; Solid · uncensored demand &nbsp; Dashed · forecast</p>
       <details>
         <summary>View daily quantities</summary>
         <div className="plan-table" tabIndex={0} role="region" aria-label="Daily chart values">
           <table>
+            <caption>Daily sales, demand and forecast ({item.unit})</caption>
             <thead>
               <tr>
                 {["Date", "Sales", "Demand", "Stockout", "Forecast"].map((v) => (
-                  <th key={v}>{v}</th>
+                  <th scope="col" key={v}>
+                    {v}
+                  </th>
                 ))}
               </tr>
             </thead>

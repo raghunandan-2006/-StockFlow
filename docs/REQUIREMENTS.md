@@ -72,3 +72,7 @@ Security: [threat/control tests](SECURITY.md) required before release. Reliabili
 ## Phase 8B evidence
 
 The [reliability review](SCALABILITY.md) covers F01/F02, F06–F14, F17/F18 and F21 using isolated database suites, independent runtime pools and controlled failures. The [performance review](PERFORMANCE.md) covers F04/F15–F20 plans, job growth and CSV byte parity. All 22 contracts and their checklist states are unchanged. F02 retains deployment and audit review. F08 requires sustained staging verification including the visible second screen. F22 retains local acceptance with wider accessibility verification open.
+
+## Phase 8C evidence
+
+The [keyboard and accessibility review](ACCESSIBILITY.md) and [browser matrix](BROWSER_COMPATIBILITY.md) extend local F22 evidence. Keep the existing F22 mark limited to its original acceptance condition. F02/F19/F21 now have schema 12 read-only owner history, scoped HTTP, role denial, pagination and browser evidence. Native Chrome zoom covers selected screens. F02 deployment review, F08 sustained staging and F22 assisted review remain open. No checkbox changed.

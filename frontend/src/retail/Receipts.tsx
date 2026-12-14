@@ -90,10 +90,12 @@ export function Detail({
   const s = data?.items[0];
   const post = usePost(ctx);
   const [selected, select] = useState<Record<string, string>>({});
-  if (!s) return notice;
+  if (!s) return notice ?? <p role="status">Receipt unavailable.</p>;
   return (
     <div className="paper">
-      <h2>Receipt</h2>
+      <h2 tabIndex={-1} ref={focusReceipt}>
+        Receipt
+      </h2>
       <p>{id}</p>
       <p>
         {new Date(s.created_at).toLocaleString()} · {s.method ?? "No payment recorded"}
@@ -175,6 +177,10 @@ export function Detail({
       )}
     </div>
   );
+}
+
+function focusReceipt(node: HTMLHeadingElement | null) {
+  if (node && document.activeElement === document.body) node.focus();
 }
 
 function Review({ ctx, row }: { ctx: Context; row: Return }) {
@@ -330,7 +336,7 @@ export function Returns({
               · GST {row.tax_credit}
             </strong>
           )}
-          <button className="quiet" onClick={() => open(row.sale_id)}>
+          <button disabled={ctx.busy} className="quiet" onClick={() => open(row.sale_id)}>
             Original receipt
           </button>
           {row.status === "requested" &&

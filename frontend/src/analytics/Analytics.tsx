@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
-import { api, type Me } from "../identity/api";
+import { useEffect, useRef, useState } from "react";
+import { api, request, type Me } from "../identity/api";
+import { PageHeading } from "../components/PageHeading";
 import { ReportFilters, type Filters, type Section } from "./Filters";
 import {
   InventoryReport,
@@ -39,17 +40,21 @@ export function Analytics({ me }: { me: Me }) {
   const [report, setReport] = useState<Report>();
   const [error, setError] = useState("");
   const [exportStatus, setExportStatus] = useState("");
+  const downloading = useRef<AbortController | null>(null);
   const [revision, setRevision] = useState(0);
   const query = new URLSearchParams({ ...filters, page: String(page) }).toString();
   const path = "analytics/" + section;
   function clear() {
+    downloading.current?.abort();
+    downloading.current = null;
     setReport(undefined);
     setError("");
     setExportStatus("");
   }
   useEffect(() => {
     let active = true;
-    void api<Report>(path + "?" + query).then(
+    const controller = new AbortController();
+    void api<Report>(path + "?" + query, "", "GET", undefined, controller.signal).then(
       (data) => {
         if (active) setReport(data);
       },
@@ -59,6 +64,8 @@ export function Analytics({ me }: { me: Me }) {
     );
     return () => {
       active = false;
+      controller.abort();
+      downloading.current?.abort();
     };
   }, [path, query, revision]);
   function changePage(next: number) {
@@ -66,21 +73,22 @@ export function Analytics({ me }: { me: Me }) {
     setPage(next);
   }
   async function download() {
+    if (downloading.current) return;
+    const controller = new AbortController();
+    downloading.current = controller;
     setExportStatus("Preparing CSV…");
     try {
-      const response = await fetch("/api/v1/" + path + ".csv?" + query, {
-        credentials: "same-origin",
-        cache: "no-store",
-      });
+      const response = await request(path + ".csv?" + query, { signal: controller.signal });
       if (!response.ok) {
         if (response.status === 413)
           throw Error("The CSV exceeds the export limit. Select a shorter period.");
-        if (response.status === 401) throw Error("Your session ended. Sign in again.");
         if (response.status === 403)
           throw Error("Your current role or branch assignment forbids this export.");
         throw Error("Export failed. Try again.");
       }
-      const url = URL.createObjectURL(await response.blob());
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      const url = URL.createObjectURL(blob);
       const link = document.createElement("a");
       link.href = url;
       link.download = "stockflow-" + section + ".csv";
@@ -88,7 +96,14 @@ export function Analytics({ me }: { me: Me }) {
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setExportStatus("CSV download started.");
     } catch (reason) {
-      setExportStatus(reason instanceof Error ? reason.message : "Export failed. Try again.");
+      if (!controller.signal.aborted)
+        setExportStatus(
+          reason instanceof Error && reason.name === "Error"
+            ? reason.message
+            : "Export failed. Try again.",
+        );
+    } finally {
+      if (downloading.current === controller) downloading.current = null;
     }
   }
   const interval =
@@ -104,7 +119,7 @@ export function Analytics({ me }: { me: Me }) {
   return (
     <section className="analytics" aria-labelledby="analytics-title">
       <div className="analytics-heading">
-        <h1 id="analytics-title">Business dashboard</h1>
+        <PageHeading id="analytics-title">Business dashboard</PageHeading>
         <p>{me.business}</p>
       </div>
       <nav aria-label="Analytics reports" className="analytics-nav">
@@ -170,7 +185,12 @@ export function Analytics({ me }: { me: Me }) {
               )}
             </div>
             {section !== "dashboard" && (
-              <button type="button" className="quiet" onClick={() => void download()}>
+              <button
+                type="button"
+                className="quiet"
+                disabled={exportStatus === "Preparing CSV…"}
+                onClick={() => void download()}
+              >
                 Download CSV
               </button>
             )}
@@ -198,7 +218,7 @@ export function Analytics({ me }: { me: Me }) {
             <ProcurementReport data={data} currency={currency} />
           )}
           {section !== "dashboard" && (page > 0 || data?.more) && (
-            <div className="analytics-actions" aria-label="Report pages">
+            <nav className="analytics-actions" aria-label="Report pages">
               <button
                 type="button"
                 className="quiet"
@@ -216,7 +236,7 @@ export function Analytics({ me }: { me: Me }) {
               >
                 Next page
               </button>
-            </div>
+            </nav>
           )}
         </>
       )}

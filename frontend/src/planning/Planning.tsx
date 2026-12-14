@@ -5,6 +5,7 @@ import type { Page, Item } from "./types";
 import { Review } from "./Review";
 import { Trend } from "./Trend";
 import "./planning.css";
+import { PageHeading } from "../components/PageHeading";
 
 function label(item: Item) {
   const method = item.forecast.method;
@@ -49,7 +50,8 @@ export default function Planning({
   useEffect(() => {
     if (!branch) return;
     let live = true;
-    api<Page>(url)
+    const controller = new AbortController();
+    api<Page>(url, "", "GET", undefined, controller.signal)
       .then((page) => {
         if (live) set({ key, page });
       })
@@ -58,6 +60,7 @@ export default function Planning({
       });
     return () => {
       live = false;
+      controller.abort();
     };
   }, [branch, url, key]);
   const current = response?.key === key ? response : undefined;
@@ -71,7 +74,7 @@ export default function Planning({
   return (
     <section className="panel planning">
       <p className="eyebrow">Inventory intelligence</p>
-      <h1>Demand planning</h1>
+      <PageHeading>Demand planning</PageHeading>
       <div className="plan-controls">
         <label>
           Branch
@@ -148,7 +151,7 @@ export default function Planning({
           {current.error}
         </p>
       ) : !page?.run ? (
-        <p>No published forecasts for this branch.</p>
+        <p role="status">No published forecasts for this branch.</p>
       ) : (
         <>
           {page.synthetic && (
@@ -165,12 +168,13 @@ export default function Planning({
             aria-label="Product forecasts"
           >
             <table>
+              <caption>Demand and order review by product</caption>
               <thead>
                 <tr>
-                  <th>Product</th>
-                  <th>{horizon}-day demand</th>
-                  <th>Method</th>
-                  <th>Review</th>
+                  <th scope="col">Product</th>
+                  <th scope="col">{horizon}-day demand</th>
+                  <th scope="col">Method</th>
+                  <th scope="col">Review</th>
                 </tr>
               </thead>
               <tbody>

@@ -16,6 +16,34 @@ body {
   max-width: 1336px;
   padding: 0 clamp(18px, 5vw, 72px);
 }
+.skip {
+  position: absolute;
+  left: 1rem;
+  top: 1rem;
+  z-index: 1;
+  transform: translateY(-180%);
+  background: white;
+  padding: 12px;
+  text-decoration: underline;
+}
+.skip:focus {
+  transform: none;
+}
+.analytics-chart > div,
+.plan-trend > [aria-hidden] {
+  contain: inline-size;
+  overflow: clip;
+}
+.intro,
+.connection-info,
+.connection-info > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+header,
+footer {
+  flex-wrap: wrap;
+}
 header,
 footer,
 .connection,
@@ -219,7 +247,7 @@ button:disabled {
   cursor: wait;
 }
 :focus-visible {
-  outline: 3px solid #996512;
+  outline: 3px solid #805208;
   outline-offset: 4px;
 }
 footer {
@@ -234,6 +262,9 @@ footer {
   }
   .intro {
     padding: 34px 24px;
+  }
+  .intro h1 {
+    font-size: clamp(2.3rem, 14vw, 3.3rem);
   }
   .intro p {
     margin-top: 18px;

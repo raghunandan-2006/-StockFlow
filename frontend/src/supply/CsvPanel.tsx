@@ -1,15 +1,15 @@
 import { useState } from "react";
-import { api } from "../identity/api";
+import { api, request } from "../identity/api";
 import type { Run } from "../identity/Access";
 export function CsvPanel({ csrf, busy, run }: { csrf: string; busy: boolean; run: Run }) {
   const [message, setMessage] = useState("");
   const [cursor, setCursor] = useState<string | null>(null);
   async function download() {
-    const response = await fetch(
-      "/api/v1/supply/catalog.csv?limit=10" +
-        (cursor ? "&after=" + encodeURIComponent(cursor) : ""),
-      { credentials: "same-origin", cache: "no-store" },
-    );
+    const response = await request(
+      "supply/catalog.csv?limit=10" + (cursor ? "&after=" + encodeURIComponent(cursor) : ""),
+    ).catch(() => {
+      throw Error("Catalog export interrupted. Try again.");
+    });
     if (!response.ok) throw Error("Catalog export failed.");
     const url = URL.createObjectURL(await response.blob());
     const link = document.createElement("a");
@@ -28,6 +28,7 @@ export function CsvPanel({ csrf, busy, run }: { csrf: string; busy: boolean; run
         IDs must exist in this business. If any row fails, the import saves nothing.
       </p>
       <a
+        tabIndex={0}
         download="stockflow-template.csv"
         href={"data:text/csv;charset=utf-8," + encodeURIComponent(template + "\r\n")}
       >
@@ -36,7 +37,8 @@ export function CsvPanel({ csrf, busy, run }: { csrf: string; busy: boolean; run
       <form
         onSubmit={(event) => {
           event.preventDefault();
-          const file = new FormData(event.currentTarget).get("csv");
+          const form = event.currentTarget;
+          const file = new FormData(form).get("csv");
           run(async () => {
             setMessage("");
             if (!(file instanceof File) || !file.size || file.size > 12000)
@@ -47,6 +49,8 @@ export function CsvPanel({ csrf, busy, run }: { csrf: string; busy: boolean; run
               "POST",
               { csv: await file.text() },
             );
+            form.reset();
+            setCursor(null);
             setMessage(response.imported + " products imported.");
           });
         }}

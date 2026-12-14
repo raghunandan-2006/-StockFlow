@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from "react";
+import { PageHeading } from "../components/PageHeading";
 import { api, ApiError, type Me } from "./api";
 
 import { Directory } from "./Directory";
@@ -7,6 +8,7 @@ import { Supply } from "../supply/Supply";
 import "./access.css";
 
 const Planning = lazy(() => import("../planning/Planning"));
+const AuditHistory = lazy(() => import("./AuditHistory"));
 const Analytics = lazy(() =>
   import("../analytics/Analytics").then(({ Analytics }) => ({ default: Analytics })),
 );
@@ -17,6 +19,7 @@ type Mode =
   | "account"
   | "password"
   | "directory"
+  | "audit"
   | "supply"
   | "retail"
   | "planning"
@@ -30,16 +33,31 @@ export function Access() {
   const [busy, setBusy] = useState(true);
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
+  const running = useRef(false);
+  const alert = useRef<HTMLParagraphElement>(null);
+  const [mismatch, setMismatch] = useState(false);
+  useEffect(() => {
+    if (error) alert.current?.focus();
+  }, [error]);
+  useEffect(() => {
+    if (note && mode === "login") document.querySelector<HTMLElement>("#content h1")?.focus();
+  }, [mode, note]);
   // Clear protected views on a shared workstation even if the tab has stopped making requests.
   useEffect(() => {
     if (!me) return;
+    const expired = () => signedOut("Your session ended. Sign in again.");
+    window.addEventListener("stockflow:expired", expired);
     const timer = window.setTimeout(
       () => signedOut("Session idle. Sign in again."),
       30 * 60 * 1000,
     );
-    return () => window.clearTimeout(timer);
+    return () => {
+      window.removeEventListener("stockflow:expired", expired);
+      window.clearTimeout(timer);
+    };
   }, [me, busy]);
   function show(next: Mode) {
+    setMismatch(false);
     setMode(next);
     setNote("");
     setError("");
@@ -56,6 +74,8 @@ export function Access() {
     show(user.role === "owner" ? "directory" : "account");
   }
   async function run(task: () => Promise<void>) {
+    if (running.current) return;
+    running.current = true;
     setBusy(true);
     setError("");
     setNote("");
@@ -66,6 +86,7 @@ export function Access() {
         signedOut(e.message);
       else setError(e instanceof Error ? e.message : "Please try again.");
     } finally {
+      running.current = false;
       setBusy(false);
     }
   }
@@ -96,9 +117,11 @@ export function Access() {
   }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     const data = new FormData(event.currentTarget);
     const password = data.get("password");
     if (mode !== "login" && password !== data.get("confirm")) {
+      setMismatch(true);
       setError("The passwords don’t match.");
       return;
     }
@@ -125,7 +148,7 @@ export function Access() {
   }
   const passwordForm = mode === "password" || mode === "redeem";
   return (
-    <main className="access" aria-busy={busy}>
+    <div className="access">
       {me && (
         <nav aria-label="Employee workspace">
           <div>
@@ -135,28 +158,67 @@ export function Access() {
             </p>
           </div>
           <div className="actions">
-            <button disabled={busy} onClick={() => show("retail")}>
+            <button
+              aria-current={mode === "retail" ? "page" : undefined}
+              disabled={busy}
+              onClick={() => show("retail")}
+            >
               Sales and inventory
             </button>
-            <button className="quiet" disabled={busy} onClick={() => show("supply")}>
+            <button
+              aria-current={mode === "supply" ? "page" : undefined}
+              className="quiet"
+              disabled={busy}
+              onClick={() => show("supply")}
+            >
               Catalog and supply
             </button>
             {(me.role === "owner" || me.role === "manager") && (
               <>
-                <button className="quiet" disabled={busy} onClick={() => show("planning")}>
+                <button
+                  aria-current={mode === "planning" ? "page" : undefined}
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => show("planning")}
+                >
                   Demand planning
                 </button>
-                <button className="quiet" disabled={busy} onClick={() => show("analytics")}>
+                <button
+                  aria-current={mode === "analytics" ? "page" : undefined}
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => show("analytics")}
+                >
                   Business dashboard
                 </button>
               </>
             )}
             {me.role === "owner" && (
-              <button className="quiet" disabled={busy} onClick={() => show("directory")}>
+              <button
+                aria-current={mode === "directory" ? "page" : undefined}
+                className="quiet"
+                disabled={busy}
+                onClick={() => show("directory")}
+              >
                 Employees
               </button>
             )}
-            <button className="quiet" disabled={busy} onClick={() => show("password")}>
+            {me.role === "owner" && (
+              <button
+                className="quiet"
+                disabled={busy}
+                aria-current={mode === "audit" ? "page" : undefined}
+                onClick={() => show("audit")}
+              >
+                Audit history
+              </button>
+            )}
+            <button
+              aria-current={mode === "password" ? "page" : undefined}
+              className="quiet"
+              disabled={busy}
+              onClick={() => show("password")}
+            >
               Change password
             </button>
             <button
@@ -173,114 +235,139 @@ export function Access() {
           </div>
         </nav>
       )}
-      {busy && <p role="status">Working…</p>}
-      {error && (
-        <p className="error" role="alert">
-          {error}
-        </p>
-      )}
-      {note && <p role="status">{note}</p>}
-      {mode === "planning" && me && (me.role === "owner" || me.role === "manager") ? (
-        <Suspense fallback={<p role="status">Loading forecasts…</p>}>
-          <Planning {...{ me, csrf, run, busy }} />
-        </Suspense>
-      ) : mode === "analytics" && me && (me.role === "owner" || me.role === "manager") ? (
-        <Suspense fallback={<p role="status">Loading analytics…</p>}>
-          <Analytics me={me} />
-        </Suspense>
-      ) : mode === "retail" && me ? (
-        <Retail {...{ me, csrf, busy, run }} />
-      ) : mode === "supply" && me ? (
-        <Supply {...{ me, csrf, busy, run }} />
-      ) : mode === "directory" && me ? (
-        <Directory {...{ me, csrf, busy, run }} />
-      ) : mode === "account" && me ? (
-        <section className="panel">
-          <h1>My account</h1>
-          <p>Signed in as {me.login}</p>
-          <p>Employee administration is available to owners only.</p>
-        </section>
-      ) : (
-        <section className="panel narrow">
-          <p className="eyebrow">Employee access</p>
-          <h1>
-            {mode === "login"
-              ? "Sign in"
-              : mode === "redeem"
-                ? "Set password"
-                : "Change password"}
-          </h1>
-          <form key={mode} onSubmit={submit}>
-            {mode === "login" ? (
-              <label>
-                Employee login
-                <input name="login" autoComplete="username" required maxLength={64} />
-              </label>
-            ) : mode === "redeem" ? (
-              <label>
-                Invite or reset code
-                <input name="code" type="password" autoComplete="one-time-code" required />
-              </label>
-            ) : (
-              <label>
-                Current password
-                <input
-                  type="password"
-                  name="currentPassword"
-                  autoComplete="current-password"
-                  required
-                />
-              </label>
-            )}
-            {passwordForm && (
-              <p id="policy">
-                Use 15–128 characters. Choose a unique passphrase and avoid common patterns.
-              </p>
-            )}
-            <label>
-              {passwordForm ? "New password" : "Password"}
-              <input
-                name="password"
-                type="password"
-                autoComplete={passwordForm ? "new-password" : "current-password"}
-                aria-describedby={passwordForm ? "policy" : undefined}
-                required
-                minLength={passwordForm ? 15 : 1}
-                maxLength={256}
-              />
-            </label>
-            {passwordForm && (
-              <label>
-                Confirm new password
-                <input name="confirm" type="password" autoComplete="new-password" required />
-              </label>
-            )}
-            <button disabled={busy}>{passwordForm ? "Save password" : "Sign in"}</button>
-            <button
-              type="button"
-              className="quiet"
-              disabled={busy}
-              onClick={() =>
-                show(
-                  me
-                    ? me.role === "owner"
-                      ? "directory"
-                      : "account"
+      <main id="content" tabIndex={-1}>
+        {busy && <p role="status">Working…</p>}
+        {error && (
+          <p id="workspace-error" className="error" role="alert" tabIndex={-1} ref={alert}>
+            {error}
+          </p>
+        )}
+        {note && <p role="status">{note}</p>}
+        <div aria-busy={busy}>
+          {mode === "audit" && me?.role === "owner" ? (
+            <Suspense fallback={<p role="status">Loading audit history…</p>}>
+              <AuditHistory branches={me.branches} />
+            </Suspense>
+          ) : mode === "planning" && me && (me.role === "owner" || me.role === "manager") ? (
+            <Suspense fallback={<p role="status">Loading forecasts…</p>}>
+              <Planning {...{ me, csrf, run, busy }} />
+            </Suspense>
+          ) : mode === "analytics" && me && (me.role === "owner" || me.role === "manager") ? (
+            <Suspense fallback={<p role="status">Loading analytics…</p>}>
+              <Analytics me={me} />
+            </Suspense>
+          ) : mode === "retail" && me ? (
+            <Retail {...{ me, csrf, busy, run }} />
+          ) : mode === "supply" && me ? (
+            <Supply {...{ me, csrf, busy, run }} />
+          ) : mode === "directory" && me ? (
+            <Directory {...{ me, csrf, busy, run }} />
+          ) : mode === "account" && me ? (
+            <section className="panel">
+              <PageHeading>My account</PageHeading>
+              <p>Signed in as {me.login}</p>
+              <p>Employee administration is available to owners only.</p>
+            </section>
+          ) : (
+            <section className="panel narrow">
+              <p className="eyebrow">Employee access</p>
+              <PageHeading>
+                {mode === "login"
+                  ? "Sign in"
+                  : mode === "redeem"
+                    ? "Set password"
+                    : "Change password"}
+              </PageHeading>
+              <form
+                key={mode}
+                onSubmit={submit}
+                onChange={() => {
+                  if (mismatch) {
+                    setMismatch(false);
+                    setError("");
+                  }
+                }}
+              >
+                {mode === "login" ? (
+                  <label>
+                    Employee login
+                    <input name="login" autoComplete="username" required maxLength={64} />
+                  </label>
+                ) : mode === "redeem" ? (
+                  <label>
+                    Invite or reset code
+                    <input name="code" type="password" autoComplete="one-time-code" required />
+                  </label>
+                ) : (
+                  <label>
+                    Current password
+                    <input
+                      type="password"
+                      name="currentPassword"
+                      autoComplete="current-password"
+                      required
+                    />
+                  </label>
+                )}
+                {passwordForm && (
+                  <p id="policy">
+                    Use 15–128 characters. Choose a unique passphrase and avoid common
+                    patterns.
+                  </p>
+                )}
+                <label>
+                  {passwordForm ? "New password" : "Password"}
+                  <input
+                    name="password"
+                    type="password"
+                    autoComplete={passwordForm ? "new-password" : "current-password"}
+                    aria-describedby={passwordForm ? "policy" : undefined}
+                    required
+                    minLength={passwordForm ? 15 : 1}
+                    maxLength={256}
+                  />
+                </label>
+                {passwordForm && (
+                  <label>
+                    Confirm new password
+                    <input
+                      name="confirm"
+                      type="password"
+                      autoComplete="new-password"
+                      required
+                      aria-invalid={mismatch || undefined}
+                      aria-describedby={mismatch ? "workspace-error" : undefined}
+                    />
+                  </label>
+                )}
+                <button disabled={busy}>{passwordForm ? "Save password" : "Sign in"}</button>
+                <button
+                  type="button"
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() =>
+                    show(
+                      me
+                        ? me.role === "owner"
+                          ? "directory"
+                          : "account"
+                        : mode === "login"
+                          ? "redeem"
+                          : "login",
+                    )
+                  }
+                >
+                  {me
+                    ? "Cancel"
                     : mode === "login"
-                      ? "redeem"
-                      : "login",
-                )
-              }
-            >
-              {me
-                ? "Cancel"
-                : mode === "login"
-                  ? "Use an invite or reset code"
-                  : "Back to sign in"}
-            </button>
-          </form>
-        </section>
-      )}
-    </main>
+                      ? "Use an invite or reset code"
+                      : "Back to sign in"}
+                </button>
+              </form>
+            </section>
+          )}
+        </div>
+      </main>
+    </div>
   );
 }

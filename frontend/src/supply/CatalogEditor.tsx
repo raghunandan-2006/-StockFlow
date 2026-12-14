@@ -112,7 +112,7 @@ export function CatalogEditor({
       ))}
       <div className="actions">
         <button disabled={busy}>Save</button>
-        <button type="button" className="quiet" onClick={cancel}>
+        <button type="button" disabled={busy} className="quiet" onClick={cancel}>
           Cancel
         </button>
       </div>

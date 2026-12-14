@@ -32,6 +32,9 @@ BEGIN
   IF to_regprocedure('identity_api.recovery_binding(bytea)') IS NOT NULL THEN
     GRANT EXECUTE ON FUNCTION identity_api.recovery_binding(bytea) TO stockflow_runtime;
   END IF;
+  IF to_regprocedure('identity_api.audit_history(bytea,jsonb)') IS NOT NULL THEN
+    GRANT EXECUTE ON FUNCTION identity_api.audit_history(bytea,jsonb) TO stockflow_runtime;
+  END IF;
   IF to_regprocedure('planning_api.extract(uuid,uuid)') IS NOT NULL THEN
     -- Only operator-assigned job logins may extract or publish a branch.
     GRANT USAGE ON SCHEMA planning_api TO stockflow_runtime,stockflow_ml,stockflow_reporting;

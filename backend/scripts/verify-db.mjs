@@ -196,7 +196,9 @@ try {
   } finally {
     await pool.end();
   }
-  if (process.argv.includes("--benchmark")) {
+  if (process.argv.includes("--browser")) {
+    runNode("../tests/browser/run.mjs", ...process.argv.slice(3));
+  } else if (process.argv.includes("--benchmark")) {
     runNode("scripts/performance/run.mjs");
   } else {
     // F01/F02. Keep the exact database name required by the synthetic guards.
@@ -213,6 +215,7 @@ try {
         "retail",
         "planning",
         "security",
+        "audit",
         "reliability",
         "capacity",
       ];

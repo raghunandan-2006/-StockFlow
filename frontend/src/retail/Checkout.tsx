@@ -48,7 +48,8 @@ export function Line({ line }: { line: Price }) {
 export function Checkout({ ctx, complete }: { ctx: Context; complete: (id: string) => void }) {
   const [cart, setCart] = useState<Item[]>([]);
   const [quote, setQuote] = useState<Quote>();
-  const post = usePost(ctx);
+  const [uncertain, setUncertain] = useState(false);
+  const post = usePost(ctx, () => setUncertain(true));
   const [method, setMethod] = useState("cash");
   const lines = cart.map((item) => ({ product_id: item.id, quantity: item.quantity }));
   return (
@@ -83,7 +84,7 @@ export function Checkout({ ctx, complete }: { ctx: Context; complete: (id: strin
                     !/[1-9]/.test(p.sellable)
                   }
                   onClick={() => setCart([...cart, { ...p, quantity: "1" }])}
-                  aria-label={"Add " + p.name}
+                  aria-label={(added ? "In cart, " : "Add ") + p.name}
                 >
                   {added ? "In cart" : "Add"}
                 </button>
@@ -108,11 +109,17 @@ export function Checkout({ ctx, complete }: { ctx: Context; complete: (id: strin
               ))}
             </ul>
             <Totals value={quote} />
+            {uncertain && (
+              <p>
+                Confirmation was interrupted. Retry this sale unchanged to retrieve its
+                receipt. If you leave, check sales history before starting another sale.
+              </p>
+            )}
             <label>
               Payment received in full
               <select
                 value={method}
-                disabled={ctx.busy}
+                disabled={ctx.busy || uncertain}
                 onChange={(e) => setMethod(e.target.value)}
               >
                 <option value="cash">Cash</option>
@@ -124,7 +131,7 @@ export function Checkout({ ctx, complete }: { ctx: Context; complete: (id: strin
             <div className="actions">
               <button
                 className="quiet"
-                disabled={ctx.busy}
+                disabled={ctx.busy || uncertain}
                 onClick={() => setQuote(undefined)}
               >
                 Edit cart
@@ -173,6 +180,7 @@ export function Checkout({ ctx, complete }: { ctx: Context; complete: (id: strin
                   type="button"
                   disabled={ctx.busy}
                   className="quiet"
+                  aria-label={"Remove " + item.name}
                   onClick={() => setCart(cart.filter((i) => i.id !== item.id))}
                 >
                   Remove

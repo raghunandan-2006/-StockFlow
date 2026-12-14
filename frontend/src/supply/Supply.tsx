@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "../identity/Access";
 import { api, type Me } from "../identity/api";
 import { CatalogEditor } from "./CatalogEditor";
@@ -6,6 +6,7 @@ import { CsvPanel } from "./CsvPanel";
 import { DraftOrder, OrderActions } from "./Orders";
 import { scoped, tabs, type Kind, type Page, type Row } from "./types";
 import "./supply.css";
+import { PageHeading } from "../components/PageHeading";
 
 export function Supply({
   me,
@@ -25,6 +26,16 @@ export function Supply({
   const [detail, setDetail] = useState<Row | null>(null);
   const [edit, setEdit] = useState(false);
   const [notice, setNotice] = useState("");
+  const [reloadId, setReloadId] = useState("");
+  const section = useRef<HTMLHeadingElement>(null);
+  const location = [kind, site, detail?.id, edit].join("/");
+  const previous = useRef(location);
+  useLayoutEffect(() => {
+    if (previous.current !== location) {
+      section.current?.focus();
+      previous.current = location;
+    }
+  }, [location]);
   const ownerOrManager = me.role === "owner" || me.role === "manager";
   const filters = new URLSearchParams(query);
   const path = (tab = kind, branch = site) =>
@@ -58,6 +69,7 @@ export function Supply({
     setSite(branch);
     setQuery(filters);
     setNotice("");
+    setReloadId("");
     setDetail(null);
     setEdit(false);
     setPage(null);
@@ -76,8 +88,18 @@ export function Supply({
       setEdit(false);
     });
   }
+  // F04/F06. A confirmed mutation and the following read have separate outcomes.
+  async function reload(id: string) {
+    setDetail(null);
+    setPage(null);
+    setReloadId(id);
+    if (kind === "offers") await list();
+    else setDetail(await api<Row>(path() + "/" + id));
+    setReloadId("");
+  }
   function save(body: unknown) {
     run(async () => {
+      setNotice("");
       const updating = kind !== "orders" && detail !== null;
       const result = await api<{ id: string }>(
         path() + (updating ? "/" + detail.id : ""),
@@ -87,24 +109,22 @@ export function Supply({
       );
       setEdit(false);
       setNotice("Saved.");
-      if (kind === "offers") {
-        setDetail(null);
-        await list();
-      } else setDetail(await api<Row>(path() + "/" + result.id));
+      await reload(result.id);
     });
   }
   function command(name: string, body: unknown, onSuccess?: () => void) {
     if (!detail) return;
     run(async () => {
+      setNotice("");
       await api(path() + "/" + detail.id + "/" + name, csrf, "POST", body);
-      setDetail(await api<Row>(path() + "/" + detail.id));
       onSuccess?.();
       setNotice(name === "receive" ? "Receipt posted." : "Order updated.");
+      await reload(detail.id);
     });
   }
   return (
     <section className="panel supply">
-      <h1>Catalog and supply</h1>
+      <PageHeading>Catalog and supply</PageHeading>
       <nav aria-label="Catalog and supply sections" className="actions">
         {(Object.keys(tabs) as Kind[])
           .filter((tab) => ownerOrManager || tab === "products")
@@ -136,15 +156,26 @@ export function Supply({
           </select>
         </label>
       )}
-      <h2>{tabs[kind]}</h2>
+      <h2 tabIndex={-1} ref={section}>
+        {tabs[kind]}
+      </h2>
       {notice && <p role="status">{notice}</p>}
-      {kind === "csv" ? (
+      {reloadId ? (
+        <button disabled={busy} onClick={() => run(() => reload(reloadId))}>
+          Reload saved record
+        </button>
+      ) : kind === "csv" ? (
         <CsvPanel {...{ csrf, busy, run }} />
       ) : edit ? (
         kind === "orders" ? (
           <>
             <DraftOrder save={save} busy={busy} />
-            <button type="button" className="quiet" onClick={() => setEdit(false)}>
+            <button
+              type="button"
+              disabled={busy}
+              className="quiet"
+              onClick={() => setEdit(false)}
+            >
               Back
             </button>
           </>
@@ -193,7 +224,10 @@ export function Supply({
             <OrderActions key={detail.id} row={detail} busy={busy} command={command} />
           )}
           {kind === "suppliers" && (
-            <button onClick={() => change("orders", site, "supplier=" + detail.id)}>
+            <button
+              disabled={busy}
+              onClick={() => change("orders", site, "supplier=" + detail.id)}
+            >
               View purchase orders for selected branch
             </button>
           )}
@@ -210,6 +244,7 @@ export function Supply({
                 if (value) params.set(key, String(value));
                 else params.delete(key);
               }
+              setPage(null);
               run(async () => {
                 await list(kind, site, params.toString());
                 setQuery(params.toString());

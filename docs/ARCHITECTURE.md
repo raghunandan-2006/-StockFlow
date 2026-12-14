@@ -61,7 +61,7 @@ The [employee lifecycle](IDENTITY.md) and [OpenAPI contract](identity.openapi.ya
 | Sales / returns | POST sales, GET receipts, POST return requests and approval; own pricing, allocation and refund math |
 | Inventory | Stock, lots, movements, counts, adjustments and alerts; sole posting service used by other modules |
 | Reporting / forecasting | Read-only aggregates, forecasts, reorder previews; approved preview uses procurement to draft an order |
-| Exchange / audit | Validate and commit bounded catalog imports; scoped exports and owner-only audit search |
+| Exchange / audit | Validate and commit bounded catalog imports and scoped exports. The owner screen reads scoped metadata through GET /api/v1/audit-history. |
 
 Publish OpenAPI schemas including pagination, auth, idempotency, validation and conflict responses. Use cursor pagination for growing histories, bounded date ranges for reports, allowlisted sorting and projection; avoid N+1 reads. Audit postings within the transaction; emit operational logs separately.
 
@@ -100,3 +100,11 @@ The lazy-loaded planning page uses [two session-bound operations](forecasts.open
 ## Phase 8B local verification · F01–F21
 
 The [scaling review](SCALABILITY.md) records the actual business lock, connection budget and recovery behavior. The server reports confirmed statement cancellation and recognized acquisition timeouts through one sanitized API failure handler. Only the retail execution helper and its callers retain bounded retries for confirmed transaction aborts. Catalog CSV export now accounts for UTF-8 bytes in one pass. Storage, transaction order, authentication policy, private grants, alert scheduler, job safeguards and schema 11 are unchanged. The [local benchmark](BENCHMARK_RESULTS.md) uses disposable data. Approval is still required for a lock redesign, cache infrastructure, production settings and further stages.
+
+## Phase 8C browser boundary · F01/F02/F06–F08/F15–F22
+
+The staff workspace owns the current identity, challenge and foreground task lock. JSON and CSV fetches share a same-origin, no-store wrapper with a 20-second client timeout. A protected 401 signals session loss to the workspace before body parsing. Obsolete retail, forecast and report reads are aborted on view change. A timeout cannot establish rollback. Only the server decides whether a replay is valid. A confirmed receipt followed by a failed detail read can reload the order without reposting. Visible inventory keeps the existing polling cadence and flags delayed data after five seconds. The browser never authorizes a sale from a displayed balance.
+
+The [browser harness](../tests/browser/run.mjs) uses the existing local verifier with a separate browser option. It starts a loopback server for the production assets and real application, uses the limited API role and confines privileged setup and assertions to the marked fixture. Playwright, axe and Lighthouse stay outside application packages. The browser uses the production API boundary. Lock order and the worker boundary are unchanged.
+
+F02/F21 uses a lazy owner-only screen, one parameterized API call and a stable definer on schema 12. Each page resolves live authority in the same statement as its data and cursor. The fixed page size is 25. The event order is created_at descending then UUID descending. Actor choices page independently by ascending membership UUID. Business-local calendar days form a half-open timestamp range ending at the next midnight. See [D37](DECISIONS.md), [policy](AUTHORIZATION.md) and [contract](identity.openapi.yaml).

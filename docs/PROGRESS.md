@@ -572,3 +572,100 @@ Stopped for review. No Phase 8C, production release, commit or push.
 Local engineering verification passed with 209 distinct tests, including all 198 previous tests and 11 additions. Both database runs passed 97 tests and the recorded titles confirm the 14 identity cases ran in opposite orders. The publication review reused those results and the synthetic benchmark with 17,786 successful HTTP responses and zero unexpected errors. Production release remains pending.
 
 Keep F02 deployed authorization and audit access, F08 sustained staging load and screen freshness, and F22 broader accessibility open. Release verification still includes business-wide write contention, production connection budgets, durable storage, long-duration memory stability, managed database failover, backup and restore, HTTPS and TLS, authentication timing, the deferred MFA decision, dedicated security scanning, current dependency advisories, container scanning and hosted CI. Production-scale analytics and forecasting, secure production ML, hosted ML scheduling, hung-worker termination, real-world accuracy and calibrated uncertainty also remain open. Stop at Phase 8B publication verification.
+
+## Phase 8C engineering review
+
+14 December 2026 · F01–F22 · **Initial coverage blocker, resolved below**. The requested owner audit-history workflow has no application screen or HTTP reader. Policy and immutable audit writes are tested. A new reader would need a separate scope and grant review. No release, Phase 8D, commit or push. See [quality findings and performance](FRONTEND_QUALITY.md), [accessibility](ACCESSIBILITY.md) and [browser evidence](BROWSER_COMPATIBILITY.md).
+
+### Baseline and boundary
+
+`git status --short --branch`, `git log -1 --oneline` and `git rev-parse HEAD` showed clean main tracking origin/main at 4089e9ef73cdac1b2b84b03ea7dea0d0c1527640. AGENTS.md still named 8A and the earlier roadmap ended at 8B. The explicit Phase 8C request supplied separate authorization for this gate. The sandbox helper failed at setup refresh. Reviewed commands ran against the workspace. The unquoted Docker digest lookup initially missed the image. Quoted inspection resolved the exact cached digest. Node 26.15.0, npm 12.0.1 and the pinned Windows ML environment Python 3.14.5 were used. The default shell Python 3.12.10 was not used for ML.
+
+Before editing application behavior, `npm.cmd run build`, `npm.cmd test`, `ml/.venv/Scripts/python -m pytest -q ml/tests` and `npm.cmd run test:db` reproduced the baseline of 25 + 54 + 33 + 97 = 209. The original production assets were saved under ignored tmp/8c-original. The user separately approved workspace-only tools and registry and browser access. Ran `npm.cmd install --prefix temp/quality --cache "$PWD\temp\quality\cache" --ignore-scripts --no-audit --no-fund --save-exact playwright axe-core lighthouse` followed by `node temp/quality/node_modules/playwright/cli.js install firefox webkit` with browser and temporary paths inside temp/quality. Resolved versions and pinned replay commands are in the [browser runbook](BROWSER_COMPATIBILITY.md#reproduction). The Chrome channel was already installed. No project dependency change.
+
+### Final local results
+
+| Command or check | Result |
+|---|---|
+| `npm.cmd test` | 32 frontend and 54 backend passed. Seven new cases in Quality.test.tsx cover skip navigation, recovery errors, handoff privacy, background session loss, missing assignments, ambiguous writes and stale polls. |
+| `ml/.venv/Scripts/python -m pytest -q ml/tests` | 33 passed. No training or policy change. |
+| `npm.cmd run test:db` | 97 passed on PostgreSQL 17.12, none skipped or cancelled. Foundation 7, identity 14, supply 9, retail and analytics 31, planning 9, security 15, reliability 8, capacity 2 and two upgrade tests. Fresh deploy, repeat deploy, status, schema diff, grants, readiness, seed replay and populated upgrade through v11 passed. |
+| `node backend/scripts/verify-db.mjs --browser chromium`, `node backend/scripts/verify-db.mjs --browser firefox`, `node backend/scripts/verify-db.mjs --browser webkit` | Both browser scenarios passed in all three engines on separately seeded clusters. The full Chrome run recorded 20 axe states, zero violations and three incomplete contrast results. All eight viewport widths passed per engine. Keyboard and text resizing scopes are in the accessibility report. |
+| `node backend/scripts/verify-db.mjs --browser chromium before` and `node backend/scripts/verify-db.mjs --browser chromium after` | Three runs per build, 504 to 2 formatter allocations per journey, two analytics requests per journey in each arm. See the [complete measurements](FRONTEND_QUALITY.md#local-frontend-measurements) for timings, increased entry bytes, LCP, CLS, heap and limitations. |
+| `node tests/browser/lighthouse.mjs` | Public landing page only, simulated mobile, performance and accessibility 100 each. No field or conformance inference. |
+| `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run test:smoke` | Passed. Built frontend and API. The smoke check verified the frontend entry and direct and proxied health routes. |
+| `npm.cmd ls --all --offline`, `ml/.venv/Scripts/python -m pip check` | Passed. Advisory and container vulnerability scans remain separate release work. |
+| `node tmp/p8-integrity.mjs` | Existing ignored signature scanner checked Git-visible content, reachable history, builds and local text scratch paths. Zero signature matches, no private build settings in the client or source maps. The script verifies the permission matrix, 22 contracts and first ten migration files. No formal secret-scanner assurance. |
+| `git diff --exit-code 4089e9e -- backend/prisma backend/src ml package.json package-lock.json frontend/package.json backend/package.json` | No changes. Includes all 11 historical migrations, Prisma schema, server runtime, ML and app dependency files. |
+| `git diff --check`, `git diff --no-index --check -- NUL <new-file>` per untracked file, `git status --short --branch --untracked-files=all` | No whitespace errors. Main with 27 modified and 12 new Git-visible paths. All unstaged. |
+
+**Counts** — 216 distinct regression cases including the original 209. Two additional browser scenarios (survey and workflow) with three engine runs each. Do not add repeated suites, widths, substeps, scans, manual walkthrough, timings or smoke probes to those counts. No failed or skipped final regression cases. Missing audit UI is recorded separately.
+
+### Security and data integrity
+
+F01–F03, F19–F21 retained password and handoff policy, host-only Secure cookie configuration in production tests, CSRF and Origin, login and posting budgets, disabled and revoked identities, role and scoped-object denials, no-store, API CSP, literal markup rendering, formula-safe downloads, runtime privilege separation, immutable audit and ledger checks. F06–F14 and F16 retained exact payments, FEFO, rollback, races, return separation, stale counts, reconciliation and overload recovery. F17/F18 used the normal marked synthetic batch and human draft approval. The browser checked a real stale post, response loss after commit and receipt reload after an injected read failure. Real contention and 503 mapping were exercised separately in the database tests. No change to locks, transaction boundaries, historical data, forecasting safeguards or server authorization.
+
+### Failures, corrections and unperformed checks
+
+- The original Chromium survey failed on the Add versus In cart name. Early geometry checks included controls inside closed details. Rechecked only visible controls and tested expanded states separately. The corrected baseline still failed on the name. Fixed it. No axe rules were suppressed.
+- A first direct-navigation test tried opening a second page on a single-page context. Switched to explicit contexts. WebKit skipped ordinary anchors. A local Tab probe confirmed explicit zero tab stops worked. Firefox and WebKit exposed transient chart overflow. A trial wrapper max-width then collapsed the plot, leading to lab and survey timeouts. Removed it, contained the chart during resize and required actual nonzero chart surfaces with matching widths. Repeated both performance arms. A separate screenshot walkthrough found focus lost on supply navigation and receipt completion. Fixed and asserted both transitions.
+- Early ESLint included downloaded browser vendor scripts under temp and did not know the browser globals in Playwright callbacks. Excluded only the isolated browser binaries directory and declared browser globals for the test modules. Lint passed. A new report-expiry DOM assertion hit its one-second query timeout while the real lazy chart bundle was still loading. Allowed four seconds for that assertion. The full frontend and backend rerun passed. Temporary driver scripts, screenshots, baseline assets and logs are ignored.
+- No positive audit history read, real assistive technology, native zoom series, physical Safari or mobile devices, field INP, exhaustive contrast validation, multi-hour browser memory run, reverse DB rerun, external load, deployment, hosted CI, image scan, fresh advisory scan, production CSP or TLS rehearsal, managed pooling or recovery drill. F02 deployment and audit review, F08 sustained staging across active screens, F22 broader accessibility, authentication timing and MFA decision, contention, monitoring, backup, restore and failover, secure production ML and real forecast accuracy remain open. No Neon or production access.
+
+### Phase 8C changed files
+
+Paths are relative to the root. Braced lists expand within the indicated directory.
+
+| Area | Modified | New |
+|---|---|---|
+| Verification | backend/scripts/verify-db.mjs, eslint.config.mjs | tests/browser/{lab,lighthouse,retail,run,survey,workflows}.mjs, frontend/test/Quality.test.tsx |
+| Shell and identity | frontend/src/App.tsx, frontend/src/style.css, frontend/src/identity/{Access.tsx,Directory.tsx,access.css,api.ts} | frontend/src/components/PageHeading.tsx |
+| Supply | frontend/src/supply/{CatalogEditor,CsvPanel,Orders,Supply}.tsx | frontend/src/supply/ConfirmOrder.tsx |
+| Retail | frontend/src/retail/{Checkout,Receipts,Retail,client}.tsx | — |
+| Reporting and planning | frontend/src/analytics/{Analytics.tsx,ReportViews.tsx,analytics.css}, frontend/src/planning/{Planning,Trend}.tsx | — |
+| Evidence | docs/{ARCHITECTURE,DECISIONS,DEVELOPMENT_ROADMAP,PROGRESS,REQUIREMENTS,TESTING_STRATEGY}.md | docs/{ACCESSIBILITY,BROWSER_COMPATIBILITY,FRONTEND_QUALITY}.md |
+
+The initial review stopped here. The following approved work resolves C15.
+
+## Phase 8C blocker resolution
+
+14 December 2026 · F01–F22 · **PASS at local engineering review**. This supersedes the initial C15 blocker above. The user approved migration 12 and the D37 policy for branchless events. No production, Neon, AI integration, subsequent phase, commit or push.
+
+### Access and migration
+
+- F01/F02/F19/F21. Added GET /api/v1/audit-history and a lazy owner view. The [policy](AUTHORIZATION.md) and [contract](identity.openapi.yaml) cover both cursors, dates, scoped actions, actors and branches. The server projects only reviewed metadata and composes summaries from fixed text. Branchless events require every branch and no branch filter. Actor identity requires coverage of all active assignments. Unmapped events, tenantless failures and sensitive fields are excluded. No write or export capability.
+- Migration 12 introduces the fixed-path reader, revokes PUBLIC execution and advances the marker. The grant script adds only execution for runtime. Checked fresh deploy, rerun, drift, pre-12 readiness denial, populated upgrade through 11 to 12, limited login, reporting and ML denials, immutable triggers and historical migration preservation. All data synthetic. No direct audit table grant.
+- Nine added PostgreSQL/HTTP cases cover the role and session matrix, forged query names and identifiers, masked actors, business and branch separation, shared activity, local midnight, actor paging, exact field lists, immutable history and tied timestamps across three pages. Two additional backend input tests and four frontend tests cover malformed filters, date bounds, scope display, safe error recovery, keyboard focus and cancellation.
+
+### Reproduction and outcomes
+
+| Command or check at workspace root | Result |
+|---|---|
+| `npm.cmd run build`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run typecheck` | Passed. Rechecked lint and formatting after the timing harness change. |
+| `npm.cmd run test` and `npm.cmd run test:smoke` | 36 frontend and 56 backend passed. Entry and both health endpoints passed directly and through Vite. |
+| `npm.cmd ls --all --offline`, `ml/.venv/Scripts/python -m pip check`, `ml/.venv/Scripts/python -m pytest -q ml/tests` | Dependency checks passed and 33 Python cases passed. No project dependency changes. |
+| `npm.cmd run test:db` | PostgreSQL 17.12 passed 106 cases in eleven suites, zero failed or skipped. |
+| `node backend/scripts/verify-db.mjs --browser ENGINE` separately for chromium, firefox and webkit | All passed. Survey, transaction workflows and owner audit scenario ran on each. 23 states at eight widths per engine, 23 Chrome axe scans with zero violations. |
+| Same command with `chromium contrast`, `chromium zoom` and `chromium readiness` | Manual color review, native zoom and controlled sign-in comparisons in [accessibility](ACCESSIBILITY.md) and [frontend quality](FRONTEND_QUALITY.md). |
+| `node tests/browser/lighthouse.mjs` | Local mobile simulation passed. Public landing page only. |
+
+**Counts** — 231 distinct regression tests (216 retained plus 15 new). Three browser scenarios separately, nine scenario executions. Do not add engine repeats, geometry probes, individual axe scans, diagnostic scripts, smoke checks or timing samples.
+
+### Investigation notes and limits
+
+The first WebKit audit attempts timed out at loading and empty results and exposed a pagination focus race. Removed an empty query suffix, targeted keyboard activation at the intended controls, asserted the submitted date values and applied focus in a layout effect. All three complete runs passed. Initial lint reported three unqualified browser globals in the ignored native zoom probe. Corrected those references before rerunning. The first readiness warmup failed a resource-entry count assertion. Checked the two response paths and status codes directly instead. Discarded exploratory timing with unequal static file lookup paths. C16 corrected five low-contrast chart labels. The three original incomplete screens and an additional planning result are documented with measured ratios. The Windows desktop helper failed twice during initialization. No actual screen-reader result or formal accessibility finding can be inferred from automation.
+
+Retain deployed authorization and grants, retention, F08 sustained staging, F22 assisted review, physical devices, external security testing and the remaining [release gates](DEVELOPMENT_ROADMAP.md). See [Handoff](HANDOFF.md). Stop at Phase 8C engineering review.
+
+### Complete Phase 8C changed-file inventory
+
+Relative to 4089e9e, including the earlier review changes. Braces list filenames in the same directory. Ignored local tools, build outputs, synthetic runs and scratch diagnostics are excluded.
+
+| Area | Modified | Added |
+|---|---|---|
+| Guidance and evidence | AGENTS.md, docs/{ARCHITECTURE,AUTHORIZATION,DECISIONS,DEVELOPMENT_ROADMAP,IDENTITY,PROGRESS,REQUIREMENTS,SECURITY,TESTING_STRATEGY}.md, docs/identity.openapi.yaml | docs/{ACCESSIBILITY,BROWSER_COMPATIBILITY,FRONTEND_QUALITY,HANDOFF}.md |
+| Database and API | infrastructure/database-access.sql, backend/src/{database,identity/routes}.ts | backend/prisma/migrations/202612140012_audit_history/migration.sql, backend/src/identity/audit.ts |
+| Verification | backend/db-test/{identity,supply-upgrade}.test.mjs, backend/scripts/verify-db.mjs, eslint.config.mjs | backend/db-test/audit.test.mjs, backend/test/audit.test.ts, frontend/test/{AuditHistory,Quality}.test.tsx, tests/browser/{audit,contrast,lab,lighthouse,readiness,retail,run,survey,workflows,zoom}.mjs |
+| Shell and access | frontend/src/{App.tsx,style.css}, frontend/src/identity/{Access.tsx,Directory.tsx,access.css,api.ts} | frontend/src/components/PageHeading.tsx, frontend/src/identity/{AuditHistory.tsx,audit.css} |
+| Purchasing and retail | frontend/src/supply/{CatalogEditor,CsvPanel,Orders,Supply}.tsx, frontend/src/retail/{Checkout,Receipts,Retail,client}.tsx | frontend/src/supply/ConfirmOrder.tsx |
+| Reports and planning | frontend/src/analytics/{Analytics.tsx,ReportViews.tsx,analytics.css}, frontend/src/planning/{Planning,Trend}.tsx | — |

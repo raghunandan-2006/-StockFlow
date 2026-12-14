@@ -5,6 +5,7 @@ import type { Config } from "../config.ts";
 import { check, Failure, fields } from "./validation.ts";
 import { csrfFor, token, validToken } from "./credentials.ts";
 import { identity } from "./service.ts";
+import { auditHistory } from "./audit.ts";
 import { analyticsRouter } from "../analytics/routes.ts";
 import { planningRouter } from "../planning/routes.ts";
 import { retailRouter } from "../retail/routes.ts";
@@ -84,6 +85,9 @@ export function identityRouter(config: Config, db: PrismaClient | undefined) {
     await service(req, res).redeem(req.body);
     res.json({});
   });
+  router.get("/audit-history", async (req, res) =>
+    res.json(await auditHistory(db, read(req), req.query)),
+  );
   router.get("/employees", async (req, res) =>
     res.json(await service(req, res).directory(req.query)),
   );

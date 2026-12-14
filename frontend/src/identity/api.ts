@@ -14,6 +14,12 @@ export type Me = Pick<Employee, "id" | "name" | "login" | "role"> & {
 };
 export type Page = { employees: Employee[]; after: string | null };
 const messages: Record<string, string> = {
+  invalid_audit_range: "Choose an inclusive audit period of up to 366 days.",
+  invalid_audit_filter:
+    "Check the action and dates. Use up to 366 days ending today or earlier.",
+  busy: "The service is busy. Wait a moment and try again.",
+  offline: "Connection interrupted. Check your network and try again.",
+  uncertain: "The result is unknown. Check the record before starting a new operation.",
   advice_changed: "This recommendation changed or expired. Refresh before reviewing it again.",
   quote_changed: "Prices or GST changed. Edit the cart and review totals again.",
   invalid_transaction:
@@ -56,17 +62,32 @@ export class ApiError extends Error {
     this.code = code;
   }
 }
+// F01/F02. Background lookups and CSV requests share the same session boundary.
+export async function request(path: string, options: RequestInit = {}) {
+  const timeout = AbortSignal.timeout(20000);
+  const response = await fetch("/api/v1/" + path, {
+    ...options,
+    credentials: "same-origin",
+    cache: "no-store",
+    signal: options.signal ? AbortSignal.any([options.signal, timeout]) : timeout,
+  });
+  if (response.status === 401 && path !== "sessions" && path !== "password-resets") {
+    window.dispatchEvent(new Event("stockflow:expired"));
+    throw new ApiError("unauthorized");
+  }
+  return response;
+}
 export async function api<T>(
   path: string,
   csrf = "",
   method = "GET",
   body?: unknown,
+  signal?: AbortSignal,
 ): Promise<T> {
   try {
-    const response = await fetch("/api/v1/" + path, {
+    const response = await request(path, {
       method,
-      credentials: "same-origin",
-      cache: "no-store",
+      ...(signal ? { signal } : {}),
       ...(body
         ? {
             headers: { "Content-Type": "application/json", "X-CSRF-Token": csrf },
@@ -74,6 +95,15 @@ export async function api<T>(
           }
         : {}),
     });
+    if (response.status === 429) throw new ApiError("try_later");
+    if (response.status === 503) throw new ApiError("busy");
+    if (
+      response.status >= 500 &&
+      method !== "GET" &&
+      path !== "sessions" &&
+      !path.endsWith("/quote")
+    )
+      throw new ApiError("uncertain");
     const data = await response.json();
     if (!response.ok) {
       const rows = Array.isArray(data.errors)
@@ -95,6 +125,11 @@ export async function api<T>(
     }
     return data;
   } catch (error) {
-    throw error instanceof ApiError ? error : new ApiError("offline");
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(
+      method === "GET" || path === "sessions" || path.endsWith("/quote")
+        ? "offline"
+        : "uncertain",
+    );
   }
 }

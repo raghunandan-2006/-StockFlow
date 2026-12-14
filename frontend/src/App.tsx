@@ -5,8 +5,11 @@ export function App() {
   const staff = new URLSearchParams(location.search).has("staff");
   return (
     <div className="frame mx-auto">
+      <a className="skip" tabIndex={0} href="#content">
+        Skip to content
+      </a>
       <header>
-        <a className="brand" href="./" aria-label="StockFlow home">
+        <a className="brand" tabIndex={0} href="./" aria-label="StockFlow home">
           <span className="mark" aria-hidden="true">
             <i />
             <i />
@@ -16,13 +19,17 @@ export function App() {
         </a>
         <div className="entry">
           <span className="workspace">{__WORKSPACE_NAME__}</span>
-          {!staff && <a href="?staff">Staff sign in</a>}
+          {!staff && (
+            <a tabIndex={0} href="?staff">
+              Staff sign in
+            </a>
+          )}
         </div>
       </header>
       {staff ? (
         <Access />
       ) : (
-        <main>
+        <main id="content" tabIndex={-1}>
           <section className="hero" aria-labelledby="hero-title">
             <div className="intro">
               <h1 id="hero-title">

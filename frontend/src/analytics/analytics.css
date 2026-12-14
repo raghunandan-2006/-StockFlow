@@ -1,4 +1,5 @@
 .analytics {
+  grid-template-columns: minmax(0, 1fr);
   --analytics-border: #cbd8ce;
   --analytics-soft: #f1f6f0;
   display: grid;
@@ -59,6 +60,7 @@
   justify-self: start;
 }
 .analytics-panel {
+  grid-template-columns: minmax(0, 1fr);
   display: grid;
   gap: 16px;
   min-width: 0;
@@ -118,6 +120,7 @@
   max-width: 100%;
 }
 .analytics-table table {
+  overflow-wrap: normal;
   width: 100%;
   border-collapse: collapse;
   font-size: 0.88rem;
@@ -139,4 +142,7 @@
 .analytics :focus-visible {
   outline: 3px solid #325bb4;
   outline-offset: 3px;
+}
+.analytics-heading h1:focus-visible {
+  outline-color: #fff;
 }
