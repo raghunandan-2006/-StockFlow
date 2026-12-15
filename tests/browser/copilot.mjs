@@ -29,6 +29,13 @@ export async function copilot(ctx) {
     await inspect(p, "copilot-" + role, ctx);
     await button(p, "Clear").press("Enter");
     assert.equal(await p.getByText(metric).count(), 0);
+    await p.getByText("Explore database questions", { exact: true }).press("Enter");
+    await button(p, "Compare this month's revenue with last month.").press("Enter");
+    await p.keyboard.press("Enter");
+    await see(p, "Month to date and last full month");
+    await see(p, "Separate reads may reflect");
+    assert.equal(await p.evaluate(() => document.activeElement.id), "demo-answer");
+    await inspect(p, "copilot-report-" + role, ctx);
     await p.close();
   }
 }

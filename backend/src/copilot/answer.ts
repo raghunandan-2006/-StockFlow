@@ -27,7 +27,9 @@ export function answer(raw: unknown, fact: Fact | undefined): Answer {
       evidence: [],
       freshness: "Unavailable",
       warnings,
-      limitations: ["This demo covers only net revenue and sellable stock."],
+      limitations: [
+        "Use one listed question for one assigned branch. Unrecognized names, dates and requests cannot be resolved.",
+      ],
       followUp: ["Choose one of the sample questions."],
     };
   requireValid(fact && raw.evidence.length === 1 && raw.evidence[0] === fact.source);

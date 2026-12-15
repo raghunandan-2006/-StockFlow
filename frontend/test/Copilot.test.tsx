@@ -166,3 +166,81 @@ it("F02/F22 renders safe errors, rejects unlinked evidence and supports retry an
   await waitFor(() => expect(screen.getByText("Insufficient evidence.")).toBeTruthy());
   expect(screen.queryByRole("alert")).toBeNull();
 });
+
+const source = {
+  id: "E1",
+  tool: "month.v1",
+  source: "analytics_api.report",
+  period: "2026-12-01 – 2026-12-15 · Asia/Kolkata",
+  currency: "INR",
+  computed: "2026-12-15T00:00:00Z",
+  definition: "Excludes GST.",
+  notes: ["Incomplete day."],
+  tables: [
+    {
+      title: "Financial summary",
+      rows: [
+        {
+          label: "Selected period",
+          currency: "INR",
+          revenue_ex_gst: "1100.00",
+          gross_profit: null,
+        },
+      ],
+    },
+  ],
+};
+const report = {
+  mode: "mock",
+  kind: "analytics",
+  title: "Monthly revenue",
+  scope: "Selected branch",
+  evidence: [source],
+  failures: [],
+};
+it("F15/F16/F22 associates database results with the branch, period, accessible caption and missing costs", async () => {
+  const fetch = setup(mode, report);
+  render(<Copilot me={me} csrf="synthetic" />);
+  await screen.findByLabelText("Question");
+  fireEvent.click(screen.getByText("Explore database questions"));
+  click("How much revenue did we generate this week?");
+  click("Ask demo");
+  await screen.findByRole("heading", { name: "Monthly revenue" });
+  expect(screen.getByRole("table", { name: "E1 · Financial summary" })).toBeTruthy();
+  expect(screen.getByText(/1,100.00/)).toBeTruthy();
+  expect(screen.getByText("Unavailable")).toBeTruthy();
+  expect(screen.getByText("Demo · North")).toBeTruthy();
+  expect(screen.getByText(/Asia\/Kolkata/)).toBeTruthy();
+  expect(fetch).toHaveBeenCalledTimes(2);
+  fireEvent.change(screen.getByLabelText("Assigned branch"), { target: { value: "s" } });
+  expect(screen.queryByRole("table")).toBeNull();
+});
+it("F15/F22 warns on partial reports and suppresses invalid duplicate evidence", async () => {
+  await start(
+    { ...report, failures: ["previous.v1"] },
+    { ...report, evidence: [source, source] },
+  );
+  expect((await screen.findByRole("alert")).textContent).toContain("Partial result");
+  expect(screen.queryByText(/Monthly comparison/)).toBeNull();
+  click("Ask demo");
+  await screen.findByText(/could not load/);
+  expect(screen.queryByRole("table")).toBeNull();
+});
+it("F17/F22 renders a stale forecast warning without a recommendation", async () => {
+  await start({
+    ...report,
+    title: "Forecast",
+    evidence: [
+      {
+        ...source,
+        tool: "forecast.v1",
+        currency: "",
+        tables: [],
+        notes: ["Stale forecast. No current estimate."],
+      },
+    ],
+  });
+  await screen.findByText(/Stale forecast/);
+  expect(screen.queryByRole("table")).toBeNull();
+  expect(screen.queryByText(/create draft/i)).toBeNull();
+});

@@ -8,9 +8,14 @@ import { key } from "../supply/validation.ts";
 import { command, filters } from "./input.ts";
 import { sqlState } from "../database-errors.ts";
 
-export async function execute<T>(db: PrismaClient | undefined, expression: Prisma.Sql) {
+export async function execute<T>(
+  db: PrismaClient | undefined,
+  expression: Prisma.Sql,
+  signal?: AbortSignal,
+) {
   check(db, "unavailable", 503);
   for (let attempt = 0; ; attempt++) {
+    signal?.throwIfAborted();
     try {
       const [row] = await db.$queryRaw<{ value: T | null }[]>(
         Prisma.sql`SELECT ${expression} AS value`,
@@ -21,7 +26,7 @@ export async function execute<T>(db: PrismaClient | undefined, expression: Prism
       const code = sqlState(error);
       if (["40001", "40P01"].includes(code)) {
         if (attempt >= 2) throw new Failure(503, "busy");
-        await wait(randomInt(10, 60) * (attempt + 1));
+        await wait(randomInt(10, 60) * (attempt + 1), undefined, { signal });
         continue;
       }
       if (code === "42501") throw new Failure(403, "forbidden");

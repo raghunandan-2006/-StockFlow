@@ -41,6 +41,15 @@ export function readConfig(env: NodeJS.ProcessEnv) {
       throw Error("Invalid APP_ORIGIN");
   }
   const url = databaseUrl(readSecret(env, "DATABASE_URL"), production);
+  if (env.COPILOT_MODE === "mock" && url) {
+    const target = new URL(url);
+    if (
+      !["localhost", "127.0.0.1", "[::1]"].includes(target.hostname) ||
+      target.username !== "fixture_api" ||
+      target.pathname !== "/stockflow_test"
+    )
+      throw Error("Invalid COPILOT_MODE database");
+  }
   const trustedProxy = env.TRUSTED_PROXY_IP;
   if (trustedProxy !== undefined && !isIP(trustedProxy))
     throw Error("Invalid TRUSTED_PROXY_IP");

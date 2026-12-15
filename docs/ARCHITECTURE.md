@@ -1,8 +1,8 @@
 # Architecture
 
-## Phase 9A · F01/F02/F08/F15/F16/F21/F22
+## Phase 9B · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22
 
-The lazy staff [business copilot](COPILOT.md) uses the existing same-origin API, protected session and private metrics. A bounded coordinator passes canonical intent to an isolated mock adapter. The server authorizes one selected-branch read, validates a fixed synthetic result and builds the response from evidence. Only identity checks use PostgreSQL. No analytics query, job, business write, external call or conversation store is involved. See [D41](DECISIONS.md).
+The lazy staff [business copilot](COPILOT.md) uses the existing same-origin API, protected session and private metrics. A bounded coordinator passes canonical intent to an isolated mock adapter. The two fixed examples remain separate from scoped reports, retail reads and planning previews on the marked disposable database. Server-owned plans pass only tool aliases and local references to the analytics adapter. Every read and delivery rechecks scope. Independent statements can observe different commits. No job, business write, external call or conversation store is involved. See [D41 and D42](DECISIONS.md).
 
 ## Runtime and trust boundaries
 

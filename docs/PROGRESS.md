@@ -973,3 +973,77 @@ Preserve every Phase 8 gate. Require clean builds and hosted CI, refreshed depen
 - Staff UI — `frontend/src/identity/Access.tsx`, `frontend/src/copilot/Copilot.tsx`, `frontend/src/copilot/Result.tsx`, `frontend/src/copilot/copilot.css`.
 - Verification — `backend/db-test/security.test.mjs`, `backend/test/copilot.test.ts`, `backend/test/copilot-http.test.ts`, `frontend/test/Copilot.test.tsx`, `tests/browser/run.mjs`, `tests/browser/copilot.mjs`.
 - Documentation — `docs/ARCHITECTURE.md`, `docs/AUTHORIZATION.md`, `docs/COPILOT.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.
+
+## Phase 9B engineering review
+
+15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · **PASS for local synthetic engineering only. Stop here.** Main 109d89a started clean. [D42](DECISIONS.md), [tool contracts, provider decision and limitations](COPILOT.md), [handoff](HANDOFF.md). Schema 13 and migrations 1–13 remain unchanged. No permissions, manifests, dependencies, deployment configuration or checklist marks changed. No commit, push, Neon, production records, real provider, external research, paid service, persistent conversation, production ML authorization or Phase 9C/9D work.
+
+### Distinct results
+
+| Suite | Phase 9A retained | New | Passing |
+| --- | ---: | ---: | ---: |
+| Frontend Vitest | 43 | 3 | 46 |
+| Backend Vitest | 97 | 20 | 117 |
+| Python | 33 | 0 | 33 |
+| Disposable PostgreSQL 17.12 | 119 | 6 | 125 |
+| Disposable HTTPS staging | 9 | 0 | 9 |
+| Total | 301 | 29 | 330 |
+
+Repeated runs, assertions extending prior cases, individual tool timings, smoke, browsers, widths and scanners add no distinct cases. Final database suite totals in verifier order were 7, 14, 9, 31, 15, 6, 6, 16, 9, 8, 2, 1 and 1. Clean setup, repeat migration, drift, grants, populated upgrades, concurrency, rollback, scheduler and isolated restore checks passed.
+
+- F01/F02/F21 · Mock remains off by default and forbidden in production. Owner and manager tests used restricted fixture sessions. Cashier, foreign and unassigned branches, unsolicited product IDs, missing assignments and revoked sessions disclose no results. A separate synthetic session was revoked after the first weekly read and the manager assignment removed after the second. Responses contained only error and request ID. The fixture restored the assignment. Database functions enforce scope again. Tests reject altered tools, scope, version, extra arguments, injected instructions, unsupported claims and fabricated, duplicated or missing references. No raw tool records go into analytics model context. The existing private metrics and generic failures remain unlabeled by question or business.
+- F15/F16 · Asia/Kolkata synthetic dashboard parity covered Monday through local today and current month versus the prior full calendar month. On the last 30 days, 29 completed trading days of four units each produced 116 units, INR 1,160 excluding GST, INR 58 GST, INR 580 COGS, INR 580 gross profit and 50% margin. Profit changed by −20 against the prior 30 days. The current day is incomplete. Matched dashboard values establish arithmetic differences only. Category margin was 50%. Tests also cover empty windows, a year boundary, missing attribution, large decimals and incomplete category rankings.
+- F14/F16 · The retail suite extended existing tests with a paid 0.015 kg sale at INR 0.16 including GST. Three credits returned INR 0.16 including INR 0.01 GST. The product report retained INR 0.15 net credits, zero GST-exclusive revenue, INR 0.005 retained cost, −0.005 exact profit and no margin. A separate missing allocation left COGS, profit and margin unavailable. Negative denominators, malformed arithmetic and mismatched dates failed safely.
+- F06/F08/F10/F11/F17/F18 · The planning fixture returned 9 sellable each valued at INR 45, 100 expired and 100 quarantined. The expiry batch and supplier matched. Published seven-day demand was 28 each and the cold-start kg forecast unavailable. The existing preview used two days lead plus one, demand 12, safety 7, usable 4 after expiry, eligible inbound 5, uncertain 14 excluded and pack 6. The gap of 10 rounded to 12 each. A stale run returned no quantity. No suggestion creates an order. Before and after the inventory, supplier, risk and preview requests, row counts and ordered content fingerprints matched for 15 tables including sales, lines, refunds, returns, lots, ledger, alerts, orders, items, users, memberships, assignments, reviews, policies and audit. Normal session activity is outside that comparison.
+- F22 · The existing fixed keyboard paths and new monthly report passed at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 CSS px in Chrome 158.0.8127.108, Firefox 162.0 and WebKit 27.2. Chrome axe at 1280 reported zero violations for owner and manager, 45 passed rules on fixed results and 48 on reports. Report color contrast remained incomplete for both roles and needs manual verification. No claim of conformance. UI tests covered report attribution, clearing, partial failures, stale results, invalid evidence and the retained cancellation and session checks.
+
+### Measured synthetic performance
+
+One disposable HTTP observation per row from tmp/9b-final-db.log, with other local verification in progress. Tool read times are measured around the Prisma service statement, excluding authorization and projection. The totals include the local HTTP request, live session checks, mock control and rendering. Parallel read times are listed in completion order. Statement counts include identity calls, not nested database operations. Active connections were sampled at 1 ms requested intervals and at statement completion on the shared five-connection pool. Sampling can miss peaks.
+
+| Investigation | HTTP ms | Tool read ms | Statements | Sampled peak | Response bytes |
+| --- | ---: | --- | ---: | ---: | ---: |
+| Profit and refunds | 74.49 | 43.22 | 4 | 1 | 1,791 |
+| Inventory valuation | 56.82 | 22.05 | 4 | 1 | 872 |
+| Weekly revenue | 132.13 | 25.00 and 66.68 | 6 | 1 | 1,399 |
+| Parallel month comparison | 155.15 | 28.23 and 82.17 | 6 | 2 | 1,919 |
+| Forecast and dependent preview | 54.18 | 9.20 and 16.84 | 6 | 1 | 1,885 |
+| Seven-day risk | 51.83 | 25.69 | 4 | 1 | 1,279 |
+
+Two concurrent copilot requests and an interactive product read all returned 200 in 130.84 ms combined, with eight copilot statements and sampled shared peak three. A fixture-held exclusive sale lock yielded 503 after 1,541.69 ms. The next read on that pool succeeded in 100.94 ms. This establishes bounded recovery on a small fixture only. There was no sustained mixed checkout load. A full 25-row synthetic product response used 9,416 JSON bytes. Row 26 was refused. The mock comparison contexts measured 158 and 35 bytes. Cooperative cancellation took 0.47 ms in the final verbose unit run, measured from abort initiation through a rejected assertion on an in-memory read. It does not measure PostgreSQL cancellation or network recovery. The mock reports no actual provider tokens. There is no inference, latency, quality or cost benchmark for a real model.
+
+### Exact verification and corrections
+
+All commands used existing tools inside this workspace. PowerShell used npm_config_offline=true, CHECKPOINT_DISABLE=1, GITHUB_ACTIONS=false and one thread each for OPENBLAS_NUM_THREADS and OMP_NUM_THREADS. Logs and image archives are ignored under tmp/9b-*. The sandbox failed at process setup. Local commands ran through automatic approval review. The initial AGENTS.md edit was declined because it appeared to supersede 9A. The user explicitly reconfirmed local 9B and the gate update. A mistaken path lookup for analytics.test.mjs was resolved to the retail suite. A malformed inspection command was corrected before execution.
+
+1. Ran `npm.cmd run test --workspaces -- copilot` on baseline (7 frontend, 22 backend), then during implementation (10 and 38). Ran `npm.cmd run typecheck -w backend` and `npm.cmd run typecheck -w frontend`. The first frontend check reported two TS2339 errors for currency on inferred monthly comparison rows. Explicit dashboard Row typing fixed them. Used `node_modules/.bin/prettier.cmd --write` on changed TS, TSX, MJS and CSS.
+2. Ran `npm.cmd run test:db` twice. The first 123 cases passed. The final 125 include the additional controlled revocation and lock tests. Ran `npm.cmd run build` and `node backend/scripts/verify-db.mjs --browser ENGINE copilot`. Initial Chromium flagged landmark-unique on the two identically named detail regions. Captions now include their individual evidence references. Rebuilt and reran chromium, firefox and webkit successfully.
+3. Ran `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run test`, `npm.cmd run test:smoke` and `ml/.venv/Scripts/python.exe -m pytest -q ml/tests`. Smoke verified frontend, proxied health and production Secure cookies. Repeated the first four after four additional backend boundary cases. Ran `npm.cmd run test -w backend -- copilot-investigation.test.ts --reporter=verbose --silent=false` first with 16 then all 20 new backend cases. Final static checks and tests passed.
+4. Applied the following local-only layers and overrides. Nine HTTPS staging cases passed with unchanged migration 8e and worker 8f. Production-mode mock stayed off.
+
+```powershell
+"FROM stockflow-api:9a`nCOPY . /app/dist/" | docker build --network=none --pull=false --progress=plain -f - -t stockflow-api:9b backend/dist
+"FROM stockflow-edge:9a`nCOPY . /srv/" | docker build --network=none --pull=false --progress=plain -f - -t stockflow-edge:9b frontend/dist
+$env:STOCKFLOW_API_IMAGE='stockflow-api:9b'
+$env:STOCKFLOW_EDGE_IMAGE='stockflow-edge:9b'
+$env:STOCKFLOW_OPENSSL='C:\Program Files\Git\usr\bin\openssl.exe'
+npm.cmd run test:staging
+```
+
+5. Compared SHA-256 from Get-FileHash to sha256sum with read-only network-disabled containers. All 35 API and 13 frontend build files matched. Image IDs start 605226c7e189 and e78022904285. Ran `docker save --platform linux/amd64 IMAGE -o ARCHIVE` and cached Trivy 0.77.0 (6c905f47039c) with the archive mounted read-only at /image.tar and stockflow-8d-trivy-feed read-only at /root/.cache/trivy. Flags were `--rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges` and `image --input /image.tar --cache-backend memory --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --exit-on-eol 1 --format json --skip-db-update --offline-scan --quiet`. Both passed. All 12 and seven ordered layer hashes matched the JSON reports. The feed reported 2026-12-15 01:13:46 UTC. No fresh-feed or all-severity assertion.
+6. Ran `git diff --check`, checked new files for trailing whitespace, compared `git diff --name-only 109d89a` and `git ls-files --others --exclude-standard` to the 28 paths below. The first count check expected 27 and stopped before scanning. Both path lists contained the same 28 files, including this progress record. Corrected the count and reran the check. Copied just those files to an ignored review folder and scanned its read-only mount using cached Gitleaks 691af3c7c5a4 with the same isolation flags and `dir --redact=100 /src`. No leaks found.
+
+### Release and approval limits
+
+The local mock passes a bounded deterministic contract. No general language quality is established. Evaluate a small OpenAI API model first and a larger model only as a controlled comparison if separately approved. Alternatives, pricing formula, privacy checks and unsupported assumptions are in [the offline evaluation](COPILOT.md#offline-provider-decision). No actual API was selected for use. Real provider research, trial, retention, egress, data and cost approval remain open. Only a separate Phase 9C scope review can follow. No implementation is authorized.
+
+Retain all Phase 8 gates. Require clean builds without inherited hashed assets, hosted CI, fresh dependency, SAST and image scans, review of 38 prior worker findings, deployed F02 authorization, grants, network and TLS, private monitoring and alert delivery, retention, storage and key review, backup, off-site recovery, PITR and restoration rehearsals. RPO 24 hours and RTO four hours remain provisional. F08 sustained load, capacity and freshness, F22 assisted speech, contrast, touch, native mobile, Safari and zoom, independent model and data review and production authorization remain open. No change to worker restrictions or production ML.
+
+### Changed files relative to 109d89a
+
+- Agreement — `AGENTS.md`.
+- API — `backend/src/config.ts`, `backend/src/identity/routes.ts`, `backend/src/retail/routes.ts`.
+- Copilot — `backend/src/copilot/answer.ts`, `backend/src/copilot/evidence.ts`, `backend/src/copilot/forecast.ts`, `backend/src/copilot/investigate.ts`, `backend/src/copilot/provider.ts`, `backend/src/copilot/read.ts`, `backend/src/copilot/registry.ts`, `backend/src/copilot/reports.ts`, `backend/src/copilot/routes.ts`.
+- Staff UI — `frontend/src/copilot/Copilot.tsx`, `frontend/src/copilot/Investigation.tsx`, `frontend/src/copilot/copilot.css`.
+- Verification — `backend/db-test/planning.test.mjs`, `backend/db-test/retail.test.mjs`, `backend/test/copilot-investigation.test.ts`, `frontend/test/Copilot.test.tsx`, `tests/browser/copilot.mjs`.
+- Documentation — `docs/ARCHITECTURE.md`, `docs/AUTHORIZATION.md`, `docs/COPILOT.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.

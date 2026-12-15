@@ -115,6 +115,8 @@ export function identityRouter(
         return service(req, res).current("copilot.demo");
       },
       metrics.copilot,
+      db,
+      read,
     ),
   );
   router.use("/analytics", analyticsRouter(db, read));

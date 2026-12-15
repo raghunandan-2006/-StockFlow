@@ -1,4 +1,18 @@
-# StockFlow handoff · Phase 9A
+# StockFlow handoff · Local Phase 9B review
+
+**PASS at the Phase 9B local engineering gate. Stop here.** Main 109d89a plus 28 uncommitted workspace changes. Schema 13, migrations 1–13, existing privileges, Phase 8 release gates and production ML restrictions unchanged. No live AI or Phase 9C/9D work. See [D42](DECISIONS.md), [copilot contract](COPILOT.md) and [review, measurements, failures and inventory](PROGRESS.md#phase-9b-engineering-review).
+
+15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22. Inspection checkpoint from clean main 109d89a. The attached Phase 9B brief authorizes local source, staff UI, documentation and disposable synthetic regression only. The user explicitly reconfirmed the local scope and AGENTS.md update after automatic review declined the initial gate edit. Keep all production, external provider, data, migration, privilege, infrastructure, release and later-phase gates closed to changes. No commit or push.
+
+The fixed demo baseline passed 7 UI and 22 backend focused tests. Reuse schema 13 reports and planning previews. Avoid the alert reader because it refreshes persisted alerts.
+
+Implementation checkpoint · D42 closed plans, scoped fixture reads, server-owned evidence and staff integration are in place. Initial disposable reconciliation matched 1160 net revenue, 580 gross profit, 50% margin and a 12-unit planning preview. The earlier Phase 9A record below is historical.
+
+Final checkpoint · 330 distinct passing cases include 301 prior and 29 new cases. Counts are 46 frontend, 117 backend, 33 Python, 125 disposable PostgreSQL and nine HTTPS. Build, typecheck, lint, formatting, smoke, three local browser engines, changed-file secret scan and offline high/critical image gates passed. Chrome axe had no violations after the caption correction. Report color contrast still needs manual verification.
+
+Use `npm.cmd run build` and `node backend/scripts/verify-db.mjs --browser chromium copilot` for the disposable demonstration. Two historical examples remain fixed. Database questions use a closed grammar, server-owned numbers and one assigned branch on a marked synthetic database. Reads can see different commits. No live inference, provider evaluation against current sources, deployment or release authorization. Keep all earlier release checks open. Local 9b layers retain older assets and require clean builds and fresh scans before release. Separate approval is needed for any later phase.
+
+## Historical Phase 9A handoff
 
 15 December 2026 · F01/F02/F08/F15/F16/F21/F22 · **PASS at the Phase 9A local mock-only engineering review. Stop here.** Main a4a11a9 plus 30 uncommitted workspace files. Schema 13, migrations 1–13, privileges, worker restrictions and Phase 8 release gates remain unchanged. No commit, push, production ML, external deployment, live AI, Neon or Phase 9B/9C/9D work. See [scope](../AGENTS.md), [D41](DECISIONS.md), [contract and threat model](COPILOT.md) and [evidence, failures, reproduction and full inventory](PROGRESS.md#phase-9a-engineering-review).
 

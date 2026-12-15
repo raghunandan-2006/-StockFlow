@@ -3,7 +3,23 @@ import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "re
 import { PageHeading } from "../components/PageHeading";
 import { api, ApiError, type Me } from "../identity/api";
 import { readAnswer, type Answer, Result } from "./Result";
+import { InvestigationView, readInvestigation, type Investigation } from "./Investigation";
 import "./copilot.css";
+const questions = [
+  "How much revenue did we generate this week?",
+  "Compare this month's revenue with last month.",
+  "Why did gross profit decline?",
+  "How have refunds affected our profitability?",
+  "Which categories have the lowest margins?",
+  "Product performance",
+  "Inventory valuation",
+  "Which products are running out of stock?",
+  "Which inventory batches are approaching expiry?",
+  "Which products may run out next week?",
+  "Which products should we consider reordering?",
+  "Why was this reorder quantity recommended?",
+  "Supplier performance",
+];
 
 const samples = ["What was net revenue?", "How much stock is sellable?"];
 function message(error: unknown) {
@@ -25,7 +41,7 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [answer, setAnswer] = useState<Answer>();
+  const [answer, setAnswer] = useState<Answer | Investigation>();
   const pending = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const secondary = useRef<HTMLButtonElement>(null);
@@ -81,13 +97,24 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
     const { signal } = controller;
     setBusy(true);
     try {
-      const result = readAnswer(
-        await api("copilot", csrf, "POST", { branch, question }, signal),
+      const raw = await api<{ kind?: string }>(
+        "copilot",
+        csrf,
+        "POST",
+        { branch, question },
+        signal,
       );
+      const result = raw?.kind === "analytics" ? readInvestigation(raw) : readAnswer(raw);
       if (!signal.aborted) {
         setAnswer(result);
         setNotice(
-          result.kind === "verified" ? "Demo calculation ready." : "No matching evidence.",
+          result.kind === "analytics"
+            ? result.failures.length
+              ? "Partial report ready."
+              : "Evidence review complete."
+            : result.kind === "verified"
+              ? "Demo calculation ready."
+              : "No matching evidence.",
         );
       }
     } catch (e) {
@@ -104,8 +131,8 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
       <p className="eyebrow">Mock demo · Synthetic data</p>
       <PageHeading id="demo-heading">Business copilot</PageHeading>
       <p>
-        Explore two fixed examples. Every branch uses the same sample data. No live AI or
-        business reports are connected.
+        Choose a question to read the selected branch’s synthetic database. The mock uses
+        preset questions and business-local dates. No live AI is connected.
       </p>
       <p role="status">
         {mode === "loading"
@@ -113,7 +140,7 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
           : mode === "off"
             ? "Business copilot is turned off."
             : busy
-              ? "Checking synthetic evidence…"
+              ? "Checking synthetic evidence… Verifying access, reading reports and checking sources."
               : notice}
       </p>
       {error && (
@@ -133,7 +160,11 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
         </button>
       )}
       {mode === "mock" && (
-        <div className="demo-columns">
+        <div
+          className={
+            answer?.kind === "analytics" ? "demo-columns with-report" : "demo-columns"
+          }
+        >
           <form onSubmit={ask} autoComplete="off" aria-label="Ask about synthetic data">
             <label>
               Assigned branch
@@ -153,6 +184,26 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
                 ))}
               </select>
             </label>
+            <details className="question-list">
+              <summary>Explore database questions</summary>
+              {questions.map((q) => (
+                <button
+                  type="button"
+                  className="quiet"
+                  key={q}
+                  disabled={busy}
+                  onClick={(e) => {
+                    reset();
+                    setQuestion(q);
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                    field.current?.focus();
+                  }}
+                >
+                  {q}
+                </button>
+              ))}
+            </details>
+            <small>Fixed examples · Same sample for every branch</small>
             <div className="actions">
               {samples.map((q) => (
                 <button
@@ -186,7 +237,7 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
               />
             </label>
             <small id="demo-hint">
-              Use a sample question or its metric name. Keep private information out.{" "}
+              Use a listed question or type Revenue today. Keep private information out.{" "}
               {question.length}/240
             </small>
             <div className="actions">
@@ -214,12 +265,20 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
             </div>
           </form>
           <div className="demo-result" aria-busy={busy}>
-            {answer ? (
+            {answer?.kind === "analytics" ? (
+              <InvestigationView
+                answer={answer}
+                scope={me.business + " · " + me.branches.find((b) => b.id === branch)?.name}
+              />
+            ) : answer ? (
               <Result answer={answer} />
             ) : (
               <>
                 <h2>Evidence</h2>
-                <p>Choose an example to see its calculation, source and limitations.</p>
+                <p>
+                  Select a branch and open Explore database questions. Reports show dates,
+                  sources and limitations.
+                </p>
               </>
             )}
           </div>

@@ -23,17 +23,17 @@ export function context(intent: Intent, result?: Fact) {
   requireValid(bytes(data) <= 2048);
   return data;
 }
-export type ProviderRequest = {
+export type ProviderRequest<C = ReturnType<typeof context>> = {
   model: string;
-  context: ReturnType<typeof context>;
+  context: C;
   maxOutputTokens: number;
 };
 export type ProviderReply = {
   output: unknown;
   usage?: { input: number; output: number };
 };
-export interface Provider {
-  complete(request: ProviderRequest, signal: AbortSignal): Promise<ProviderReply>;
+export interface Provider<C = ReturnType<typeof context>> {
+  complete(request: ProviderRequest<C>, signal: AbortSignal): Promise<ProviderReply>;
 }
 export const mock: Provider = {
   async complete({ context }, signal) {
@@ -47,11 +47,17 @@ export const mock: Provider = {
 export type Monitor = Metrics["copilot"];
 // Reserve a conservative byte estimate and the entire reply allowance for each attempt.
 // Actual provider tokens, if present, are metered separately. The mock reports none.
-export function gateway(provider: Provider, model: string, tokens: number, monitor: Monitor) {
+export function gateway<C = ReturnType<typeof context>>(
+  provider: Provider<C>,
+  model: string,
+  tokens: number,
+  monitor: Monitor,
+) {
   let remaining = tokens;
-  return async (data: ReturnType<typeof context>, signal: AbortSignal) => {
+  return async (data: C, signal: AbortSignal) => {
     const maxOutputTokens = 256;
     const request = { model, context: data, maxOutputTokens };
+    requireValid(bytes(data) <= 2048);
     const inputBytes = bytes(request);
     const charge = inputBytes + maxOutputTokens;
     for (let attempt = 0; ; attempt++) {

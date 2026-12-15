@@ -1,10 +1,12 @@
-# Business copilot · Phase 9A
+# Business copilot · Phase 9B
 
-F01/F02/F08/F15/F16/F21/F22 · [D41](DECISIONS.md) · [Local verification](PROGRESS.md#phase-9a-engineering-review)
+F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · [D41 and D42](DECISIONS.md) · [Local engineering review](PROGRESS.md#phase-9b-engineering-review)
 
 ## Local demonstration
 
-The workspace shows **Business copilot** to a signed-in owner or manager. With the default configuration it reports that the feature is off. Use the disposable browser command below for an enabled example. The branch selector demonstrates access control. Both examples are fixed historical fixtures, identical across authorized branches. The page does not query a report, run a forecast, propose an order or take an action.
+Open **Business copilot** as an assigned owner or manager in the disposable browser fixture. The default is off. **Explore database questions** fills the editable question. **Ask demo** runs it. The two fixed examples below that list retain the Phase 9A historical values across branches. A **Database report** uses the selected branch of the marked synthetic database. Neither path runs live AI. The mock follows a finite grammar and cannot reason about arbitrary language.
+
+For mock mode a configured database URL must be loopback, database `stockflow_test`, user `fixture_api`. Each business statement additionally gates evaluation on those database and role names and the existing database description `StockFlow synthetic fixtures only`. Injected test clients still face the SQL gate. Only use the disposable verifier. A marker is an operator safeguard, not proof that input data is synthetic. Production rejects mock even with this marker.
 
 Only the server reads these settings. Invalid values stop configuration. No API key, provider URL or browser environment variable is needed.
 
@@ -21,16 +23,83 @@ Both routes are same-origin, no-store and resolve `identity_api.current_employee
 
 - GET `/api/v1/copilot` accepts no query parameters and returns only `{"mode":"off"}` or `{"mode":"mock"}`.
 - POST to the same path requires the session cookie, exact Origin, session-bound X-CSRF-Token and application/json. Only `branch` (one assigned lowercase UUID) and `question` (well-formed text, no NUL, nonblank, at most 240 UTF-16 code units before trimming) are accepted. No query parameters. The shared parser caps JSON at 16 KiB and rejects compression.
-- Entry requires a valid owner or manager. The orchestration checks copilot.demo and analytics.read on the selected branch. It resolves the session again immediately before a tool runs and again before returning any answer, including abstention. Each check pins the membership, role, business display value and active branch. Membership and branch UUIDs are tenant-bound by the existing database identity functions. The business name alone cannot establish tenancy. The tool receives no branch ID, identity, credentials or connection.
+- Entry requires a valid owner or manager. The orchestration checks copilot.demo and analytics.read on the selected branch. It resolves the session again immediately before a tool runs and again before returning any answer, including abstention. Each check pins the membership, role, business display value and active branch. Membership and branch UUIDs are tenant-bound by the existing database identity functions. The business name alone cannot establish tenancy. Only the bound service reader handles the session digest and branch key. The adapter receives neither.
 - Failures use the shared error code and server request ID. Invalid request 400, invalid session 401, CSRF or scope denial 403, disabled POST 404, cancelled 408 if still connected, body too large 413, usage or iteration exhaustion 429, invalid adapter/tool output or provider failure 502, database unavailable or busy 503, deadline 504. Middleware can reject a request before the handler. A disconnected caller receives no answer.
 
-## Provider and orchestration
+## Analytics tool contract
 
-[Routes](../backend/src/copilot/routes.ts) own admission, live authentication and the request lifetime. [runDemo](../backend/src/copilot/run.ts) selects a single intent-bound read, validates the control message, obtains evidence and authorizes delivery. The route always supplies the deterministic [mock](../backend/src/copilot/provider.ts). No other adapter ships.
+[Registry and question forms](../backend/src/copilot/registry.ts) · [Bound reads](../backend/src/copilot/read.ts) · [Coordinator](../backend/src/copilot/investigate.ts) · [Financial checks](../backend/src/copilot/reports.ts) · [Planning checks](../backend/src/copilot/forecast.ts).
+
+After trimming, collapse whitespace, normalize a typographic apostrophe and remove one optional final question mark or period. Question matching ignores case. Only the explicit reorder form takes a parameter, one exact case-sensitive listed SKU of 1–64 ASCII letters, digits, dots, underscores or hyphens. Product names, free dates, extra instructions, branch names and arbitrary filters do not select a database tool. Unsupported input gets the fixed-path abstention. The server never guesses a branch, product or supplier.
+
+All rows below require copilot.demo and analytics.read. A is analytics_api.report, P is planning_api.browse, R is retail_api.browse limited to products and lots. Every entry has read access only. Suffix v1 versions both the arguments and projected result. The source function independently checks the session and selected branch. There are no browser-supplied tool names, model settings, run IDs, supplier IDs, product IDs or result cursors.
+
+| Tool | Selection and additional permission | Verified output |
+| --- | --- | --- |
+| calendar.v1 | A today, procurement metadata only | Local day and timezone for the next step |
+| week.v1 | A custom Monday through the calendar result | Current week revenue and finance |
+| today.v1 | A today | Today’s revenue and finance |
+| month.v1 | A current month through today | Calendar month to date |
+| previous.v1 | A previousMonth | Prior complete month, possibly longer than the current period |
+| finance.v1 | A last30 | Profit and refund investigation with preceding 30 days and signed changes per matched currency |
+| products.v1 | A last30, product groups | Gross sales order, SKU labels, sales and returned quantities, financial measures |
+| categories.v1 | A last30, category groups | Available margins ascending within currency on the returned page, then missing values |
+| procurement.v1 | A last30 | Orders, receipts, current pending and overdue counts, supplier quantities and values by unit |
+| inventory.v1 | A today | Bucket valuation and physical quantities by unit |
+| stock.v1 | A today and R products, inventory.manage | Branch totals and active tracked products at or below threshold |
+| expiry.v1 | A today and R products and lots, inventory.manage | Branch count and matched positive batches within SKU warning days |
+| forecast.v1 | P latest seven days, forecast.read | Method, total, observed days, historical tested method and MAE. Private selection for a dependent preview only |
+| risk.v1 | P plus R products, forecast.read and inventory.manage | Whether seven-day demand exceeds matched current sellable quantity |
+| reorder.v1 | P pinned run, product and supplier, forecast.read and reorder.review | Current coverage, demand, safety, stock, inbound, pack and advisory quantity or limitation |
+
+The [dashboard definitions](ANALYTICS.md) govern calculations. Each report uses one assigned branch, page zero and monthly bucketing. Dates are local calendar dates, inclusive on screen and from midnight to exclusive next midnight in SQL. Monday is calculated on date labels without applying the API host timezone. Report periods are 1–31 days with a separate comparison where applicable. The current day can be partial. Week dates must still match at dispatch. Calendar month comparisons require adjacent periods and the same zone. A read near midnight can fail closed. Each service statement has its own timing. Concurrent postings, local midnight and catalog changes can affect even related results. Never treat the investigation as one transactional snapshot.
+
+Financial rows retain exact, currency-specific decimal strings. Eligible paid and authenticated zero checkouts use stored line net, GST, quantities, discounts and allocation costs. Unpaid legacy counts are separate. Refunds follow posting dates, zero credits follow approval. Net credits equal recorded refunds less refunded GST when attributable. Revenue equals gross sales less collected GST and net credits. COGS reverses only sellable returns at original allocation cost. Gross profit equals revenue less COGS, before operating expenses. The server cross-checks these identities and the single rounded margin on positive revenue using scaled integers. Nulls remain unavailable. It never infers missing tax splits, costs, margin on nonpositive revenue, a change against absent records or an isolated refund profit effect from combined COGS. The display uses the existing dashboard currency formatter. Charts use approximate coordinates and have table alternatives. Changes are observations without causal attribution.
+
+Current inventory separates each and kg. Quarantine precedes expiry. Expiry day is unsellable. Sellable excludes inactive products. Archived quantities are separate. Valuation uses lot cost. Low and out follow the tracked SKU definition. Detail joins use business-unique SKU within the branch. Alert browsing performs a persistent refresh and is excluded. Procurement uses order creation and receipt posting dates, submitted/partial/received ordered value including GST and receipt cost excluding GST. Supplier payments and on-time rates cannot be inferred.
+
+[Demand planning](FORECASTING.md) owns eligibility, stockout censoring and model selection. No new training or forecast is triggered. Points span the seven calendar dates after cutoff. “Next week” means this rolling horizon, explicitly labeled. It is a pressure screen excluding subsequent expiry and inbound, not a predicted sellout date. Only a current synthetic run supplies actionable points. Stale runs and absent series do not become zeros. Ridge denotes ML and last, seasonal, mean and zero are baselines. Historical held-out errors are descriptive and do not bound future demand.
+
+A single unambiguous eligible product with one supplier can advance to preview. Otherwise use **Explain reorder for SKU P7** with an exact listed code or choose a supplier in Demand planning. Ambiguous or truncated lists do not trigger an implicit choice. The server pins the returned run and keys and rechecks freshness, item and supplier. The preview service selects 7, 14 or 30 days for lead time plus one, uses coverage demand plus safety less usable non-expiring stock and eligible inbound, and rounds the positive gap up to packs. Overdue or undated inbound is uncertain. Blocked previews surface allowed reasons only. Human approval and the existing revalidation transaction remain mandatory. There is no command or review action here.
+
+## Bounded investigations and evidence
+
+The shared gateway isolates every attempt. The analytics mock sees only offered calls and local evidence slots. A read turn has this shape.
+
+```json
+{"kind":"read","calls":[{"name":"month.v1","arguments":{"scope":"selected","version":1}},{"name":"previous.v1","arguments":{"scope":"selected","version":1}}]}
+```
+
+Both calls can run concurrently. Calendar then week and forecast then reorder are dependent. An answer is exactly `{"kind":"answer","evidence":["E1","E2"]}` for two successful steps. Every offered call must be present, identical repeats collapse and only the server plan controls dispatch order. The answer must match every successful slot once in order. References are local positions, reused across requests, with no lookup endpoint. No provider text, facts, raw question, tool output, dependent keys or arithmetic enter this control channel. The response has mode mock, kind analytics, canonical title, scope alias, evidence and failures. Each evidence entry nests id, versioned tool, source, UTC computation instant, period, report range where applicable, currency, definition, notes and named scalar-row tables. Forecast evidence instead carries local cutoff and generation time when available. The view resolves business and branch names from the signed-in workspace. No scope IDs or session details are exposed.
+
+Each read uses an explicit projection from a trusted service. Extra service fields such as revisions, run IDs and supplier contacts are never spread into the output. Strict provider envelopes, allowed argument values, bounded types, dates, units, currency, financial relationships and planning keys are checked before release. Conditional advice and historical evaluations still rely on the source service. Resource checks apply to all rows in the delivered projection. Hidden lookup fields never reach the provider. No cross-request cache or history exists.
+
+- At most two stages of width two, three unique reads in total, four raw calls per turn and a final citation turn. Current plans use one or two reads. A repeated stage, recursive request or excess reservation fails closed. The shared per-attempt limits and retry policy below apply.
+- Per read allow 2200 ms including live reauthorization, 512 KiB serialized raw data and 32 KiB projected payload. Final JSON is capped at 64 KiB. These checks follow driver materialization. At most 25 details per section, 26 with the discarded pagination sentinel, 24 summary rows and two stock units. No fan-out by SKU. Aggregates cover the branch, detail intersections may omit records. Truncation prevents global ranking claims.
+- At most two unsettled copilot database operations per router, including authentication. Reserve at least one configured pool connection for other work when serving analytics. A pool of two serializes plans. A pool of one refuses analytics. Excess concurrency receives busy. The cap does not reserve a connection against unrelated workloads. PostgreSQL has a 1500 ms statement timeout. Existing serialization/deadlock retries are capped at two and observe cancellation between attempts. A cancelled in-flight statement can finish in the background and holds the slot until settled.
+- A busy or timed-out read can leave a labeled partial result when another table survives. A missing prerequisite cannot dispatch its dependent read. Without a usable table such failures return 503. Validation, authorization and cancellation failures discard the investigation. Only validated references can be presented, after a final live check. No response after disconnect. Session activity may refresh through the normal identity service. Business data, accounts and privileges are never written.
+
+## Offline provider decision
+
+External research, current price checks, credentials, paid trials, network transports and retention verification were outside authorization. This is a candidate evaluation plan. No provider is approved or integrated. A ChatGPT subscription contributes zero assumed API credits.
+
+| Candidate for later approval | Economical versus higher-capability strategy | Checks required before selection |
+| --- | --- | --- |
+| OpenAI API, provisional first evaluation | Compare a small model for closed routing with a larger reasoning model on ambiguous cases | Verify native tools and strict schema support together, refusal semantics, abort behavior, token accounting and per-project limits |
+| Anthropic API | Compare a smaller tier with a larger model on the same fixture set | Map tool-use blocks, validation errors, stop reasons and usage to the same contract. Verify cancellation and quotas |
+| Google Gemini API | Compare a low-latency tier with a higher-capability tier | Verify function declarations, supported schema subset, parallel calls, context limits and timeout mapping |
+
+Start with OpenAI as one adapter experiment to limit integration work. This is a design preference without a measured quality or price lead. Keep deterministic routing for known questions. Require server validation regardless of native strictness. Evaluate exact plan match, abstention, incorrect causal claims, fabricated citations, malformed replies, injection, retry rates, p50/p95 wall latency, cancellation and peak concurrency on identical labeled synthetic tasks. Reject unsafe cases regardless of average quality. Compare larger models only if coverage gains justify cost. No automatic escalation. A future language parser would require new approval to send even redacted questions. The present adapter has no language input for analytics.
+
+For every candidate confirm the current model/version, context and output ceilings, structured tool support, effective requests and tokens per minute, regions, training use, abuse logging, deletion, retention exceptions, encryption, access controls, contract and outbound network policy from current official material after approval. Require upstream abort and a local deadline. Local abort alone cannot prove remote work or billing stopped. Keep the bounded context even for larger windows. For an illustrative monthly budget of 1,000 investigations averaging two turns of 500 input and 100 output tokens, cost is 1.0 times the input price per million plus 0.2 times the output price per million, before retries, reasoning, tool fees or taxes. Measure actual metered tokens and enforce hard caps before trials. No current rate, real inference latency, reliability or paid cost is established here.
+
+## Fixed examples and provider boundary
+
+[Routes](../backend/src/copilot/routes.ts) own admission, live authentication and the request lifetime. [runDemo](../backend/src/copilot/run.ts) selects a single intent-bound read, validates the control message, obtains evidence and authorizes delivery. For the fixed path the route supplies the deterministic [mock](../backend/src/copilot/provider.ts). Both paths use local fakes only.
 
 `Provider.complete(request, signal)` accepts a server-selected model, bounded context and maxOutputTokens. Each attempt gets an isolated copy. Context has a fixed system instruction, one canonical user intent, at most one offered tool, response keys and a separate untrusted field for a synthetic fact. History and documents have length zero. Raw questions, branch and member identifiers, employee names, credentials, database handles and free-form tool text stay outside the adapter. No conversation is persisted. Clearing, changing question or branch, leaving the screen and session loss remove prior results from view. Leaving aborts outstanding work.
 
-After trimming, lowercasing and removing one optional final question mark, only “What was net revenue”, “Net revenue”, “How much stock is sellable” and “Sellable stock” select tools. Everything else sends only the unavailable intent. The mock requests the offered tool on the first turn, then cites its source. With no tool or fact it abstains.
+After trimming, lowercasing and removing one optional final question mark, only “What was net revenue”, “Net revenue”, “How much stock is sellable” and “Sellable stock” select tools. Other questions that did not match the analytics grammar send only the unavailable intent. The mock requests the offered tool on the first turn, then cites its source. With no tool or fact it abstains.
 
 The reply envelope has only `output` and optional `usage` with input and output integers from zero through 1,000,000. The only accepted control messages are shown below.
 
@@ -46,7 +115,7 @@ For the second tool substitute `sellable` and `synthetic.lots.v1`. Only a source
 
 Any future provider requires separate approval. Implement the same interface behind a server-owned adapter, translate the schema and role separation explicitly, bound response bytes before parsing, propagate cancellation, classify only retryable service failures as transient and return actual usage when available. Never give an adapter database or tool execution privileges. Require a fresh data, privacy, retention, egress, cost, evaluation and authorization review before any real integration.
 
-## Read tools and semantics
+## Fixed read tools and semantics
 
 The [registry](../backend/src/copilot/tools.ts) rejects duplicate names. Each call must match the exact name and intent, read mode, analytics permission and sole argument `scope=selected`. The server binds this alias to the authorized selection. The only input to the fixture function is an abort signal. The validator checks the complete set of metric, value, unit, source and asOf fields and every value against the deterministic fixture. A fresh server fact is returned.
 
@@ -57,7 +126,7 @@ The [registry](../backend/src/copilot/tools.ts) rejects duplicate names. Each ca
 
 [Analytics definitions](ANALYTICS.md) remain authoritative, including quarantine precedence, refund timing, missing evidence and currency separation. The fixtures cover only the cases above. [Server rendering](../backend/src/copilot/answer.ts) owns mode, kind, answer text, warnings, freshness, limitations and followUp. A verified result contains exactly one metric (label, decimal string value, unit and evidence ID) and one matching source (id, source and asOf). Verified means a calculation over synthetic inputs. No interpretation or forecast is supported. The browser checks mode, kind, shape and evidence linkage, renders plain text and exposes no executable follow-up.
 
-## Bounds and private operations
+## Fixed-path bounds and shared private operations
 
 | Work | Ceiling |
 | --- | --- |
@@ -81,4 +150,4 @@ The [Phase 8F loopback listener](OPERATIONS.md) exports fixed, unlabeled counter
 | Resource exhaustion and disconnect | Admission, budgets, deadlines and bounded retries. Exercise stalled adapters, cancellation, transient failures and a repeated tool call. |
 | Misleading or stale UI | Persistent demo labeling, fixed dates, evidence and limits, abort and clear, role navigation, keyboard and narrow layout checks. |
 
-Run `npm.cmd run test --workspaces -- copilot`, `npm.cmd run test:db`, `npm.cmd run build` and `node backend/scripts/verify-db.mjs --browser chromium copilot` from the root with cached tooling. The last command opts only the isolated browser fixture into mock mode. See [Progress](PROGRESS.md#phase-9a-engineering-review) for additional checks. Keep exact expected figures, denial statuses, no-leak checks and abstention as regression criteria. These tests cannot measure LLM accuracy, natural-language coverage, comprehensive injection resistance, deployed isolation, real data quality or accessibility conformance.
+Run `npm.cmd run test --workspaces -- copilot`, `npm.cmd run test:db`, `npm.cmd run build` and `node backend/scripts/verify-db.mjs --browser chromium copilot` from the root with cached tooling. The last command opts only the isolated browser fixture into mock mode. Exercise month comparisons and both fixed examples. The planning suite verifies finance and planning parity, live revocation, read-only state, lock timeout and recovery. See [Progress](PROGRESS.md#phase-9b-engineering-review) for additional checks. Keep exact expected figures, denial statuses, no-leak checks and abstention as regression criteria. These tests cannot measure LLM accuracy, natural-language coverage, comprehensive injection resistance, deployed isolation, real data quality or accessibility conformance.

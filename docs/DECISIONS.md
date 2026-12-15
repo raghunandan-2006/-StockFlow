@@ -117,3 +117,7 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## Phase 9A engineering decision · 2026-12-15
 
 **D41 · F01/F02/F08/F15/F16/F21/F22** — Keep [the mock business copilot](COPILOT.md) inside the existing API and staff workspace. Project questions to a closed intent set and give an adapter only isolated messages and the selected synthetic read. A single deterministic fact suffices for either example. This makes exact evidence validation possible without a model-generated financial narrative, a query language, conversation storage, new grants or an orchestration framework. Use the existing session and branch policy at each trust boundary, per-process limits and D40 private metrics. Disable by default and reject production opt-in. Real providers, analytics access and forecasts require new decisions and separate authority.
+
+## Phase 9B engineering decision · 2026-12-15
+
+**D42 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22** — Extend D41 locally with closed question templates and bounded plans over existing restricted functions on the marked synthetic fixture. Keep numbers, identity, dependent keys, date arithmetic and evidence presentation under server control. Only opaque steps and references cross the mock boundary. Use separate statement snapshots and disclose limitations. Exclude alert browsing because it refreshes records. No new privileges, schema changes, real providers, production enrollment or Phase 9C authorization. See the [copilot contract](COPILOT.md).

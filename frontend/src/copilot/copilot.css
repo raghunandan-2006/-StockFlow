@@ -1,3 +1,32 @@
+.question-list summary {
+  cursor: pointer;
+  font-weight: 700;
+  padding-block: 10px;
+}
+.access .question-list button {
+  display: block;
+  max-width: 100%;
+  text-align: left;
+  margin-block: 6px;
+  white-space: normal;
+}
+.demo-columns.with-report {
+  grid-template-columns: minmax(0, 1fr);
+}
+.with-report form {
+  max-width: 42rem;
+}
+.with-report .demo-result {
+  overflow-wrap: anywhere;
+  padding: clamp(8px, 2vw, 24px);
+}
+.with-report h3 {
+  margin: 0;
+}
+.report-note {
+  border-inline-start: 3px solid #87621b;
+  padding-inline-start: 12px;
+}
 .copilot h1 {
   margin-bottom: 12px;
 }

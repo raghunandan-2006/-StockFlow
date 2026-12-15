@@ -175,6 +175,295 @@ test("F17 full job, three horizons and cold start", async () => {
     assert.equal(page.items.find((r) => r.unit === "kg").forecast.method, "unavailable");
   }
 });
+// F02/F15–F18. Measure only this marked fixture, excluding setup and comparison reads.
+function syntheticCopilot(afterRead) {
+  const samples = [];
+  let peak = 0;
+  const measured = {
+    $queryRaw: async (sql) => {
+      const start = performance.now();
+      const pending = api.client.$queryRaw(sql);
+      const sample = () => {
+        peak = Math.max(peak, api.pool.totalCount - api.pool.idleCount);
+      };
+      const timer = setInterval(sample, 1);
+      try {
+        const result = await pending;
+        if (sql.text.includes("shobj_description")) await afterRead?.();
+        return result;
+      } finally {
+        sample();
+        clearInterval(timer);
+        samples.push({
+          read: sql.text.includes("shobj_description"),
+          ms: +(performance.now() - start).toFixed(2),
+        });
+      }
+    },
+  };
+  const demo = createApp(
+    readConfig({
+      NODE_ENV: "test",
+      COPILOT_MODE: "mock",
+      COPILOT_USER_RPM: "60",
+      APP_ORIGIN: origin,
+      LOG_LEVEL: "silent",
+    }),
+    undefined,
+    api.probe,
+    measured,
+  );
+  const ask = (question, role = "manager", branch = f.site, extra = {}) =>
+    request(demo)
+      .post("/api/v1/copilot")
+      .set({ ...auth[role], Cookie: auth[role].Cookie.replace("__Host-", "") })
+      .send({ branch, question, ...extra });
+  const run = async (question) => {
+    peak = 0;
+    samples.length = 0;
+    const start = performance.now();
+    const response = await ask(question).expect(200);
+    const body = response.body;
+    assert.equal(body.kind, "analytics");
+    assert.deepEqual(body.failures, []);
+    assert.equal(samples.length, 2 + 2 * body.evidence.length);
+    assert.doesNotMatch(
+      response.text,
+      /revision|password|order_id|supplier_id|member_id|[a-f0-9]{8}-[a-f0-9]{4}-/,
+    );
+    console.log(
+      "9B fixture",
+      body.evidence.map((e) => e.tool).join("+"),
+      "HTTP ms",
+      +(performance.now() - start).toFixed(2),
+      "queries",
+      samples.length,
+      "read ms",
+      samples
+        .filter((s) => s.read)
+        .map((s) => s.ms)
+        .join(","),
+      "sampled pool",
+      peak,
+      "bytes",
+      Buffer.byteLength(response.text),
+    );
+    return body.evidence;
+  };
+  return {
+    run,
+    ask,
+    reset() {
+      peak = 0;
+      samples.length = 0;
+    },
+    stats() {
+      return { peak, queries: samples.length };
+    },
+  };
+}
+const demo = syntheticCopilot();
+test("F01/F02 revocation between steps and removal before delivery discard all evidence", async () => {
+  const value = token();
+  await f.query(
+    "INSERT INTO auth_session(business_id,member_id,token_digest,expires_at) VALUES($1,$2,$3,now()+interval '1 hour')",
+    [f.tenant, f.roles.manager, digest(value)],
+  );
+  auth.temporary = {
+    Cookie: "stockflow=" + value,
+    Origin: origin,
+    "X-CSRF-Token": csrfFor(value),
+  };
+  const revoked = syntheticCopilot(() =>
+    f.query("UPDATE auth_session SET revoked_at=now() WHERE token_digest=$1", [digest(value)]),
+  );
+  const denied = await revoked.ask("Revenue this week", "temporary").expect(401);
+  assert.deepEqual(Object.keys(denied.body).sort(), ["error", "requestId"]);
+  assert.equal(revoked.stats().queries, 4);
+  let n = 0;
+  const setActive = (active) =>
+    f.query("UPDATE branch_assignment SET active=$3 WHERE member_id=$1 AND branch_id=$2", [
+      f.roles.manager,
+      f.site,
+      active,
+    ]);
+  const removed = syntheticCopilot(async () => {
+    if (++n === 2) await setActive(false);
+  });
+  try {
+    const response = await removed.ask("Revenue this week");
+    assert.ok([401, 403].includes(response.status));
+    assert.equal(n, 2);
+    assert.deepEqual(Object.keys(response.body).sort(), ["error", "requestId"]);
+  } finally {
+    await setActive(true);
+  }
+});
+test("F08/F15 contended report times out and the same pool recovers", async () => {
+  await f.query("BEGIN");
+  try {
+    await f.query("LOCK TABLE sale IN ACCESS EXCLUSIVE MODE");
+    const start = performance.now();
+    const response = await demo.ask("Revenue today").expect(503);
+    console.log("9B held sale lock HTTP ms", +(performance.now() - start).toFixed(2));
+    assert.deepEqual(Object.keys(response.body).sort(), ["error", "requestId"]);
+  } finally {
+    await f.query("ROLLBACK");
+  }
+  await demo.run("Revenue today");
+});
+test("F02/F21 scoped analytics reject foreign keys, unassigned branches and cashier", async () => {
+  const foreign = (
+    await f.one("SELECT id FROM branch WHERE business_id<>$1 LIMIT 1", [f.tenant])
+  ).id;
+  for (const site of [foreign, f.other])
+    await demo.ask("Revenue this week", "owner", site).expect(403);
+  await demo.ask("Demand forecast", "cashier").expect(403);
+  await demo.ask("Demand forecast", "owner", f.site, { product: f.product }).expect(400);
+  const unknown = await demo.ask("Explain reorder for SKU UNKNOWN").expect(200);
+  assert.equal(unknown.body.evidence.length, 1);
+  assert.match(unknown.text, /No unique/);
+});
+test("F15/F16 business-local calendar, GST, profit, margin and comparison match dashboard", async () => {
+  const [calendar, week] = await demo.run("How much revenue did we generate this week?");
+  assert.equal(calendar.tool, "calendar.v1");
+  const [from, to] = week.period.split(" · ")[0].split(" – ");
+  assert.equal(new Date(from).getUTCDay(), 1);
+  const dashboard = async (filters) =>
+    (
+      await request(app)
+        .get("/api/v1/analytics/dashboard")
+        .set(auth.owner)
+        .query({ branch: f.site, ...filters })
+        .expect(200)
+    ).body;
+  const actual = await dashboard({ period: "custom", from, to });
+  assert.equal(actual.meta.timezone, "Asia/Kolkata");
+  assert.equal(actual.meta.snapshot_day, to);
+  assert.equal(
+    week.tables[0].rows[0]?.revenue_ex_gst,
+    actual.data.sales.summary.find((r) => r.label === "Selected period" && r.has_records)
+      ?.revenue_ex_gst,
+  );
+  const comparison = await demo.run("Compare this month's revenue with last month.");
+  for (const [i, period] of ["month", "previousMonth"].entries()) {
+    const match = (await dashboard({ period })).data.sales.summary.find(
+      (r) => r.label === "Selected period" && r.has_records,
+    );
+    assert.equal(comparison[i].tables[0].rows[0]?.revenue_ex_gst, match?.revenue_ex_gst);
+  }
+  const [profit] = await demo.run("Why did gross profit decline?");
+  const selected = profit.tables[0].rows[0];
+  const reference = (await dashboard({ period: "last30" })).data.sales.summary[0];
+  for (const key of [
+    "revenue_ex_gst",
+    "gst_collected",
+    "cogs",
+    "gross_profit",
+    "margin_percent",
+    "refunds",
+  ])
+    assert.equal(selected[key], reference[key]);
+  assert.deepEqual(
+    [
+      +selected.revenue_ex_gst,
+      +selected.gst_collected,
+      +selected.cogs,
+      +selected.gross_profit,
+      +selected.margin_percent,
+    ],
+    [1160, 58, 580, 580, 50],
+  );
+  assert.equal(+profit.tables[1].rows[0].gross_profit, -20);
+  assert.equal(+(await demo.run("Category margins"))[0].tables[0].rows[0].margin_percent, 50);
+  assert.equal(
+    +(await demo.run("Product performance"))[0].tables[0].rows[0].sold_quantity,
+    116,
+  );
+});
+test("F06/F08/F10/F11/F17/F18 stock, supplier, risk and dependent preview are read-only", async () => {
+  const fingerprint = async () =>
+    Promise.all(
+      [
+        "sale",
+        "sale_line",
+        "refund",
+        "return_item",
+        "lot",
+        "stock_movement",
+        "inventory_alert",
+        "purchase_order",
+        "purchase_item",
+        "app_user",
+        "membership",
+        "branch_assignment",
+        "recommendation_review",
+        "stock_policy",
+        "audit_event",
+      ].map((table) =>
+        f.one(
+          "SELECT count(*) n,md5(string_agg(to_jsonb(t)::text,'' ORDER BY to_jsonb(t)::text)) hash FROM " +
+            table +
+            " t",
+        ),
+      ),
+    );
+  const before = await fingerprint();
+  const [inventory] = await demo.run("Inventory valuation");
+  const amounts = inventory.tables[1].rows.find((r) => r.unit === "each");
+  assert.deepEqual([+amounts.sellable, +amounts.expired, +amounts.quarantined], [9, 100, 100]);
+  assert.equal(+inventory.tables[0].rows[0].sellable_value, 45);
+  assert.equal((await demo.run("Low stock"))[0].tables[0].rows[0].low_stock, 0);
+  assert.equal((await demo.run("Expiry risk"))[0].tables[1].rows[0].batch, "expiry");
+  assert.equal(
+    (await demo.run("Supplier performance"))[0].tables[1].rows[0].supplier,
+    "Synthetic mill",
+  );
+  const [risk] = await demo.run("Which products may run out next week?");
+  const oats = risk.tables[0].rows.find((r) => r.sku === "P7");
+  assert.equal(oats.demand_exceeds_stock, true);
+  assert.equal(+oats.demand, 28);
+  assert.equal(risk.tables[0].rows.find((r) => r.sku === "P8").demand, null);
+  const [, advice] = await demo.run("Why was this reorder quantity recommended?");
+  const expected = await detail();
+  for (const k of [
+    "quantity",
+    "demand",
+    "incoming",
+    "uncertain",
+    "safety",
+    "pack",
+    "usable",
+    "available",
+  ])
+    assert.equal(advice.tables[0].rows[0][k], expected[k]);
+  assert.equal(+advice.tables[0].rows[0].quantity, 12);
+  assert.deepEqual(await fingerprint(), before);
+});
+test("F08/F21 concurrent independent copilot requests leave inventory reads available", async () => {
+  demo.reset();
+  const start = performance.now();
+  const requests = await Promise.all([
+    demo.ask("Revenue today", "owner"),
+    demo.ask("Inventory valuation"),
+    request(app)
+      .get("/api/v1/retail/" + f.site + "/products")
+      .set(auth.owner),
+  ]);
+  assert.deepEqual(
+    requests.map((r) => r.status),
+    [200, 200, 200],
+  );
+  assert.equal(demo.stats().queries, 8);
+  console.log(
+    "9B simultaneous HTTP ms",
+    +(performance.now() - start).toFixed(2),
+    "queries",
+    demo.stats().queries,
+    "sampled shared pool",
+    demo.stats().peak,
+  );
+});
 test("F17 overlapping jobs, failed training and failed publication retain last success", async () => {
   await worker.query("SELECT pg_advisory_lock(hashtextextended($1,717))", [f.site]);
   await assert.rejects(job(), /Job busy/);
@@ -313,6 +602,9 @@ test("F18 replacement and local-day expiry, dismissal and history", async () => 
   assert.equal((await get("owner", { run: old.run })).body.stale, true);
   await f.query("UPDATE forecast_run SET cutoff=cutoff-1 WHERE id=$1", [run]);
   assert.equal((await get()).body.stale, true);
+  const [stale] = await demo.run("Which products should we consider reordering?");
+  assert.match(stale.notes.join(" "), /Stale/);
+  assert.deepEqual(stale.tables, []);
   await post("owner", approval()).expect(409);
   await f.query("UPDATE forecast_run SET cutoff=cutoff+1 WHERE id=$1", [run]);
   preview = await detail();

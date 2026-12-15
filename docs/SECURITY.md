@@ -1,8 +1,8 @@
 # Security design and assurance
 
-## Phase 9A · F01/F02/F08/F15/F16/F21/F22
+## Phase 9B · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22
 
-See the [mock copilot threat model](COPILOT.md#threats-and-evaluation). The adapter has no authority. The server checks the live membership and selected branch at entry, before each read and at delivery. Only a server-owned synthetic claim can be displayed. The production configuration rejects mock mode. Mock evaluation supplies no assurance about live providers. Preserve all prior release checks.
+See the [mock copilot threat model](COPILOT.md#threats-and-evaluation). The adapter has no authority. The server checks the live membership and selected branch at entry, before each read and at delivery. The two fixed examples and marked fixture reports have separate evidence contracts. The analytics mock sees no query text, data or account keys. Authorization failures discard all intermediate results. Exclude alert browsing because it refreshes state. The production configuration rejects mock mode. Mock evaluation supplies no assurance about live providers. Preserve all prior release checks.
 
 ## Phase 8A assurance boundary · 2026-12-14
 

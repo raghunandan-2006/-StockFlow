@@ -878,6 +878,25 @@ test("F02/F07/F09/F14 scoped keys, failure on final cart line, own history and o
   await ledger();
 });
 
+async function copilotRows(question) {
+  const app = createApp(
+    readConfig({
+      NODE_ENV: "test",
+      COPILOT_MODE: "mock",
+      APP_ORIGIN: origin,
+      LOG_LEVEL: "silent",
+    }),
+    undefined,
+    api.probe,
+    api.client,
+  );
+  const res = await request(app)
+    .post("/api/v1/copilot")
+    .set({ ...owner, Cookie: owner.Cookie.replace("__Host-", "") })
+    .send({ branch: site, question })
+    .expect(200);
+  return res.body.evidence[0].tables[0].rows;
+}
 const report = (user, path, filters = {}) =>
   request(app)
     .get("/api/v1/analytics/" + path)
@@ -923,6 +942,19 @@ test("F15/F16 snapshot revenue, exact stock cost, and partial and full mixed-ins
     ["0.00", "0.00", "0.01", null],
   );
   assert.equal(Number(actual.gross_profit), -0.005);
+  const copilot = (await copilotRows("Product performance")).find((r) =>
+    r.label.endsWith("(SYN-BI-COST)"),
+  );
+  for (const k of [
+    "refunds",
+    "revenue_ex_gst",
+    "gst_refunded",
+    "gross_profit",
+    "margin_percent",
+    "cogs",
+  ])
+    assert.equal(copilot[k], actual[k]);
+  assert.equal(copilot.net_credits_value, "0.15");
   assert.equal(actual.completed_sales, 1);
   assert.equal(actual.approved_return_lines, 3);
   const dashboard = (
@@ -1432,6 +1464,11 @@ test("F15/F16 rounds large exact gross margins once and leaves incomplete alloca
   assert.deepEqual(
     [data.gross_sales, data.revenue_ex_gst, data.cogs, data.gross_profit, data.margin_percent],
     ["10.50", "10.00", null, null, null],
+  );
+  const summary = (await copilotRows("Revenue today"))[0];
+  assert.deepEqual(
+    [summary.cogs, summary.gross_profit, summary.margin_percent],
+    [null, null, null],
   );
 });
 
