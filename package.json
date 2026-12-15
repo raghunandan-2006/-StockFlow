@@ -22,12 +22,13 @@
     "dev:backend": "npm run dev -w backend",
     "build": "npm run build --workspaces",
     "lint": "eslint . --max-warnings 0",
-    "format": "prettier --write frontend backend scripts tests *.json *.mjs .github/workflows",
-    "format:check": "prettier --check frontend backend scripts tests *.json *.mjs .github/workflows",
+    "format": "prettier --write frontend backend infrastructure scripts tests *.json *.mjs .github/workflows",
+    "format:check": "prettier --check frontend backend infrastructure scripts tests *.json *.mjs .github/workflows",
     "typecheck": "npm run typecheck --workspaces",
     "test": "npm run test --workspaces",
     "test:smoke": "node scripts/smoke.mjs",
-    "test:db": "node backend/scripts/verify-db.mjs"
+    "test:db": "node backend/scripts/verify-db.mjs",
+    "test:staging": "node --test tests/staging.test.mjs"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",

@@ -1,0 +1,69 @@
+{
+	admin off
+	auto_https off
+	grace_period 25s
+	servers {
+		protocols h1 h2
+		max_header_size 16KB
+		timeouts {
+			read_header 5s
+			read_body 15s
+			write 25s
+			idle 30s
+		}
+	}
+	log {
+		level ERROR
+		exclude http.log.error
+	}
+}
+
+http://127.0.0.1:8081 {
+	bind 127.0.0.1
+	respond /health/live 200
+}
+
+https://{$STOCKFLOW_SITE_HOST}:8443 {
+	tls /run/secrets/edge_tls_cert /run/secrets/edge_tls_key
+	header {
+		-Server
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		X-Frame-Options DENY
+	}
+
+	@backend path /api /api/* /health /health/*
+	handle @backend {
+		request_body {
+			max_size 80KiB
+		}
+		reverse_proxy api:3000 {
+			header_up -Forwarded
+			transport http {
+				dial_timeout 2s
+				response_header_timeout 20s
+				read_timeout 20s
+				write_timeout 15s
+				keepalive 4s
+			}
+		}
+	}
+
+	handle {
+		root * /srv
+		header {
+			Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data:; font-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'"
+			Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		}
+		@entry not path /assets/*
+		header @entry Cache-Control "no-cache"
+		header /assets/* Cache-Control "public, max-age=31536000, immutable"
+		file_server
+	}
+
+	handle_errors {
+		header Cache-Control no-store
+		respond "Request failed" {err.status_code}
+	}
+}

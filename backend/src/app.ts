@@ -16,6 +16,7 @@ export function createApp(
 ) {
   const app = express();
   app.disable("x-powered-by");
+  if (config.trustedProxy) app.set("trust proxy", config.trustedProxy);
   // Only JSON and CSV are served here. The static React origin needs its own policy.
   app.use(
     helmet({
@@ -44,6 +45,17 @@ export function createApp(
     });
     next();
   });
+  if (config.production && config.trustedProxy) {
+    const publicHost = new URL(config.appOrigin!).host;
+    app.use((req, res, next) => {
+      const localProbe =
+        ["127.0.0.1", "::1", "::ffff:127.0.0.1"].includes(req.socket.remoteAddress ?? "") &&
+        ["GET", "HEAD"].includes(req.method) &&
+        ["/health/live", "/health/ready"].includes(req.path);
+      if (localProbe || (req.secure && req.get("host") === publicHost)) return next();
+      res.status(400).json({ error: "invalid_transport", requestId: res.locals.requestId });
+    });
+  }
   app.use("/api/v1/supply/catalog.csv", express.json({ limit: "80kb", inflate: false }));
   app.use(
     "/api/v1",
@@ -73,8 +85,13 @@ export function createApp(
   app.use((_req, res) => {
     res.status(404).json({ error: "not_found", requestId: res.locals.requestId });
   });
-  const handleError: ErrorRequestHandler = (err, _req, res, next) => {
-    if (res.headersSent) return next(err);
+  const handleError: ErrorRequestHandler = (err, _req, res, _next) => {
+    void _next; // Express identifies error middleware by its four parameters.
+    if (res.headersSent) {
+      logger.error({ requestId: res.locals.requestId }, "Response interrupted");
+      res.destroy();
+      return;
+    }
     const status = err?.status;
     const clientError = Number.isInteger(status) && status >= 400 && status < 500;
     const code =

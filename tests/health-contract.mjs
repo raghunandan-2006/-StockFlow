@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 
-export async function checkHealth(base) {
+export async function checkHealth(base, database = "not_configured") {
   const live = await fetch(new URL("/health/live", base), {
     signal: AbortSignal.timeout(3000),
   });
@@ -13,6 +13,6 @@ export async function checkHealth(base) {
   assert.equal(ready.status, 503);
   assert.deepEqual(await ready.json(), {
     status: "not_ready",
-    dependencies: { database: "not_configured" },
+    dependencies: { database },
   });
 }

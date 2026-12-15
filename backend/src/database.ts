@@ -10,9 +10,11 @@ export function databaseUrl(value: string | undefined, production: boolean) {
   const sslmode = url?.searchParams.get("sslmode");
   if (
     !url ||
+    /\s/.test(value) ||
     !["postgres:", "postgresql:"].includes(url.protocol) ||
     !url.hostname ||
     !url.username ||
+    (production && !url.password) ||
     url.pathname.length < 2 ||
     url.hash ||
     [...url.searchParams.keys()].some((key) => key !== "sslmode") ||
@@ -22,15 +24,26 @@ export function databaseUrl(value: string | undefined, production: boolean) {
   ) {
     throw new Error("Invalid DATABASE_URL");
   }
+  try {
+    const host = decodeURIComponent(url.hostname);
+    if (!/^(?:[a-z0-9.-]+|\[[a-f0-9:]+\])$/i.test(host)) throw Error();
+    if (production && /-pooler\./i.test(host)) throw Error();
+    for (const part of [url.username, url.password, url.pathname.slice(1)]) {
+      if (/[\0\r\n]/.test(decodeURIComponent(part))) throw Error();
+    }
+  } catch {
+    throw Error("Invalid DATABASE_URL");
+  }
   return value;
 }
 
-export function openDatabase(url: string | undefined) {
+export function openDatabase(url: string | undefined, poolSize = 5) {
   const client = url
     ? new PrismaClient({
         adapter: new PrismaPg({
           connectionString: url,
-          max: 5,
+          max: poolSize,
+          enableChannelBinding: true,
           // Bound pool queueing separately from the query and readiness deadlines.
           connectionTimeoutMillis: 10000,
           idleTimeoutMillis: 10000,
@@ -48,7 +61,11 @@ export function openDatabase(url: string | undefined) {
       pending = client.$queryRaw<
         { version: number }[]
       >`SELECT public.stockflow_schema_version() AS version
-        WHERE has_schema_privilege(current_user,'identity_api','USAGE')
+        WHERE pg_has_role(current_user,'stockflow_runtime','MEMBER')
+        AND NOT has_database_privilege(current_user,current_database(),'CREATE')
+        AND EXISTS (SELECT FROM pg_roles WHERE rolname=current_user
+          AND NOT (rolsuper OR rolcreaterole OR rolcreatedb OR rolbypassrls OR rolreplication))
+        AND has_schema_privilege(current_user,'identity_api','USAGE')
         AND has_function_privilege(current_user,'identity_api.current_employee(bytea)','EXECUTE')
         AND has_function_privilege(current_user,'identity_api.recovery_binding(bytea)','EXECUTE')
         AND has_function_privilege(current_user,'identity_api.redeem(bytea,text,uuid)','EXECUTE')

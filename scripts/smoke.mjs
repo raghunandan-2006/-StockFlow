@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer as createViteServer } from "vite";
 import { checkHealth } from "../tests/health-contract.mjs";
+import { productionFixture } from "../backend/test/production-fixture.ts";
 
 const children = [];
 const root = new URL("../", import.meta.url);
@@ -26,7 +27,7 @@ async function freePort() {
 function start(args, cwd, env) {
   const child = spawn(process.execPath, args, {
     cwd,
-    env: { ...process.env, ...env },
+    env: { SystemRoot: process.env.SystemRoot, ...env },
     stdio: "inherit",
     windowsHide: true,
   });
@@ -52,9 +53,9 @@ try {
   const apiPort = await freePort();
   const apiOrigin = "http://127.0.0.1:" + apiPort;
   const api = start(["dist/server.js"], backend, {
+    NODE_ENV: "test",
     PORT: String(apiPort),
     HOST: "127.0.0.1",
-    NODE_ENV: "production",
     LOG_LEVEL: "silent",
     CORS_ORIGINS: "",
     DATABASE_URL: "",
@@ -75,15 +76,24 @@ try {
   assert.equal(entry.status, 200);
   assert.match(entry.headers.get("content-type"), /javascript/);
   await checkHealth(origin);
-  const challenge = await fetch(origin + "/api/v1/csrf");
+  assert.equal((await fetch(origin + "/api/v1/sessions/current")).status, 503);
+  assert.equal((await fetch(origin + "/api/v1/supply/catalog/products")).status, 503);
+
+  const productionPort = await freePort();
+  const productionOrigin = "http://127.0.0.1:" + productionPort;
+  const production = start(["dist/server.js"], backend, {
+    ...productionFixture,
+    PORT: String(productionPort),
+    HOST: "127.0.0.1",
+    CORS_ORIGINS: "",
+  });
+  await waitFor(production, productionOrigin + "/health/live");
+  await checkHealth(productionOrigin, "unavailable");
+  const challenge = await fetch(productionOrigin + "/api/v1/csrf");
   assert.equal(challenge.status, 200);
   assert.ok(challenge.headers.get("set-cookie")?.includes("Secure"));
   assert.ok((await challenge.json()).csrf?.length === 43);
-  assert.equal((await fetch(origin + "/api/v1/sessions/current")).status, 503);
-  assert.equal((await fetch(origin + "/api/v1/supply/catalog/products")).status, 503);
-  console.log(
-    "Frontend entry and both health endpoints passed directly and through the Vite proxy.",
-  );
+  console.log("Frontend, proxied health, and production Secure-cookie smoke checks passed.");
 } finally {
   try {
     await web?.close();

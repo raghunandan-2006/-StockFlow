@@ -1,12 +1,16 @@
-# StockFlow handoff · Phase 8C engineering review
+# StockFlow handoff · Phase 8D engineering review
 
-14 December 2026 · F01–F22 · Local PASS · Schema 12 · Base main at 4089e9e
+15 December 2026 · F01–F22 · Schema 12 · Base main at 1e42a07
 
-Stop here for engineering review. Phase 8D, AI integration, production, Neon, commit and push are outside authorization. Changes remain in the workspace. Start with this summary and [Progress](PROGRESS.md#phase-8c-blocker-resolution) for current evidence. Consult only the detailed documents and files relevant to the next approved task. The detailed records and code take precedence over this summary. Refresh this file at every phase checkpoint.
+Stop at the Phase 8D engineering review gate. Phase 8E, AI integration, production, Neon, commit and push require separate authorization. Changes remain in the workspace. See the [infrastructure runbook](DEPLOYMENT.md) and [Phase 8D remediation evidence](PROGRESS.md#phase-8d-blocker-remediation). The detailed records and code take precedence over this summary.
+
+**Phase 8D PASS at the local engineering review gate.** The final Linux amd64 API, edge and migration images returned zero Trivy findings on the recorded feed. The shipped Caddy v2.11.9 binary reports go-jose/v4 v4.1.9, compress v1.20.3 and x/net v0.64.0, with go-jose/v3 removed. Every runtime image contains Alpine zlib 1.4-r0. The rebuilt Caddy binary matched the shipped binary checksum.
+
+The review accounts for **246 distinct passing cases**, including all 231 baseline cases. The remediated images passed all four disposable HTTPS staging cases. The resumed PostgreSQL run passed 106 cases on schema 12 with the baseline grants. Frontend and backend regressions passed, and the unchanged 33 Python results were carried forward. Hosted CI, deployed authorization and TLS, recovery, sustained load and assisted accessibility still require release verification.
 
 ## Verified baseline
 
-The incoming 8C review had 216 passing regressions and a missing owner audit reader. The user approved the scoped reader, all-branch rule and forward migration 12. The current total is **231 distinct tests** comprising 36 frontend Vitest, 56 backend Vitest, 33 Python and 106 disposable PostgreSQL cases. All 216 remain. Three additional browser scenarios ran on Chrome, Firefox and WebKit. Widths, repeated runs, scans, smoke checks and benchmarks are separate evidence.
+The accepted Phase 8C baseline contains **231 distinct tests** comprising 36 frontend Vitest, 56 backend Vitest, 33 Python and 106 disposable PostgreSQL cases. This includes the scoped owner audit reader and forward migration 12. Three additional browser scenarios ran on Chrome, Firefox and WebKit. Widths, repeated runs, scans, smoke checks and benchmarks are separate evidence.
 
 Use the root npm scripts for build, lint, format:check, typecheck, test, test:smoke and test:db. Run pytest with the pinned ML environment. The database verifier uses a marked synthetic fixture and a temporary local PostgreSQL 17 cluster. It checks clean migration, repeat application, drift, populated upgrades, runtime grants, concurrency and rollback. Never substitute a shared database. Browser tools were approved only under ignored temp/quality. See [testing](TESTING_STRATEGY.md) and [browser commands](BROWSER_COMPATIBILITY.md#reproduction).
 

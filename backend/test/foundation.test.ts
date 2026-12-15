@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { createApp } from "../src/app.ts";
 import { readConfig } from "../src/config.ts";
 import { createLogger } from "../src/logger.ts";
+import { productionFixture } from "./production-fixture.ts";
 
 const app = createApp(
   readConfig({
@@ -139,7 +140,10 @@ describe("runtime configuration", () => {
     expect(() => readConfig(env)).toThrow(/Invalid/);
   });
   it("accepts verified TLS for remote PostgreSQL", () => {
-    const url = "postgresql://api@db.example/stockflow?sslmode=verify-full";
-    expect(readConfig({ NODE_ENV: "production", DATABASE_URL: url }).databaseUrl).toBe(url);
+    const url = new URL(productionFixture.DATABASE_URL);
+    url.hostname = "db.example";
+    expect(readConfig({ ...productionFixture, DATABASE_URL: url.href }).databaseUrl).toBe(
+      url.href,
+    );
   });
 });

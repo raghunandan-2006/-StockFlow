@@ -1,0 +1,57 @@
+# Synthetic, disposable local rehearsal. Always apply with compose.yml first.
+services:
+  edge:
+    ports: !override
+      - "127.0.0.1:${STOCKFLOW_EDGE_PORT:-8443}:8443"
+  api:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/secrets/db_ca
+    secrets: [db_ca]
+  migrate:
+    environment:
+      MIGRATION_CA_FILE: /run/secrets/db_ca
+    secrets: [db_ca]
+  db:
+    image: postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+    pull_policy: never
+    security_opt: [no-new-privileges:true]
+    cpus: 1
+    mem_limit: 512m
+    pids_limit: 128
+    stop_grace_period: 30s
+    environment:
+      POSTGRES_DB: stockflow_staging
+      POSTGRES_PASSWORD_FILE: /run/secrets/db_admin
+      POSTGRES_INITDB_ARGS: --auth-host=scram-sha-256
+    secrets: [db_admin, db_tls_cert, db_tls_key]
+    tmpfs:
+      - /var/lib/postgresql/data:rw,nosuid,nodev,size=256m
+      - /tmp:rw,noexec,nosuid,nodev,size=16m
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        install -o postgres -g postgres -m 0600 /run/secrets/db_tls_key /tmp/server.key
+        exec docker-entrypoint.sh postgres -c ssl=on -c ssl_cert_file=/run/secrets/db_tls_cert -c ssl_key_file=/tmp/server.key -c max_connections=24
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -d, stockflow_staging, -U, postgres]
+      interval: 2s
+      timeout: 2s
+      retries: 20
+    networks:
+      data:
+        aliases: [wrong-db-name]
+
+networks:
+  data:
+    internal: true
+
+secrets:
+  db_ca:
+    file: ${STOCKFLOW_DB_CA:?Set the synthetic database CA file}
+  db_admin:
+    file: ${STOCKFLOW_DB_ADMIN:?Set the synthetic database admin password file}
+  db_tls_cert:
+    file: ${STOCKFLOW_DB_CERT:?Set the synthetic database certificate file}
+  db_tls_key:
+    file: ${STOCKFLOW_DB_KEY:?Set the synthetic database TLS key file}

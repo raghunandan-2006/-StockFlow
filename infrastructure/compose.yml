@@ -1,0 +1,95 @@
+x-restricted: &restricted
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  pull_policy: never
+  pids_limit: 128
+  init: true
+  logging:
+    driver: local
+    options:
+      max-size: "10m"
+      max-file: "3"
+
+services:
+  api:
+    <<: *restricted
+    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8d}
+    build:
+      context: ..
+      target: api
+    restart: "on-failure:3"
+    cpus: 0.75
+    mem_limit: 512m
+    stop_grace_period: 20s
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m"]
+    environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Set the canonical HTTPS origin}
+      TRUSTED_PROXY_IP: ${STOCKFLOW_EDGE_IP:-172.29.81.2}
+      DATABASE_URL_FILE: /run/secrets/runtime_url
+      DB_POOL_MAX: ${DB_POOL_MAX:-5}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    secrets: [runtime_url]
+    networks: [gateway, data]
+
+  edge:
+    <<: *restricted
+    image: ${STOCKFLOW_EDGE_IMAGE:-stockflow-edge:8d}
+    build:
+      context: ..
+      target: edge
+    restart: "on-failure:3"
+    cpus: 0.25
+    mem_limit: 128m
+    stop_grace_period: 30s
+    tmpfs:
+      - /config:rw,noexec,nosuid,nodev,uid=10001,gid=10001,size=8m
+      - /data:rw,noexec,nosuid,nodev,uid=10001,gid=10001,size=8m
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${STOCKFLOW_BIND_IP:-127.0.0.1}:${STOCKFLOW_EDGE_PORT:-443}:8443"
+    environment:
+      STOCKFLOW_SITE_HOST: ${STOCKFLOW_SITE_HOST:?Set the public DNS name}
+    secrets: [edge_tls_cert, edge_tls_key]
+    networks:
+      ingress: {}
+      gateway:
+        ipv4_address: ${STOCKFLOW_EDGE_IP:-172.29.81.2}
+
+  migrate:
+    <<: *restricted
+    profiles: [ops]
+    image: ${STOCKFLOW_MIGRATION_IMAGE:-stockflow-migration:8d}
+    build:
+      context: ..
+      target: migration
+    cpus: 1
+    mem_limit: 512m
+    stop_grace_period: 15s
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=32m"]
+    environment:
+      DIRECT_URL_FILE: /run/secrets/migration_url
+    secrets: [migration_url]
+    networks: [data]
+
+networks:
+  ingress: {}
+  gateway:
+    internal: true
+    ipam:
+      config:
+        - subnet: ${STOCKFLOW_GATEWAY_SUBNET:-172.29.81.0/28}
+          ip_range: ${STOCKFLOW_GATEWAY_DYNAMIC_RANGE:-172.29.81.8/29}
+  data: {}
+
+secrets:
+  runtime_url:
+    file: ${STOCKFLOW_RUNTIME_SECRET:?Set a runtime URL secret file}
+  edge_tls_cert:
+    file: ${STOCKFLOW_TLS_CERT:?Set the edge full-chain certificate file}
+  edge_tls_key:
+    file: ${STOCKFLOW_TLS_KEY:?Set the edge TLS key file}
+  migration_url:
+    file: ${STOCKFLOW_MIGRATION_SECRET:-../.secrets/migration-url}

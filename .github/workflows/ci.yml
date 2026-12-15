@@ -1,11 +1,11 @@
-name: Foundation
+name: StockFlow verification
 on: [push, pull_request]
 permissions:
   contents: read
 jobs:
   javascript:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -21,13 +21,15 @@ jobs:
       - run: npm run format:check
       - run: npm run typecheck
       - run: npm test
+        env:
+          VITEST_MAX_WORKERS: "2"
       - run: npm run build
       - run: npm run test:smoke
       - run: npm run test:db
-      - run: npm audit --audit-level=high
+      - run: npm audit --audit-level=moderate
   ml:
     runs-on: windows-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -40,3 +42,74 @@ jobs:
       - run: "ml/.venv/Scripts/python -m pip install --only-binary=:all: --require-hashes -r ml/requirements-win.lock"
       - run: ml/.venv/Scripts/python -m pip check
       - run: ml/.venv/Scripts/python -m pytest -q ml/tests
+      - name: Audit the locked Windows packages and installer
+        run: |
+          python -m venv "${{ runner.temp }}/stockflow-audit"
+          $audit = "${{ runner.temp }}/stockflow-audit/Scripts/python.exe"
+          & $audit -m pip install --only-binary=:all: pip-audit==2.10.0
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          & $audit -m pip_audit --path ml/.venv/Lib/site-packages --progress-spinner=off
+
+  source-security:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      GITLEAKS_IMAGE: zricethezav/gitleaks:v8.30.0@sha256:691af3c7c5a48b16f187ce3446d5f194838f91238f27270ed36eef6359a574d9
+      SEMGREP_IMAGE: semgrep/semgrep:1.160.0@sha256:7810f1d7884974ab6dda7bef8f4a2c8e165ea2142fd8260515d380e4f1407263
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Scan source and Git history for secrets
+        run: |
+          docker pull "$GITLEAKS_IMAGE"
+          docker run --rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/src \
+            -v "$PWD:/src:ro" "$GITLEAKS_IMAGE" git --redact=100 --log-opts=--all /src
+          docker run --rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges \
+            -v "$PWD:/src:ro" "$GITLEAKS_IMAGE" dir --redact=100 /src
+      - name: Scan application source for unsafe patterns
+        run: |
+          docker pull "$SEMGREP_IMAGE"
+          docker run --rm --pull=never --cap-drop=ALL --security-opt=no-new-privileges \
+            -v "$PWD:/src:ro" -w /src "$SEMGREP_IMAGE" semgrep scan --config=p/owasp-top-ten \
+            --metrics=off --disable-version-check --strict --error --no-git-ignore \
+            backend/src frontend/src ml/stockflow_ml infrastructure
+
+  containers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      TRIVY_IMAGE: aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version-file: .node-version
+      - name: Build the production images
+        run: |
+          for target in api edge migration; do
+            docker build --target "$target" --tag "stockflow-$target:8d" .
+          done
+      - name: Verify the disposable HTTPS stack
+        run: |
+          docker pull postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
+          npm run test:staging
+      - name: Scan production image archives for vulnerabilities
+        if: ${{ !cancelled() }}
+        run: |
+          docker pull "$TRIVY_IMAGE"
+          mkdir -p "$RUNNER_TEMP/trivy"
+          failed=0
+          for target in api edge migration; do
+            docker save "stockflow-$target:8d" -o "$RUNNER_TEMP/stockflow-$target.tar"
+            docker run --rm --pull=never --cap-drop=ALL --security-opt=no-new-privileges \
+              -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" \
+              -v "$RUNNER_TEMP/stockflow-$target.tar:/image.tar:ro" "$TRIVY_IMAGE" \
+              image --input /image.tar --scanners vuln --severity HIGH,CRITICAL \
+              --exit-code 1 --exit-on-eol 1 || failed=1
+          done
+          exit "$failed"

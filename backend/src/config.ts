@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { readSecret } from "./secrets.ts";
 import { databaseUrl } from "./database.ts";
 
 export function readConfig(env: NodeJS.ProcessEnv) {
@@ -38,6 +39,12 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     )
       throw Error("Invalid APP_ORIGIN");
   }
+  const url = databaseUrl(readSecret(env, "DATABASE_URL"), production);
+  const trustedProxy = env.TRUSTED_PROXY_IP;
+  if (trustedProxy !== undefined && !isIP(trustedProxy))
+    throw Error("Invalid TRUSTED_PROXY_IP");
+  const poolSize = Number(env.DB_POOL_MAX ?? "5");
+  if (!/^[1-5]$/.test(env.DB_POOL_MAX ?? "5")) throw Error("Invalid DB_POOL_MAX");
   return {
     production,
     appOrigin,
@@ -45,8 +52,28 @@ export function readConfig(env: NodeJS.ProcessEnv) {
     port,
     level,
     origins,
-    databaseUrl: databaseUrl(env.DATABASE_URL, mode === "production"),
+    databaseUrl: url,
+    poolSize,
+    trustedProxy,
   };
+}
+
+export function readServerConfig(env: NodeJS.ProcessEnv) {
+  const config = readConfig(env);
+  if (config.production) {
+    if (!config.appOrigin) throw Error("APP_ORIGIN required");
+    if (!config.databaseUrl) throw Error("DATABASE_URL required");
+    if (!config.trustedProxy && !["127.0.0.1", "::1"].includes(config.host))
+      throw Error("TRUSTED_PROXY_IP required for non-loopback HOST");
+    if (
+      ["DIRECT_URL", "ML_DATABASE_URL", "TEST_DATABASE_URL", "PGPASSWORD"].some(
+        (name) => name in env || name + "_FILE" in env,
+      ) ||
+      env.NODE_TLS_REJECT_UNAUTHORIZED === "0"
+    )
+      throw Error("Incompatible production environment");
+  }
+  return config;
 }
 
 export type Config = ReturnType<typeof readConfig>;

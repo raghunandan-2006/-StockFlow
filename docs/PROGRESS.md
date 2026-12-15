@@ -669,3 +669,98 @@ Relative to 4089e9e, including the earlier review changes. Braces list filenames
 | Shell and access | frontend/src/{App.tsx,style.css}, frontend/src/identity/{Access.tsx,Directory.tsx,access.css,api.ts} | frontend/src/components/PageHeading.tsx, frontend/src/identity/{AuditHistory.tsx,audit.css} |
 | Purchasing and retail | frontend/src/supply/{CatalogEditor,CsvPanel,Orders,Supply}.tsx, frontend/src/retail/{Checkout,Receipts,Retail,client}.tsx | frontend/src/supply/ConfirmOrder.tsx |
 | Reports and planning | frontend/src/analytics/{Analytics.tsx,ReportViews.tsx,analytics.css}, frontend/src/planning/{Planning,Trend}.tsx | — |
+
+## Phase 8D engineering review
+
+15 December 2026 · F01/F02/F08/F17/F18/F20–F22 · Base `1e42a07` · Schema 12
+
+The review scope includes Docker images, isolated local rehearsal, verification-only CI and the [deployment runbook](DEPLOYMENT.md). All migration files and the database grants script match the baseline. The master requirements checklist retains its existing marks. Use the Phase 8D runbook for release conditions and the engineering handoff for the stopping point.
+
+### Verification commands
+
+| Scope | Reproduction at the repository root |
+| --- | --- |
+| Static checks and builds | `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run test:smoke` |
+| JavaScript and PostgreSQL | `npm.cmd test` and `npm.cmd run test:db` with the cached, pinned PostgreSQL 17 Alpine image |
+| Windows ML | `ml/.venv/Scripts/python.exe -m pip check` and `ml/.venv/Scripts/python.exe -m pytest -q ml/tests` |
+| Disposable HTTPS stack | `docker build --target TARGET -t stockflow-TARGET:8d .` for api, edge and migration. Set `STOCKFLOW_OPENSSL` to the installed Git OpenSSL executable if absent from PATH. Run `npm.cmd run test:staging`. |
+| CI syntax | `actionlint -color=false .github/workflows/ci.yml` using the pinned local 1.7.12 scanner image |
+| Advisories and scans | `npm.cmd audit --audit-level=moderate --json`. Run `pip-audit --path ml/.venv/Lib/site-packages --progress-spinner=off` with pip-audit 2.10.0. Use the [CI commands](../.github/workflows/ci.yml) for Gitleaks, Semgrep and Trivy. Scan image archives with a fresh feed. |
+
+The targeted and serial database runs passed all 106 cases. An overlapping database, build and scanner run recorded a supply 503 where a 400 was expected and two follow-on supply assertions. Concurrent frontend runs timed out in report, retail and supply cases. The handoff fixture also occasionally submitted while the initial directory load was still busy. It now waits for the loaded directory, and the F01/F15 test loads the real chart module before the timed security assertion. CI bounds Vitest workers. The local checkpoint uses `VITEST_MAX_WORKERS=1` without changing application or test assertion deadlines.
+
+Initial container attempts caught malformed Compose tmpfs entries, an IP collision between the edge and the dynamic gateway pool, an ambiguous asset cache header and bundled package-manager advisories. The implementation now quotes the tmpfs mount definitions, reserves separate address ranges, matches asset and entry headers exclusively, and removes npm and Yarn from the API and migration filesystems. The standalone pinned scanner audit of the Windows ML environment returned zero advisories across 17 installed distributions. An initial requirements-file scan used Python 3.12 and correctly rejected a NumPy wheel hash intended for the Python 3.14 lock. CI audits the installed distributions after hash verification. The first Trivy feed extraction on the Windows bind mount failed with a memory allocation error. A Docker-managed scanner cache loaded the feed successfully.
+
+The Alpine 3.25 report lacked a security repository mapping, so the final builds use the same Node version on Alpine 3.24. The patched edge scan on the 15 December Trivy feed reduced ten high findings to three by updating the five affected Alpine packages. Its remaining high findings are CVE-2026-116587 in `github.com/go-jose/go-jose/v3` 3.0.5 with no fixed release listed, CVE-2026-116591 in `github.com/klauspost/compress` 1.20.1 with a fix listed at 1.20.2, and CVE-2026-78661 in `golang.org/x/net` 0.60.0 with a fix listed at 0.62.0. These packages are embedded in the upstream Caddy 2.11.9 executable. The Trivy gate retains all three findings.
+
+### Application and source verification
+
+- **242 application regressions passed** with zero skipped. The bounded workspace Vitest run passed 36 frontend and 67 backend cases. The locked Windows environment passed 33 Python cases. The PostgreSQL 17.12 rehearsal passed 106 cases across eleven suites, including repeat deploy and drift, populated upgrades, authorization, ML scope, accounting and stock contention. The schema and grant script are unchanged. This includes all 231 baseline cases plus 11 new backend infrastructure cases.
+- Lint, formatting, typecheck and production builds passed. The smoke check passed via the Vite proxy and in the production listener using a synthetic unavailable database. The prior smoke assumed a production listener could start without its database configuration. It now verifies that missing-database behavior in test mode and separately checks production readiness and Secure cookies.
+- npm audit returned zero advisories. Gitleaks found zero leaks across the 11 reachable local commits and the final worktree snapshot. Semgrep applied 248 rules to 92 files and returned zero findings. actionlint validated the workflow locally. GitHub-hosted execution and required check configuration remain release gates.
+
+### Production-like rehearsal
+
+All three pinned targets built on Linux amd64. The final Alpine 3.24 image set passed all four staging cases on Docker Compose 5.8.1. The tests covered early failure on missing configuration, server-authenticated database TLS including hostname mismatch rejection, schema 12 migration and status, 503 readiness before grants, 200 after grants, rejection of excess ML privileges, the TLS edge and hash-based static caching, Secure host-only cookies, CSRF origin checks, bounded request bodies, the API filesystem and port restrictions, and exit 0 after SIGTERM. A separate PostgreSQL regression exercised an in-flight write during drain. The staging harness removed its synthetic containers, network and temporary credentials.
+
+**246 distinct local tests passed** with zero skipped. The counts are 36 frontend, 67 backend, 33 Python, 106 PostgreSQL and four container cases. Smoke checks, scans and repeated runs are separate evidence.
+
+### Image scan and gate
+
+Trivy 0.77.0 scanned all three final Linux amd64 image archives with the 15 December 2026 01:13 UTC vulnerability feed. It detected the Alpine 3.24 security repository and image dependencies. Counts are package matches. Local JSON reports are in `tmp/8d-release-trivy-{api,edge,migration}.json`.
+
+| Final image | Critical | High | Medium | Unknown |
+| --- | ---: | ---: | ---: | ---: |
+| API | 0 | 0 | 1 | 0 |
+| Edge | 0 | 3 | 8 | 9 |
+| Migration | 0 | 0 | 1 | 0 |
+
+Both Node images report medium CVE-2026-4738 in Alpine zlib 1.3.2-r1, with 1.4-r0 listed as the fixed version. The edge carries the three high Go dependency findings recorded above. Review the full JSON output for lower and unknown severity matches.
+
+**Phase 8D is BLOCKED.** The final Caddy archive returned exit 1 under the Trivy high/critical gate with three high and zero critical findings. Use a remediated edge artifact and rerun the image and staging gates. Changes remain local at `1e42a07` for engineering review.
+
+The release scope still includes hosted CI, verified managed database role membership and TLS, deployed authorization and audit checks, backup and restore, sustained F08 freshness with representative load, and F22 browser and assisted review. Alpine amd64 was exercised locally. Managed infrastructure, ARM and live forecasting remain outside this verification.
+
+### Changed-file inventory
+
+| Area | Files relative to `1e42a07` |
+| --- | --- |
+| Build and verification | `.dockerignore`, `Dockerfile`, `.github/workflows/ci.yml`, `package.json` |
+| Runtime | `backend/.env.example`, `backend/src/{app,config,database,logger,secrets,server}.ts` |
+| Deployment definitions | `infrastructure/{Caddyfile,compose.yml,compose.staging.yml,migrate.mjs,README.md}` |
+| Tests | `backend/test/{foundation.test,production-fixture,production.test}.ts`, `frontend/test/Quality.test.tsx`, `scripts/smoke.mjs`, `tests/{health-contract.mjs,staging.test.mjs}` |
+| Guidance and evidence | `AGENTS.md`, `docs/{DECISIONS,DEPLOYMENT,DEVELOPMENT_ROADMAP,HANDOFF,PROGRESS}.md` |
+
+## Phase 8D blocker remediation
+
+15 December 2026 · F01/F02/F20/F21 · Base `1e42a07` · Schema 12
+
+The initial Caddy archive failed the high/critical gate with three high findings. Caddy v2.11.9 is the latest stable release reviewed. The Docker Official `2-alpine` and `2.11-alpine` tags resolve to the original pinned Alpine digest, `sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0`. The regular stable image at `sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7` reported the same target dependency versions using `caddy build-info`. The release notes document the JOSE v4 fix while the binary also embeds JOSE v3. [Release notes](https://github.com/caddyserver/caddy/releases/tag/v2.11.9) · [Docker Official Images manifest](https://github.com/docker-library/official-images/blob/master/library/caddy)
+
+The user approved option B. The build uses Caddy v2.11.9 plus its standard modules, the Smallstep Certificates revision `v0.30.3-0.20261105213751-6d5a251fbe01` adopted by upstream Caddy for the JOSE v4 migration, Smallstep crypto v0.92.0, go-jose/v4 v4.1.9 and compress v1.20.3. The final lock selects x/net v0.64.0, x/crypto v0.60.0 and OpenTelemetry SDK, log and trace v1.47.0 for additional fixes. The Go 1.27.5 Alpine builder is pinned to `sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1`. Docker builds with a read-only source mount, verifies the locked module checksums and copies only the resulting executable from the Go stage. [Upstream Caddy dependency update](https://github.com/caddyserver/caddy/pull/8368) · [Smallstep JOSE migration](https://github.com/smallstep/certificates/pull/2848) · [Go security releases](https://go.dev/doc/devel/release) · [OpenTelemetry advisory](https://github.com/open-telemetry/opentelemetry-go/security/advisories/GHSA-q7gw-24fr-5p69)
+
+All three runtime targets use Alpine 3.24's signed zlib 1.4-r0 package. The scanner baseline flagged 1.3.2-r1 in the API and migration images and among the edge medium findings. The CVE concerns the infback9 implementation identified through GDAL, and Alpine's security database records the zlib package fix. See [vulnerability sources and configuration applicability](SECURITY.md#phase-8d-image-findings--f01f02f20f21). [Alpine security database](https://secdb.alpinelinux.org/v3.24/main.json) · [zlib 1.4 release](https://github.com/madler/zlib/releases/tag/v1.4)
+
+### Final artifacts and scans
+
+The interrupted edge build had completed and exported the final local tag. The resumed checkpoint reused all three runtime images. `caddy build-info` on the shipped image confirmed Go 1.27.5, Caddy v2.11.9, go-jose/v4 v4.1.9, compress v1.20.3 and x/net v0.64.0. The binary has no go-jose/v3 entry. The package database inside each runtime image reported zlib 1.4-r0.
+
+| Target | Version | Final local OCI index digest | Before critical / high / medium / unknown | After |
+| --- | --- | --- | --- | --- |
+| API | Node 26.15.0, Alpine 3.24.4 | `sha256:a93d51d76921e29f606ec23635f6267a04011cef43de490dacbc9528a1b8316e` | 0 / 0 / 1 / 0 | 0 findings |
+| Edge | Caddy 2.11.9, Go 1.27.5, Alpine 3.24.4 | `sha256:102e2d05146a48f6d8458398f1bac1f2b3ef226ef68b7d8b3855f42fa0e846da` | 0 / 3 / 8 / 9 | 0 findings |
+| Migration | Node 26.15.0, Alpine 3.24.4 | `sha256:5323acb152f4d628c7b915fe9b4eb8db41d4ba7fa69038459985e28650b87068` | 0 / 0 / 1 / 0 | 0 findings |
+
+Trivy 0.77.0 scanned archives of the final Linux amd64 runtime images using the same 15 December 2026 01:13 UTC feed as the baseline. It catalogued Alpine packages and each image's JavaScript or Go dependencies. The scan layer IDs matched every layer of each local runtime image. The pre- and post-remediation reports are `tmp/8d-release-trivy-{api,edge,migration}.json` and `tmp/8d-rem-trivy-{api,edge,migration}.json`. All four named CVEs are absent from the final reports, with no finding exclusions or changes to the CI gate.
+
+To reproduce, build with the three target commands in the [runbook](DEPLOYMENT.md), save each final image with `docker save --platform linux/amd64 IMAGE -o ARCHIVE`, and run the pinned Trivy image with `image --input /image.tar --scanners vuln --exit-on-eol 1 --format json` against the mounted archive. The local comparison used the already downloaded feed with `--skip-db-update --offline-scan`. CI still refreshes its feed and fails on high or critical findings. The Caddy build-stage rerun with `docker build --no-cache-filter caddy-binary --target caddy-binary -t stockflow-caddy-repro:8d .` produced the same binary SHA-256 as the shipped edge, `9a1e09398e267af01e88faec623c0ac750f944d921a8db05b61a0065d15ee43c`. This comparison reused the Go download and compiler caches.
+
+### Verification and scope
+
+- The four synthetic cases from `npm.cmd run test:staging` completed on the remediated images. They passed startup failure on missing configuration, HTTPS and database hostname verification, same-origin routing, Secure host-only cookies, CSRF rejection, security headers, request limits, liveness, grant-gated readiness, and API shutdown. Image inspection confirmed non-root users 1000:1000 for API and migration and 10001:10001 for edge.
+- `npm.cmd run test:smoke` passed. The bounded `npm.cmd test` run passed 36 frontend and 67 backend tests. The unchanged locked Python environment retains 33 passing baseline tests. Gitleaks reported zero leaks on the copied source snapshot after a Windows bind mount read warning in the first attempt. Semgrep scanned 95 targets using 287 rules and reported zero findings. `git diff --check` passed.
+- The initial broader PostgreSQL rerun reached schema 12 and then stopped in the foundation suite with connection timeouts. The resumed checkpoint reran `npm.cmd run test:db` with Docker builds and scans idle. All 106 tests passed across 11 suites, including populated upgrades and shutdown with an in-flight write. Migrations 1–12, the grants script and the npm lockfile match `1e42a07`. The verification workflow passed local actionlint validation.
+
+**PASS at the Phase 8D engineering review gate.** The final images have zero Trivy findings in the recorded feed. The checkpoint accounts for all 246 distinct cases, including the 231 original regressions. The 36 frontend, 67 backend, 106 PostgreSQL and four staging cases passed during remediation. The 33 Python cases reuse the unchanged baseline evidence. Smoke checks and scanner runs are counted separately.
+
+The remediation changed nine files from the earlier Phase 8D checkpoint. Build inputs are `.dockerignore`, `Dockerfile` and `infrastructure/caddy/{go.mod,go.sum,main.go}`. Documentation is `docs/{DEPLOYMENT,HANDOFF,PROGRESS,SECURITY}.md`. Together with the earlier inventory, the working tree contains 33 changed files relative to `1e42a07`. Hosted CI, ARM, deployed TLS and grants, backup and restore, sustained load and assisted accessibility remain release gates.

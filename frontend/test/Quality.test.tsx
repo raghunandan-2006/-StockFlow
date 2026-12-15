@@ -1,5 +1,5 @@
 // F01–F03/F07/F08/F15/F22. Synthetic transport cases. No live account.
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import { act, cleanup, render, fireEvent, screen, waitFor } from "@testing-library/react";
 import { Access } from "../src/identity/Access";
 import { api } from "../src/identity/api";
@@ -23,6 +23,11 @@ function start(...results: unknown[]) {
   render(<Access />);
   return fetch;
 }
+beforeAll(async () => {
+  // Load the real chart module before timing the session-clear assertion.
+  await import("../src/analytics/Analytics");
+}, 15_000);
+
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
@@ -61,7 +66,8 @@ it("F03/F22 handoff is selectable text outside live regions and the title", asyn
     { employees: [], after: null },
     { code: "synthetic handoff" },
   );
-  fireEvent.click(await screen.findByText("Invite employee"));
+  await screen.findByText(/No matching employees/);
+  fireEvent.click(screen.getByText("Invite employee"));
   fireEvent.submit(screen.getByLabelText("Employee login").closest("form")!);
   const code = await screen.findByText("synthetic handoff");
   expect(code.closest("output,[role=status],[role=alert],[aria-live]")).toBeNull();
@@ -72,7 +78,6 @@ it("F01/F15 even a non-JSON 401 on a background report clears the workspace", as
   start(person, new Response("synthetic upstream", { status: 401 }));
   await screen.findByText("My account");
   fireEvent.click(screen.getByText("Business dashboard"));
-  // The dashboard is a lazy route. Include the real chart module import in the wait.
   await screen.findByText(/session ended/, {}, { timeout: 4000 });
   expect(screen.queryByText(person.name)).toBeNull();
   expect(screen.queryByRole("navigation")).toBeNull();
