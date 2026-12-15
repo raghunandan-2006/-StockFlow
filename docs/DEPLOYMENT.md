@@ -1,4 +1,4 @@
-# Phase 8E deployment preparation
+# Phase 8F deployment preparation
 
 This runbook covers F01/F02/F08/F17/F18/F20–F22 and schema 13. Follow the [scheduled worker runbook](FORECAST_WORKER.md) for the optional, disabled-by-default profile. Read the [engineering evidence](PROGRESS.md#phase-8d-engineering-review) and [blocker remediation results](PROGRESS.md#phase-8d-blocker-remediation) before considering a release.
 
@@ -16,7 +16,7 @@ These are planning figures as of 15 December 2026. The Compose limits start at 0
 
 ## Artifacts and configuration
 
-- At the root, build each target with `docker build --target TARGET -t stockflow-TARGET:8e .`, replacing TARGET with api, migration and worker. Keep the unchanged edge tagged stockflow-edge:8d. The worker build targets Linux amd64. Promote the same scanned digests between environments. Local tags serve the rehearsal. Keep secrets outside the build context.
+- For an approved clean build use `docker build --target TARGET -t stockflow-TARGET:8f .` at the root for api and worker. Use stockflow-migration:8e and stockflow-edge:8d for the unchanged targets. See [local offline build differences](PROGRESS.md#phase-8f-engineering-review). The worker build targets Linux amd64. Promote the same scanned digests between environments. Local tags serve the rehearsal. Keep secrets outside the build context.
 - The edge builds Caddy v2.11.9 and its standard modules with a digest-pinned Go compiler. The [build module](../infrastructure/caddy/go.mod) and [checksums](../infrastructure/caddy/go.sum) pin the dependency graph. The Smallstep Certificates pseudo-version contains the upstream JOSE v4 migration used by Caddy's upstream dependency update. Upgrade the Caddy release and these dependencies together when adopting a new upstream stable artifact. Verify the final binary's module versions, rescan the image archive and rerun the HTTPS rehearsal before promotion.
 - Set `STOCKFLOW_SITE_HOST` to the canonical DNS name and `APP_ORIGIN` to its exact HTTPS origin, including any non-default port. Provide the full chain and key with `STOCKFLOW_TLS_CERT` and `STOCKFLOW_TLS_KEY`. Configure the intended listener address with `STOCKFLOW_BIND_IP` when approving external traffic. The default binds to loopback. Rotate Caddy certificates by controlled replacement from durable operator storage.
 - Supply URL files with `STOCKFLOW_RUNTIME_SECRET` and `STOCKFLOW_MIGRATION_SECRET`. Use `postgresql://USER:PASSWORD@HOST:PORT/DB?sslmode=verify-full`, percent-encoded credentials and separate logins. Keep worker and reporting logins in separate operator environments. On Linux, arrange host file permissions for UID 1000 on the URL files and UID 10001 on the edge key. Restrict access to the containing directories. Compose file mounts retain host permissions.
@@ -24,6 +24,12 @@ These are planning figures as of 15 December 2026. The Compose limits start at 0
 - The application pool allows one to five connections per replica through `DB_POOL_MAX`. Two replicas at five, one migration slot and five reserved administrator connections budget 16 before reporting, ML or deployment overlap. Direct connections preserve the configured statement timeout. Verify startup parameters, transaction timeouts, role behavior and reconnects before introducing a transaction pooler.
 - Keep exact Origin and session-bound CSRF enforcement, Secure host-only cookies and separate CSPs for static assets and API. The edge limits headers to 16 KB and bodies to 80 KiB. The API retains 16 KiB JSON and 80 KiB catalog limits and rejects compressed bodies. Rehearse report charts and CSV downloads under the static CSP.
 - API logs record generated request IDs, HTTP method and status, and fixed operational events. Caddy access logs stay off. Keep query strings, request headers, SQL bind values and secrets out of collection. Configure retention, secure shipping and alerts for readiness, elevated errors, certificate expiration and resource saturation.
+
+## Monitoring and recovery
+
+Use the [operator guide](OPERATIONS.md) for private container-loopback metrics, log handling and the [prepared rules](../infrastructure/alerts.yml). Only the HTTPS edge is published. The monitoring listener does not require an API or edge port mapping. Never mount a backup key, archive or administrative login into the API, worker or edge. Review [recovery and incident cutover](RECOVERY.md) before considering deployment. Run the synthetic restore in the existing database verifier, separate from staging.
+
+Budget 2 CPU and 1,408 MiB in combined Compose limits for API, edge and one active worker, excluding the OS and database. Without the worker the application limits sum to 1 CPU and 640 MiB. Migration adds 1 CPU and 512 MiB while running. Allow roughly 30 MB rotated logs per container plus overhead. The optional monitor adds no process or dedicated database connection. A 30-second scrape implies 2,880 probes per day per replica. Measure overhead before rollout. Reserve an isolated recovery host or equivalent capacity, storage for restored data, WAL, indexes, temporary sort space and archives, and two database connections for an exported-snapshot backup. Estimate independent archive capacity from measured compressed full size times retained copies plus staging space and growth. For a candidate 12-hour schedule at 1 GiB per export, 18 retained copies and two staging copies would take about 20 GiB before versioning, redundancy and WAL. This sizing example is hypothetical.
 
 ## Disposable local rehearsal
 

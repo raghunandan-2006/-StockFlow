@@ -1,5 +1,33 @@
 import { PrismaPg } from "@prisma/adapter-pg";
 import { PrismaClient } from "@prisma/client";
+import pg from "pg";
+import { createMetrics, type Metrics } from "./metrics.ts";
+
+// Observe each raw function call before Prisma normalizes errors and before retries.
+function observedAdapter(pool: pg.Pool, metrics: Metrics) {
+  const adapter = new PrismaPg(pool, {
+    onPoolError: metrics.disconnected,
+    onConnectionError: metrics.disconnected,
+  });
+  const connect = adapter.connect.bind(adapter);
+  adapter.connect = async () => {
+    const db = await connect();
+    function observe<T, U>(operation: (input: T) => Promise<U>) {
+      return async (input: T) => {
+        try {
+          return await operation(input);
+        } catch (error) {
+          metrics.failed(error);
+          throw error;
+        }
+      };
+    }
+    db.queryRaw = observe(db.queryRaw.bind(db));
+    db.executeRaw = observe(db.executeRaw.bind(db));
+    return db;
+  };
+  return adapter;
+}
 
 export type DatabaseState = "ready" | "unavailable" | "not_configured";
 
@@ -38,20 +66,22 @@ export function databaseUrl(value: string | undefined, production: boolean) {
 }
 
 export function openDatabase(url: string | undefined, poolSize = 5) {
-  const client = url
-    ? new PrismaClient({
-        adapter: new PrismaPg({
-          connectionString: url,
-          max: poolSize,
-          enableChannelBinding: true,
-          // Bound pool queueing separately from the query and readiness deadlines.
-          connectionTimeoutMillis: 10000,
-          idleTimeoutMillis: 10000,
-          statement_timeout: 1500,
-          query_timeout: 1800,
-          application_name: "stockflow-api",
-        }),
+  const metrics = createMetrics();
+  const pool = url
+    ? new pg.Pool({
+        connectionString: url,
+        max: poolSize,
+        enableChannelBinding: true,
+        // Bound pool queueing separately from the query and readiness deadlines.
+        connectionTimeoutMillis: 10000,
+        idleTimeoutMillis: 10000,
+        statement_timeout: 1500,
+        query_timeout: 1800,
+        application_name: "stockflow-api",
       })
+    : undefined;
+  const client = pool
+    ? new PrismaClient({ adapter: observedAdapter(pool, metrics) })
     : undefined;
   // Share one in-flight probe during an outage to avoid queueing repeated health queries.
   let pending: Promise<DatabaseState> | undefined;
@@ -114,9 +144,15 @@ export function openDatabase(url: string | undefined, poolSize = 5) {
   }
   return {
     client,
+    metrics,
+    pool,
     probe,
     async close() {
-      await client?.$disconnect();
+      try {
+        await client?.$disconnect();
+      } finally {
+        await pool?.end();
+      }
     },
   };
 }

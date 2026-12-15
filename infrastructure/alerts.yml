@@ -1,0 +1,105 @@
+# F02/F08. Prepared for an approved private collector. See docs/OPERATIONS.md.
+groups:
+  - name: stockflow-api
+    interval: 30s
+    rules:
+      - alert: StockFlowUnavailable
+        expr: |
+          absent(up{job="stockflow-api"}) or
+          max(up{job="stockflow-api"}) == 0 or
+          max(stockflow_ready{job="stockflow-api"}) == 0
+        for: 2m
+        labels: { severity: page }
+        annotations:
+          summary: "Check the HTTPS probe, API listener, database and grant drift."
+      - alert: StockFlowServerErrors
+        expr: |
+          (sum(rate(stockflow_http_requests_total{job="stockflow-api",kind="5xx"}[5m]))
+            / sum(rate(stockflow_http_requests_total{job="stockflow-api"}[5m]))) > 0.02
+          and sum(increase(stockflow_http_requests_total{job="stockflow-api"}[5m])) >= 100
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Trace failed requests by generated ID and check dependencies before rollback."
+      - alert: StockFlowSlow
+        expr: |
+          histogram_quantile(0.95, sum by (le)
+            (rate(stockflow_http_duration_seconds_bucket{job="stockflow-api"}[5m]))) > 1
+          and on() sum(increase(stockflow_http_duration_seconds_count{job="stockflow-api"}[5m])) >= 100
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Inspect pool waiters, transaction timeouts and resource pressure."
+      - alert: StockFlowDatabaseConnections
+        expr: sum(increase(stockflow_db_failures_total{job="stockflow-api",kind="connection"}[5m])) >= 3
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "Check direct TLS admission, capacity, DNS and recent credential rotation."
+      - alert: StockFlowPoolExhaustion
+        expr: |
+          (stockflow_db_pool_waiting{job="stockflow-api"} > 0)
+          and (stockflow_db_pool_in_use >= stockflow_db_pool_max)
+        for: 3m
+        labels: { severity: warning }
+        annotations:
+          summary: "Inspect blocked work and connection budgets before changing limits."
+      - alert: StockFlowTransactionPressure
+        expr: sum(increase(stockflow_db_failures_total{job="stockflow-api",kind=~"timeout|contention"}[5m])) >= 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Check the aggregate lock sample and posting contention."
+      - alert: StockFlowApiPressure
+        expr: |
+          stockflow_process_resident_memory_bytes{job="stockflow-api"} > 456340275
+          or rate(stockflow_process_cpu_seconds_total{job="stockflow-api"}[5m]) > 0.675
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Inspect cgroup memory and CPU throttling against the Compose limits."
+
+  # Enable only with the operator and backup inputs defined in OPERATIONS.md.
+  - name: stockflow-operations
+    interval: 1m
+    rules:
+      - alert: StockFlowForecastFailure
+        expr: stockflow_worker_failed > 0 or stockflow_worker_overdue_leases > 0 or stockflow_worker_expired > 0
+        for: 7m
+        labels: { severity: warning }
+        annotations:
+          summary: "Inspect enrollment, worker logs, expired leases and backoff."
+      - alert: StockFlowForecastOverdue
+        expr: stockflow_worker_stale > 0 or stockflow_worker_exhausted > 0
+        for: 30m
+        labels: { severity: warning }
+        annotations:
+          summary: "Keep stale advice disabled and review the latest due publication."
+      - alert: StockFlowBackupFailure
+        expr: stockflow_backup_last_attempt_success == 0
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Check space, key access and writes. Preserve the last verified copy."
+      - alert: StockFlowBackupOverdue
+        expr: |
+          absent(stockflow_backup_last_verified_snapshot_seconds)
+          or time() - stockflow_backup_last_verified_snapshot_seconds > 72000
+        for: 5m
+        labels: { severity: page }
+        annotations:
+          summary: "Confirm independent recovery coverage before the provisional 24-hour limit."
+      - alert: StockFlowRestoreFailed
+        expr: stockflow_restore_last_attempt_success == 0
+        for: 1m
+        labels: { severity: page }
+        annotations:
+          summary: "Quarantine the target and verify the prior recovery point in a fresh destination."
+      - alert: StockFlowOperationsBlind
+        expr: |
+          absent(stockflow_operations_sample_seconds)
+          or time() - stockflow_operations_sample_seconds > 300
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Check the private collector and expected operator inputs before declaring recovery."

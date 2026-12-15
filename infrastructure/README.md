@@ -1,8 +1,10 @@
 # StockFlow infrastructure
 
-Use the [Phase 8E deployment runbook](../docs/DEPLOYMENT.md) for production image builds, the disposable HTTPS stack and release sequencing. Schema 13 requires the current grant script and matching API. Only the [scheduled worker](../docs/FORECAST_WORKER.md) uses stockflow_scheduler. Older version-specific sections below record upgrade history.
+Use the [Phase 8F deployment runbook](../docs/DEPLOYMENT.md) for production image builds, the disposable HTTPS stack and release sequencing. Schema 13 requires the current grant script and matching API. Only the [scheduled worker](../docs/FORECAST_WORKER.md) uses stockflow_scheduler. Older version-specific sections below record upgrade history.
 
 The Vite development server forwards `/health/` and `/api/` to the loopback API. In a production build these requests use the page origin.
+
+Review [private telemetry and alert inputs](../docs/OPERATIONS.md) and the [synthetic restoration procedure](../docs/RECOVERY.md). The verifier includes an encrypted backup and restore into a second isolated cluster. Run `node backend/scripts/verify-db.mjs --recovery` for the focused drill. Keep worker-health.sql operator-only. Do not load alerts.yml until its private collector inputs and alert routes have been reviewed.
 
 ## Verify a fresh database
 
@@ -12,7 +14,7 @@ The verifier also deploys migrations 1–5 into a separate synthetic database in
 
 ## Connect an approved database
 
-Use a dedicated non-superuser database owner for migrations. Complete all twelve migrations and apply the current grants before admitting clients. Migration 3 retains the creating role as the owner of the deferred allocation check. Migrations 4, 6 and 7 create restricted schemas and require database CREATE for the migration role. Migration 5 changes credential lookup and secures pending resets. Drain older API processes first. Keep schema CREATE restricted to trusted administrators and keep service logins outside the owner role. Review the [identity upgrade checks](../docs/IDENTITY.md) and [catalog and supply database boundary](../docs/SUPPLY.md).
+Use a dedicated non-superuser database owner for migrations. Complete all thirteen migrations and apply the current grants before admitting clients. Migration 3 retains the creating role as the owner of the deferred allocation check. Migrations 4, 6 and 7 create restricted schemas and require database CREATE for the migration role. Migration 5 changes credential lookup and secures pending resets. Drain older API processes first. Keep schema CREATE restricted to trusted administrators and keep service logins outside the owner role. Review the [identity upgrade checks](../docs/IDENTITY.md) and [catalog and supply database boundary](../docs/SUPPLY.md).
 
 1. Supply the schema owner's direct PostgreSQL connection through `DIRECT_URL` in the migration process. From the root, run `npm run db:deploy -w backend` and `npm run db:status -w backend`. SQL migrations own the constraints, triggers, views and grants that Prisma's data model cannot fully describe.
 2. A database administrator runs [database-access.sql](database-access.sql) on that database and grants the appropriate group to each separately managed login. The API login needs only `stockflow_runtime`. Reporting retains its trusted aggregate views. Schema 10 restricts the ML login to an explicitly assigned branch. The schema owner controls DDL.

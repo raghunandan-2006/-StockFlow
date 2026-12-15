@@ -4,6 +4,7 @@ import { readServerConfig } from "./config.ts";
 import { createLogger } from "./logger.ts";
 import { openDatabase } from "./database.ts";
 
+import { metricsServer } from "./metrics.ts";
 const config = readServerConfig(process.env);
 const logger = createLogger(config.level);
 const database = openDatabase(config.databaseUrl, config.poolSize);
@@ -21,8 +22,19 @@ const server = createServer(
     logger,
     async () => (closing ? "unavailable" : database.probe()),
     database.client,
+    database.metrics,
   ),
 );
+const monitor =
+  process.env.STOCKFLOW_METRICS === "loopback"
+    ? metricsServer(database.metrics, database.probe, database.pool, config.poolSize)
+    : undefined;
+monitor?.on("error", () => {
+  logger.error("Metrics listener failed");
+  process.exitCode = 1;
+  shutdown();
+});
+monitor?.listen(9464, "127.0.0.1");
 server.setTimeout(20_000);
 server.on("error", () => {
   logger.error("HTTP listener failed");
@@ -57,6 +69,8 @@ server.once("listening", scheduleAlerts);
 function shutdown() {
   if (closing) return;
   closing = true;
+  monitor?.close();
+  monitor?.closeAllConnections();
   logger.info("Stopping HTTP listener");
   const httpDeadline = setTimeout(() => server.closeAllConnections(), 10_000);
   const deadline = setTimeout(() => {

@@ -109,3 +109,7 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## Phase 8E engineering decision · 2026-12-15
 
 **D39 · F02/F17/F18/F21** — The user approved forward migration 13, scoped scheduler grants, Linux build inputs and container-only package installation. Keep the synthetic gates of D38 intact and separate. Use a disabled-by-default branch scheduler with PostgreSQL atomic claims and bounded leases. One daily batch per branch needs no broker. Keep D05 and D30–D32 unchanged. See [execution and recovery](FORECAST_WORKER.md). No production enrollment or deployment is authorized.
+
+## Phase 8F engineering decision · 2026-12-15
+
+**D40 · F01/F02/F06–F08/F12/F14/F17/F18/F21** — Use bounded Prometheus text on API container loopback, structured operational logs and an existing-operator aggregate query. Leave collection, Grafana, paging and external storage unprovisioned. Use PostgreSQL 17 custom archives with authenticated encryption, fresh isolated targets and complete synthetic table comparison for local recovery tests. Preserve D38, D39, schema 13, privilege boundaries and provisional recovery objectives. See [operations](OPERATIONS.md) and [recovery](RECOVERY.md).

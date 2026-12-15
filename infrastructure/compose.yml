@@ -14,7 +14,7 @@ x-restricted: &restricted
 services:
   api:
     <<: *restricted
-    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8e}
+    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8f}
     build:
       context: ..
       target: api
@@ -27,6 +27,7 @@ services:
       APP_ORIGIN: ${APP_ORIGIN:?Set the canonical HTTPS origin}
       TRUSTED_PROXY_IP: ${STOCKFLOW_EDGE_IP:-172.29.81.2}
       DATABASE_URL_FILE: /run/secrets/runtime_url
+      STOCKFLOW_METRICS: loopback
       DB_POOL_MAX: ${DB_POOL_MAX:-5}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     secrets: [runtime_url]
@@ -77,7 +78,7 @@ services:
   worker:
     <<: *restricted
     profiles: [forecast]
-    image: ${STOCKFLOW_WORKER_IMAGE:-stockflow-worker:8e}
+    image: ${STOCKFLOW_WORKER_IMAGE:-stockflow-worker:8f}
     build:
       context: ..
       target: worker

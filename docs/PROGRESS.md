@@ -832,3 +832,80 @@ The isolated repetition produced 10 successful checkouts and 40 stock conflicts,
 - Verification — `backend/db-test/planning-fixture.mjs`, `backend/db-test/scheduler.test.mjs`, `backend/db-test/security.test.mjs`, `backend/db-test/supply-upgrade.test.mjs`, `backend/scripts/verify-db.mjs`, `backend/test/scheduler.test.mjs`, `tests/staging.test.mjs`, `tests/worker-fixture.sql`.
 - ML and infrastructure — `ml/requirements-linux.lock`, `ml/stockflow_ml/batch.py`, `infrastructure/README.md`, `infrastructure/compose.staging.yml`, `infrastructure/compose.yml`, `infrastructure/database-access.sql`.
 - Documentation — `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/DEPLOYMENT.md`, `docs/FORECASTING.md`, `docs/FORECAST_WORKER.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.
+
+## Phase 8F engineering review
+
+15 December 2026 · F01/F02/F06–F08/F12/F14/F17/F18/F21 · **PASS at the local engineering gate**. Baseline main c42a160 was clean and synchronized by local tracking status. No fetch, commit, push, deployment, Neon, production enrollment, external storage, new service, dependency installation, permission change to the application roles or migration. Stop before Phase 9A. See [D40](DECISIONS.md), [operations](OPERATIONS.md), [recovery](RECOVERY.md) and [deployment sizing](DEPLOYMENT.md#monitoring-and-recovery). Checklist remains unchanged.
+
+### Counted evidence
+
+| Suite | Baseline | Added | Final |
+| --- | ---: | ---: | ---: |
+| Frontend Vitest | 36 | 0 | 36 |
+| Backend Vitest | 71 | 4 | 75 |
+| Python | 33 | 0 | 33 |
+| PostgreSQL 17 | 112 | 6 | 118 |
+| Local HTTPS staging | 7 | 2 | 9 |
+| Distinct cases | 259 | 12 | **271** |
+
+Focused runs, repeated assertions, smoke checks, scanner passes and samples do not add to the count. No final suite failure or skip. All fixtures synthetic. Migrations 1–13 unchanged. The full verifier passed initial deployment, second deployment, drift, negative grants and the populated upgrade. The original 50-request F07/F08 test returned 10 successful postings and 40 stock conflicts.
+
+### Checks and failures
+
+- The Windows sandbox helper failed to start. Workspace commands used scoped escalation. Automatic approval review rejected the first runtime and CI edit because AGENTS.md still named Phase 8E. The user then explicitly authorized the local Phase 8F scope. No change to remote systems.
+- Ran `npm.cmd run typecheck -w backend`, `npm.cmd run build -w backend`, `npm.cmd run test -w backend -- metrics.test.ts` (four passes), `npm.cmd run lint` and `node backend/scripts/verify-db.mjs --recovery` during development. The focused verifier first passed six scheduler and five recovery cases. A second run passed six of each after adding an actual database lock, queued request, timeout counter and successful subsequent read. The first full run stopped at the supply log allowlist because durationMs and outcome were new. Kept exact keys, redaction canary, audit correlation and immutability checks and required a nonnegative integer duration and 4xx outcome.
+- Final sequential commands from the root all exited zero. Ran `npm.cmd run test:db`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run typecheck`, `npm.cmd run build`, `npm.cmd run test`, `npm.cmd run test:smoke`, then `ml/.venv/Scripts/python.exe -m pytest -q ml/tests` with OPENBLAS_NUM_THREADS and OMP_NUM_THREADS both 1. PostgreSQL suite pass counts were 7, 14, 9, 31, 9, 6, 6, 15, 9, 8, 2, 1 and 1. Frontend, proxied health and Secure-cookie smoke passed. See ignored tmp/8f-final-*.log and tmp/8f-py.log.
+- Set `STOCKFLOW_OPENSSL` to Git's existing OpenSSL on Windows and ran `npm.cmd run test:staging` against the final images. All nine passed including TLS name rejection, opt-in and grant checks, public metrics denial, private scrape, admission loss, graceful interruption and restart. See tmp/8f-stage.log. Only the synthetic worker was enabled.
+- Ran `git diff --check`, confirmed no migration or package changes and rechecked Prettier on infrastructure/README.md and infrastructure/alerts.yml. Used cached actionlint b1934ee5f1c5 on .github/workflows/ci.yml and Gitleaks 691af3c7c5a4 with `dir --redact=100 /src` on read-only copies of changed files, network disabled, no capabilities, no new privileges. Both passed. Existing CI retains its history, dependency, SAST and image gates.
+
+### F02/F08/F17/F21 synthetic observations
+
+| Measurement boundary | Time |
+| --- | ---: |
+| API start command after verified 502 to HTTPS ready | 2,419.17 ms |
+| API container restart command to HTTPS ready | 2,232.32 ms |
+| First HTTPS readiness request after restoring login admission | 32.24 ms |
+| Worker detected disconnect through interrupted retry to successful publication, accelerated | 236.47 ms |
+| Linux hung child deadline and forced reap | 2,516.27 ms |
+| Final backup including fingerprint, simulated storage fault, encryption and read-back | 1,012.17 ms |
+| Second cluster provisioning and archive authentication | 4,743.27 ms |
+| Interrupted restore, refusal to reuse destination and source recheck | 1,547.54 ms |
+| Fresh database creation and successful restore | 2,628.11 ms |
+| Fingerprint, reconciliation, quarantine, grants and authenticated API checks | 1,032.59 ms |
+| Complete local recovery interval, including failed attempt, excluding backup and teardown | **9,951.52 ms** |
+
+The API was intentionally stopped and restarted with Compose. Database loss used NOLOGIN on the temporary API identity and termination of its connections. A 503 readiness response and 200 liveness response preceded recovery. This did not simulate a WAN outage. Worker recovery used actual session termination, fixture-controlled lease and retry timestamps and a synthetic report. No prolonged outage was measured. In the separate Linux test 20 synthetic products produced 60 forecasts in 6,982.76 ms with 339,095,552 bytes cgroup peak memory and 1.012 sampled peak cores. These are individual observations.
+
+The final 421,170-byte custom archive authenticated successfully. The restored database matched the combined fingerprint of all 46 tables over 1,242 rows and all 13 migration checksums. This includes employee and branch scope, purchase and receipt data, payments, sale lines and allocations, returns, refunds, inventory movements, audit history, forecast points and private job and schedule state. The drill verified append-only audit, financial and quantity reconciliation, no active inherited sessions, disabled schedules, cleared codes, new credentials and restricted runtime login. A reused target failed. A truncated restore committed no business table and left the source unchanged. ENOSPC was injected at manifest write. Corruption, wrong-key, invalid snapshot and incomplete pairs were rejected. The per-run key is ephemeral. Only the synthetic drill uses this archive implementation. No production recovery point exists from this work.
+
+### F02 offline image and advisory evidence
+
+The attempts `docker build --network=none --pull=false --progress=plain --target TARGET -t stockflow-TARGET:8f .` for api and worker missed install layers. Offline apk could not resolve the pinned fixes and pip could not obtain locked wheels. No new packages or tools were installed. Kept CI on the unchanged standard Dockerfile. For local review, after the backend build, used the accepted cached runtime images and only replaced changed application files. Reproduction in PowerShell follows.
+
+```powershell
+"FROM stockflow-api:8e`nCOPY app.js database.js metrics.js server.js /app/dist/" | docker build --network=none --pull=false -f - -t stockflow-api:8f backend/dist
+"FROM stockflow-worker:8e`nCOPY job.mjs main.mjs /app/backend/worker/" | docker build --network=none --pull=false -f - -t stockflow-worker:8f backend/worker
+```
+
+Local image IDs begin d831fdeebb74 and 1df05ca3d925. Compared SHA-256 of the six runtime files inside read-only, network-disabled containers with the final build and sources. All matched. Used `docker save --platform linux/amd64 IMAGE -o ARCHIVE`, then pinned Trivy 0.77.0 (6c905f47039c) with the stockflow-8d-trivy-feed volume, archive mounted read-only at /image.tar, --pull=never, --network=none, --cap-drop=ALL and --security-opt=no-new-privileges. Command inside the scanner was `image --input /image.tar --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --exit-on-eol 1 --format json --skip-db-update --offline-scan`. Repeated with UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL. Verified the DB timestamp by `--version` as 2026-12-15 01:13:46 UTC. No refreshed advisory source was available locally. No finding exclusions.
+
+| Image | High or critical | Other findings | Inventory under tmp |
+| --- | ---: | --- | --- |
+| API 8f | 0 | 0 | 8f-api-all.json |
+| Worker 8f | 0 | 22 medium, 11 low, 5 unknown | 8f-worker-all.json |
+| Edge 8d, reused | 0 | 0 | 8d-rem-trivy-edge.json |
+| Migration 8e, reused | 0 | 0 | 8e-migration.json |
+
+All four ordered layer lists matched report DiffIDs. Both new gates exited zero. The all-severity worker inventory exited 1 as expected. Comparing vulnerability ID, package, installed version and severity to tmp/8e-all-worker.json gave no differences and no listed fixes. Keep all 38 matches open across libc6 (11), libatomic1, libgcc-s1 and libstdc++6 (seven each), liblzma5 (three), libssl3t64 (two) and libbz2-1.0 (one).
+
+### Open release gates
+
+No clean networked image rebuild, new advisory download, hosted CI, fresh registry Semgrep, npm or Python advisory run, promtool evaluation, collector, delivery test, real storage failure, sustained outage, regional failover, managed snapshot, retained key, PITR, off-site copy, deployed grants, production data, cutover or production SLO measurement. Validate scanned clean artifacts, refreshed security evidence and ML findings before release. Obtain approval for region, credentials, storage, retention, operating budget and recovery policy. Drill representative volumes with separate keys, full timing, external settlement and business acceptance. The proposed 24-hour RPO and four-hour RTO remain unproven. Preserve F02 deployed authorization and TLS, F08 sustained freshness, F22 accessibility and device coverage, model review, private networking, authorization, load and capacity gates. Keep production forecasting disabled.
+
+### Changed files relative to c42a160
+
+- Project and CI — `AGENTS.md`, `.github/workflows/ci.yml`.
+- API and worker — `backend/src/app.ts`, `backend/src/database.ts`, `backend/src/metrics.ts`, `backend/src/server.ts`, `backend/worker/job.mjs`, `backend/worker/main.mjs`.
+- Recovery and verification — `backend/scripts/recovery-archive.mjs`, `backend/scripts/recovery-cluster.mjs`, `backend/scripts/verify-db.mjs`, `backend/db-test/recovery-fixture.mjs`, `backend/db-test/recovery.test.mjs`, `backend/db-test/scheduler.test.mjs`, `backend/db-test/supply.test.mjs`, `backend/test/metrics.test.ts`, `tests/staging.test.mjs`.
+- Infrastructure — `infrastructure/README.md`, `infrastructure/alerts.yml`, `infrastructure/compose.yml`, `infrastructure/worker-health.sql`.
+- Documentation — `docs/DECISIONS.md`, `docs/DEPLOYMENT.md`, `docs/HANDOFF.md`, `docs/OPERATIONS.md`, `docs/PROGRESS.md`, `docs/RECOVERY.md`.

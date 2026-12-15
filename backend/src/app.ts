@@ -1,3 +1,4 @@
+import { createMetrics } from "./metrics.ts";
 import { randomUUID } from "node:crypto";
 import cors from "cors";
 import express, { type ErrorRequestHandler } from "express";
@@ -13,6 +14,7 @@ export function createApp(
   logger = createLogger(config.level),
   probe: () => Promise<DatabaseState> = async () => "not_configured",
   client?: PrismaClient,
+  metrics = createMetrics(),
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -37,12 +39,25 @@ export function createApp(
     const requestId = randomUUID();
     res.locals.requestId = requestId;
     res.set({ "X-Request-ID": requestId, "Cache-Control": "no-store" });
-    res.once("finish", () => {
-      logger.info(
-        { requestId, status: res.statusCode, method: req.method },
-        "Request completed",
-      );
-    });
+    const end = metrics.start();
+    const method = ["GET", "POST", "HEAD", "PATCH", "DELETE", "OPTIONS"].includes(req.method)
+      ? req.method
+      : "OTHER";
+    function record() {
+      const timing = end(res.statusCode, res.writableFinished);
+      if (!timing) return;
+      const details = {
+        requestId,
+        method,
+        status: res.writableFinished ? res.statusCode : 0,
+        ...timing,
+      };
+      if (timing.outcome === "aborted") logger.warn(details, "Request interrupted");
+      else if (res.statusCode >= 500) logger.error(details, "Request failed");
+      else logger.info(details, "Request completed");
+    }
+    res.once("finish", record);
+    res.once("close", record);
     next();
   });
   if (config.production && config.trustedProxy) {
@@ -100,7 +115,7 @@ export function createApp(
         : clientError
           ? "invalid_request"
           : "internal_error";
-    if (!clientError) logger.error({ requestId: res.locals.requestId }, "Request failed");
+
     res
       .status(clientError ? status : 500)
       .json({ error: code, requestId: res.locals.requestId });

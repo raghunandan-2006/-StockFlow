@@ -9,14 +9,14 @@ import { createApp } from "../src/app.ts";
 import { readConfig } from "../src/config.ts";
 import { openDatabase } from "../src/database.ts";
 import assert from "node:assert/strict";
+import { image } from "./recovery-cluster.mjs";
 
 // The container has no host mounts. Credentials exist for this run only.
 const name = "stockflow-verify-" + randomUUID();
-const image =
-  "postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67";
 const env = {
   ...process.env,
   NODE_ENV: "test",
+  STOCKFLOW_FIXTURE_CONTAINER: name,
   POSTGRES_PASSWORD: randomBytes(32).toString("hex"),
 };
 const cwd = fileURLToPath(new URL("../", import.meta.url));
@@ -223,7 +223,9 @@ try {
       env.STOCKFLOW_REVERSE_IDENTITY = process.argv.includes("--reverse") ? "1" : "0";
       if (env.STOCKFLOW_REVERSE_IDENTITY === "1") suites.reverse();
       await control.query("ALTER DATABASE stockflow_test RENAME TO stockflow_template");
+      const recovery = process.argv.includes("--recovery");
       for (const suite of suites) {
+        if (recovery && suite !== "scheduler") continue;
         if (process.argv.includes("--scheduler") && suite !== "scheduler") continue;
         await control.query(
           "CREATE DATABASE stockflow_test TEMPLATE stockflow_template OWNER fixture_schema_owner",
@@ -232,10 +234,12 @@ try {
           "COMMENT ON DATABASE stockflow_test IS 'StockFlow synthetic fixtures only'",
         );
         runNode("--test", "db-test/" + suite + ".test.mjs");
+        if (suite === "scheduler" && !process.argv.includes("--scheduler"))
+          runNode("--test", "db-test/recovery.test.mjs");
         await control.query("ALTER DATABASE stockflow_test RENAME TO verified_" + suite);
       }
       await control.query("ALTER DATABASE stockflow_template RENAME TO stockflow_test");
-      if (!process.argv.includes("--scheduler")) {
+      if (!recovery && !process.argv.includes("--scheduler")) {
         await control.query(
           "CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner",
         );

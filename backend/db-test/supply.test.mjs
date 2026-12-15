@@ -619,10 +619,14 @@ test("F02/F04/F19/F20/F21 allowlisted writes, literal filters, CSV limits and re
 
   const record = logs.find(({ requestId }) => requestId === forged.headers["x-request-id"]);
   assert.equal(record.status, 400);
+  assert.ok(Number.isSafeInteger(record.durationMs) && record.durationMs >= 0);
+  assert.equal(record.outcome, "4xx");
   assert.deepEqual(Object.keys(record).sort(), [
+    "durationMs",
     "level",
     "method",
     "msg",
+    "outcome",
     "requestId",
     "status",
     "time",

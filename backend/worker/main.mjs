@@ -41,11 +41,23 @@ async function main() {
   if (process.getuid?.() !== 10002 || process.argv.length !== 2) throw Error();
   const { connection, scope } = configuration(process.env);
   let outages = 0;
+  let recovering = false;
   while (!stop.signal.aborted) {
     const finish = monitor();
     const outcome = await execute(connection, scope, stop.signal);
     const usage = finish();
-    if (outcome.state !== "idle") console.log(JSON.stringify({ ...outcome, ...usage }));
+    const recovered = recovering && outcome.state === "complete";
+    if (outcome.state === "failed") recovering = true;
+    if (recovered) recovering = false;
+    console.log(
+      JSON.stringify({
+        time: Date.now(),
+        event: "forecast.poll",
+        ...outcome,
+        recovered,
+        ...usage,
+      }),
+    );
     if (outcome.reason === "denied") {
       process.exitCode = 1;
       return;
@@ -57,6 +69,8 @@ async function main() {
   }
 }
 main().catch(() => {
-  console.error("Worker startup or execution failed");
+  console.error(
+    JSON.stringify({ time: Date.now(), event: "forecast.fatal", state: "failed" }),
+  );
   process.exitCode = 1;
 });

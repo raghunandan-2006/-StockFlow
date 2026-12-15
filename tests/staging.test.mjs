@@ -456,6 +456,40 @@ test("F01/F02/F20 production edge enforces same-origin HTTPS, headers and body l
   );
 });
 
+function scrape() {
+  return compose([
+    "exec",
+    "-T",
+    "api",
+    "node",
+    "-e",
+    "fetch('http://127.0.0.1:9464/metrics',{signal:AbortSignal.timeout(4000)}).then(r=>r.text()).then(t=>console.log(t))",
+  ]).stdout;
+}
+test("F02 private metrics detect database admission loss and recovery over TLS", async () => {
+  assert.equal((await call("/metrics")).status, 404);
+  assert.equal((await call("/health/metrics")).status, 404);
+  const healthy = scrape();
+  assert.match(healthy, /stockflow_ready 1/);
+  assert.match(healthy, /stockflow_db_pool_max 2/);
+  assert.ok(Object.values(passwords).every((p) => !healthy.includes(p)));
+  sql(
+    "ALTER ROLE stage_api NOLOGIN; SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE usename='stage_api'",
+  );
+  try {
+    assert.equal((await call("/health/live")).status, 200);
+    assert.equal((await call("/health/ready")).status, 503);
+    const report = scrape();
+    assert.match(report, /stockflow_ready 0/);
+    assert.match(report, /stockflow_db_failures_total\{kind="connection"\} [1-9]/);
+  } finally {
+    sql("ALTER ROLE stage_api LOGIN");
+  }
+  const start = performance.now();
+  assert.equal((await call("/health/ready")).status, 200);
+  console.log("Synthetic F02 DB readmission to HTTPS readiness ms", performance.now() - start);
+  assert.match(scrape(), /stockflow_ready 1/);
+});
 test("F02/F17/F18/F21 runtime loses readiness on excess grants and shuts down cleanly", async () => {
   sql("GRANT stockflow_ml TO stage_api;");
   assert.equal((await call("/health/ready")).status, 503);
@@ -476,4 +510,27 @@ test("F02/F17/F18/F21 runtime loses readiness on excess grants and shuts down cl
   assert.match(logs, /Shutdown complete/);
   assert.ok(Object.values(passwords).every((password) => !logs.includes(password)));
   assert.equal((await call("/health/ready")).status, 502);
+});
+
+test("F02 API interruption and container restart recover HTTPS readiness", async () => {
+  for (const command of ["start", "restart"]) {
+    const start = performance.now();
+    compose([command, "api"]);
+    let ready = false;
+    while (performance.now() - start < 30000) {
+      if ((await call("/health/ready").catch(() => null))?.status === 200) {
+        ready = true;
+        break;
+      }
+      await delay(200);
+    }
+    assert.ok(ready);
+    console.log(
+      "Synthetic F02 API",
+      command,
+      "to HTTPS readiness ms",
+      performance.now() - start,
+    );
+    assert.match(scrape(), /stockflow_ready 1/);
+  }
 });

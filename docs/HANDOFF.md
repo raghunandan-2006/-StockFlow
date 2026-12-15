@@ -1,4 +1,16 @@
-# StockFlow handoff · Phase 8E engineering review
+# StockFlow handoff · Phase 8F
+
+15 December 2026 · F01/F02/F06–F08/F14/F17/F18/F21 · Authorized local observability and disposable recovery review from clean main c42a160. Preserve schema 13 and all existing privileges. No new services, installs, external storage, Neon, live worker authorization, deployment, commit, push or Phase 9A.
+
+**PASS at the Phase 8F local engineering review gate. Stop here.** 271 distinct passing cases include all 259 baseline cases, four new backend cases, six new PostgreSQL cases and two new staging cases. Schema 13 and the existing grants are unchanged. See [D40](DECISIONS.md), [operational signals and incident response](OPERATIONS.md), [recovery](RECOVERY.md), [deployment](DEPLOYMENT.md) and [the full review and inventory](PROGRESS.md#phase-8f-engineering-review).
+
+The encrypted synthetic restore matched 1,242 rows in 46 tables and all 13 migration checksums. A second cluster, interrupted restore, fresh retry, reconciliation, quarantine and application verification took 9.95 seconds locally. The per-run key is discarded. No retained production backup, RPO, RTO or availability evidence. Keep 24 hours and four hours provisional.
+
+Use API and worker 8f with migration 8e and edge 8d for this rehearsal. The local build layered changed files on accepted 8e images after offline dependency layers missed cache. The final local images passed HTTPS and high/critical checks against the dated feed. Keep all 38 lower or unclassified worker matches open. Require a clean CI build, fresh scans, private collector and alert delivery verification, real backup storage and key approval, off-site and PITR rehearsal, deployed security, F08 load, F22 accessibility and model review before release. Production worker authorization remains disabled. No permission to proceed beyond this gate.
+
+## Phase 8E record
+
+Historical gate superseded only for the authorized Phase 8F work.
 
 15 December 2026 · F02/F17/F18/F21 · The user authorized local Phase 8E, forward migration 13, scoped scheduling grants, Linux build inputs and disposable container dependencies. Keep production authorization off. No Neon, deployment, commit, push, Phase 8F or AI work.
 

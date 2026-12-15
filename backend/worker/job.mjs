@@ -95,7 +95,7 @@ export async function execute(connection, scope, shutdown, train = compute) {
         .query("SELECT planning_api.job_failed($1,$2,$3)", [job.id, scope.mode, reason])
         .catch(() => {});
     }
-    return { state: "failed", job: job?.id, reason };
+    return { state: "failed", job: job?.id, reason, totalMs: performance.now() - start };
   } finally {
     const forceClose = setTimeout(terminate, 2000);
     await client.end().catch(() => {});

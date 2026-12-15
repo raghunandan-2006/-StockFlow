@@ -92,7 +92,8 @@ jobs:
       - name: Build the production images
         run: |
           for target in api edge migration worker; do
-            tag=8e
+            tag=8f
+            if [ "$target" = migration ]; then tag=8e; fi
             if [ "$target" = edge ]; then tag=8d; fi
             docker build --target "$target" --tag "stockflow-$target:$tag" .
           done
@@ -107,7 +108,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trivy"
           failed=0
           for target in api edge migration worker; do
-            tag=8e
+            tag=8f
+            if [ "$target" = migration ]; then tag=8e; fi
             if [ "$target" = edge ]; then tag=8d; fi
             docker save "stockflow-$target:$tag" -o "$RUNNER_TEMP/stockflow-$target.tar"
             docker run --rm --pull=never --cap-drop=ALL --security-opt=no-new-privileges \

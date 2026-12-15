@@ -230,6 +230,7 @@ test("F17 connection loss during computation aborts training, reclaims after exp
     disconnected = true;
     throw Error("interrupted");
   });
+  const disconnectedAt = performance.now();
   assert.equal(outcome.reason, "database");
   assert.equal(sessions, 1);
   assert.equal(disconnected, true);
@@ -245,6 +246,10 @@ test("F17 connection loss during computation aborts training, reclaims after exp
   assert.equal(interrupted.reason, "interrupted");
   await advance();
   assert.equal((await execute(connection, scope, signal, fixtureReport)).state, "complete");
+  console.log(
+    "Synthetic F17 accelerated disconnect through interrupted retry to publication ms",
+    performance.now() - disconnectedAt,
+  );
   assert.equal(
     (await f.one("SELECT count(*)::int n FROM planning_private.job WHERE state='running'")).n,
     0,
