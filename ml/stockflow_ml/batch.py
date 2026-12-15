@@ -72,7 +72,8 @@ if __name__ == "__main__":
         if len(raw) > 16_000_000:
             raise ValueError("Extract too large")
         request = json.loads(raw)
-        print(json.dumps(batch(request["items"], request["required"], request["recent"]),
-                         allow_nan=False))
+        report = batch(request["items"], request["required"], request["recent"])
+        report["inputHash"] = hashlib.sha256(raw).hexdigest()
+        print(json.dumps(report, allow_nan=False))
     else:
         raise SystemExit("Use --synthetic or the StockFlow job runner")

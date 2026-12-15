@@ -28,6 +28,13 @@
 !infrastructure/caddy/go.sum
 !infrastructure/caddy/main.go
 !infrastructure/migrate.mjs
+!backend/worker/
+!backend/worker/*.mjs
+!ml/
+!ml/requirements-linux.lock
+!ml/stockflow_ml/
+!ml/stockflow_ml/**/*.py
+!ml/stockflow_ml/*.py
 **/.env*
 **/.npmrc
 **/*.pem

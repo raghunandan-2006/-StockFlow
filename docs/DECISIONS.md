@@ -105,3 +105,7 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## Phase 8D engineering decision · 2026-12-15
 
 **D38 · F01/F02/F08/F17/F18/F20–F22** — Prepare a same-origin Caddy edge and restricted API and migration images around the existing application. Use bounded application pooling on a direct TLS connection first. Keep migration ownership, runtime execution and ML scope separate, and leave the ML worker under its synthetic safeguards. Preserve migrations 1–12 and the current business policies. The [deployment runbook](DEPLOYMENT.md) records the proposed topology and the checks required before an approved release.
+
+## Phase 8E engineering decision · 2026-12-15
+
+**D39 · F02/F17/F18/F21** — The user approved forward migration 13, scoped scheduler grants, Linux build inputs and container-only package installation. Keep the synthetic gates of D38 intact and separate. Use a disabled-by-default branch scheduler with PostgreSQL atomic claims and bounded leases. One daily batch per branch needs no broker. Keep D05 and D30–D32 unchanged. See [execution and recovery](FORECAST_WORKER.md). No production enrollment or deployment is authorized.

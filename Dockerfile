@@ -69,6 +69,57 @@ USER 1000:1000
 ENTRYPOINT ["node", "migrate.mjs"]
 CMD ["deploy"]
 
+FROM node:26.15.0-trixie-slim@sha256:d1bc497dd8ceb2b022365a924f667bca16d1cfe64079911ede70f426a8346818 AS worker-node
+RUN dpkg-query -s libatomic1 > /atomic.status
+
+FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS worker-python
+COPY ml/requirements-linux.lock /build/
+RUN python -m pip install --no-cache-dir --only-binary=:all: --require-hashes --target=/packages -r /build/requirements-linux.lock \
+    && PYTHONPATH=/packages python -m pip check
+
+FROM runtime-dependencies AS worker-pg
+RUN mkdir /driver && cp -r node_modules/pg* node_modules/postgres-* node_modules/split2 node_modules/xtend /driver/
+
+FROM python:3.14-slim-trixie@sha256:03d49e06b761277805c529646a538515c22d7b1e2240fc62b704b0e027a2ae2e AS worker-libs
+# F17. Package only the interpreter, its required native libraries and their
+# complete dpkg records. No shell, pip, database clients or system management tools.
+COPY --from=worker-node /atomic.status /rootfs/var/lib/dpkg/status
+COPY --from=worker-node /usr/share/doc/libatomic1/ /rootfs/usr/share/doc/libatomic1/
+COPY --from=worker-node /usr/lib/x86_64-linux-gnu/libatomic.so.1* /rootfs/usr/lib/x86_64-linux-gnu/
+RUN set -eu; \
+    mkdir -p /rootfs/etc /rootfs/usr/local/bin /rootfs/usr/local/lib /rootfs/tmp; \
+    chmod 1777 /rootfs/tmp; \
+    cp -L /etc/os-release /etc/debian_version /rootfs/etc/; \
+    for pkg in libc6 libbz2-1.0 libffi8 libgcc-s1 liblzma5 libssl3t64 libstdc++6 libzstd1 zlib1g; do \
+      echo >> /rootfs/var/lib/dpkg/status; dpkg-query -s "$pkg" >> /rootfs/var/lib/dpkg/status; \
+      dpkg-query -L "$pkg" | while read -r f; do \
+        if [ -f "$f" ] || [ -L "$f" ]; then cp -a --parents "$f" /rootfs; fi; \
+      done; \
+    done; \
+    ln -s usr/lib /rootfs/lib; ln -s usr/lib64 /rootfs/lib64; \
+    cp /usr/local/bin/python3 /rootfs/usr/local/bin/; \
+    cp -a /usr/local/lib/libpython3.14.so* /rootfs/usr/local/lib/; \
+    cd /usr/local/lib; \
+    tar --exclude=site-packages --exclude=ensurepip --exclude='_uuid.*.so' --exclude='_sqlite3.*.so' \
+      --exclude='_curses*.so' --exclude='readline.*.so' --exclude='_tkinter.*.so' \
+      --exclude='_*dbm.*.so' -cf /stdlib.tar python3.14; \
+    tar -C /rootfs/usr/local/lib -xf /stdlib.tar
+
+FROM scratch AS worker
+COPY --from=worker-libs /rootfs/ /
+ENV LD_LIBRARY_PATH=/usr/local/lib
+WORKDIR /app
+COPY --from=worker-node /usr/local/bin/node /usr/local/bin/
+COPY --from=worker-python /packages/ /usr/local/lib/python3.14/site-packages/
+COPY --from=worker-pg /driver/ node_modules/
+COPY ml/stockflow_ml/ ml/stockflow_ml/
+COPY backend/worker/ backend/worker/
+USER 10002:10002
+RUN ["/usr/local/bin/node", "--input-type=module", "-e", "import 'pg'"]
+RUN ["/usr/local/bin/python3", "-B", "-c", "import ml.stockflow_ml.batch"]
+STOPSIGNAL SIGTERM
+ENTRYPOINT ["/usr/local/bin/node", "backend/worker/main.mjs"]
+
 FROM golang:1.27.5-alpine@sha256:116c17d8c68fa18fe4d06e6701246279c4640780f2b45d91282fa33b3bc8e3b1 AS caddy-binary
 ENV CGO_ENABLED=0 GOTOOLCHAIN=local GOPROXY=https://proxy.golang.org
 WORKDIR /src

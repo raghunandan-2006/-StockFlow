@@ -3,7 +3,7 @@
 DO $$
 DECLARE group_name text;
 BEGIN
-  FOREACH group_name IN ARRAY ARRAY['stockflow_runtime','stockflow_reporting','stockflow_ml'] LOOP
+  FOREACH group_name IN ARRAY ARRAY['stockflow_runtime','stockflow_reporting','stockflow_ml','stockflow_scheduler'] LOOP
     IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname=group_name) THEN
       EXECUTE format('CREATE ROLE %I NOLOGIN', group_name);
     END IF;
@@ -42,6 +42,12 @@ BEGIN
     GRANT EXECUTE ON FUNCTION planning_api.extract(uuid,uuid),planning_api.publish(uuid,uuid,jsonb) TO stockflow_ml;
     GRANT EXECUTE ON FUNCTION planning_api.browse(bytea,uuid,jsonb),
       planning_api.review(bytea,uuid,jsonb,uuid) TO stockflow_runtime;
+  END IF;
+  IF to_regprocedure('planning_api.claim(uuid,uuid,text)') IS NOT NULL THEN
+    GRANT USAGE ON SCHEMA planning_api TO stockflow_scheduler;
+    GRANT EXECUTE ON FUNCTION planning_api.claim(uuid,uuid,text),
+      planning_api.job_input(uuid,text),planning_api.job_failed(uuid,text,text),
+      planning_api.complete_job(uuid,text,jsonb) TO stockflow_scheduler;
   END IF;
 END $$;
 -- Phase 4 supply grants apply after migration 6.

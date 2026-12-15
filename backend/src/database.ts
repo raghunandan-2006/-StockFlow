@@ -76,6 +76,9 @@ export function openDatabase(url: string | undefined, poolSize = 5) {
         AND NOT has_schema_privilege(current_user,'public','CREATE')
         AND NOT pg_has_role(current_user,'stockflow_reporting','MEMBER')
         AND NOT pg_has_role(current_user,'stockflow_ml','MEMBER')
+        AND NOT pg_has_role(current_user,'stockflow_scheduler','MEMBER')
+        AND NOT has_function_privilege(current_user,'planning_api.claim(uuid,uuid,text)','EXECUTE')
+        AND NOT has_function_privilege(current_user,'planning_api.complete_job(uuid,text,jsonb)','EXECUTE')
         AND has_schema_privilege(current_user,'supply_api','USAGE')
         AND has_function_privilege(current_user,'supply_api.order_command(bytea,uuid,uuid,text,jsonb,uuid)','EXECUTE')
         AND has_schema_privilege(current_user,'retail_api','USAGE')
@@ -90,7 +93,7 @@ export function openDatabase(url: string | undefined, poolSize = 5) {
         AND NOT has_function_privilege(current_user,'planning_api.publish(uuid,uuid,jsonb)','EXECUTE')
         AND NOT has_function_privilege(current_user,'public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid)','EXECUTE')`
         .then((rows) =>
-          rows[0]?.version === 12 ? ("ready" as const) : ("unavailable" as const),
+          rows[0]?.version === 13 ? ("ready" as const) : ("unavailable" as const),
         )
         .catch(() => "unavailable" as const)
         .finally(() => {

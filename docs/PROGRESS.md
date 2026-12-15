@@ -764,3 +764,71 @@ To reproduce, build with the three target commands in the [runbook](DEPLOYMENT.m
 **PASS at the Phase 8D engineering review gate.** The final images have zero Trivy findings in the recorded feed. The checkpoint accounts for all 246 distinct cases, including the 231 original regressions. The 36 frontend, 67 backend, 106 PostgreSQL and four staging cases passed during remediation. The 33 Python cases reuse the unchanged baseline evidence. Smoke checks and scanner runs are counted separately.
 
 The remediation changed nine files from the earlier Phase 8D checkpoint. Build inputs are `.dockerignore`, `Dockerfile` and `infrastructure/caddy/{go.mod,go.sum,main.go}`. Documentation is `docs/{DEPLOYMENT,HANDOFF,PROGRESS,SECURITY}.md`. Together with the earlier inventory, the working tree contains 33 changed files relative to `1e42a07`. Hosted CI, ARM, deployed TLS and grants, backup and restore, sustained load and assisted accessibility remain release gates.
+
+## Phase 8E engineering review
+
+**PASS at the local engineering gate · schema 13 · 259 distinct passing cases.** All 246 original cases plus four new backend cases, six PostgreSQL cases and three HTTPS staging cases. Counts exclude repeats, smoke checks, benchmarks and scanners. The final isolated database run passed 112 cases in 12 suites with no skips, including the populated version 5 through 13 upgrade and a clean Prisma diff. Keep production disabled.
+
+| Final suite | Passed |
+| --- | ---: |
+| Frontend Vitest | 36 |
+| Backend Vitest | 71 |
+| Python pytest | 33 |
+| Disposable PostgreSQL | 112 |
+| Disposable TLS staging | 7 |
+
+The pinned Gitleaks 8.30.0 image ran offline with `dir --redact=100 /src` against a 223-file snapshot from `git ls-files --cached --others --exclude-standard`. Zero leaks. No new Git history was created. The prior history scan remains baseline evidence. The full hosted workflow, including fresh feeds, remains a release check. Local evidence includes `tmp/8e-db-isolated.log`, `tmp/8e-stage-release.log`, `tmp/8e-release-test.log`, `tmp/8e-py.log`, `tmp/8e-semgrep.log` and `tmp/8e-leaks.log`.
+
+15 December 2026 · F02/F17/F18/F21 · Local synthetic evidence on main eaabb06 plus workspace changes. The user approved migration 13 and the separate scheduled-worker grants, Linux image inputs and disposable container-only dependency installation. No change to migrations 1–12, npm lockfile, Windows lock, forecasting rules, UI review or purchasing authority. No production enrollment, Neon, external deployment, commit, push or follow-on phase.
+
+### Architecture and checks
+
+[D39](DECISIONS.md) and the [worker runbook](FORECAST_WORKER.md) cover privileged setup, lease recovery, business time, limits and failure procedures. The scheduler holds one session during computation. PostgreSQL stores an independent fenced attempt per branch, cutoff and attempt number. Successful completion and publication are one statement. The original synthetic-only role and loopback runner retain their checks.
+
+- Ran `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run typecheck`, `npm.cmd run test` (VITEST_MAX_WORKERS=2), `npm.cmd run build` and `npm.cmd run test:smoke`. The build, static checks, frontend, proxied health and Secure-cookie smoke checks passed. Repeated affected JavaScript checks after the final connection deadline change.
+- Ran `ml/.venv/Scripts/python.exe -m pytest -q ml/tests` with OPENBLAS_NUM_THREADS and OMP_NUM_THREADS both 1. All 33 passed. No selection, holdout, error or confidence claim changed. The new input hash is an additional pipe field.
+- Ran `node backend/scripts/verify-db.mjs --scheduler` during development and `npm.cmd run test:db` for the full disposable PostgreSQL 17 gate. The verifier applies clean migrations, repeat deployment, schema comparison, grants and upgrade checks. Early focused run passed five cases. The expanded suite includes business-time scheduling and marker denial.
+- Built `docker build --target TARGET -t stockflow-TARGET:8e .` for api, migration and worker. Reused the unchanged stockflow-edge:8d. Ran `npm.cmd run test:staging` with STOCKFLOW_OPENSSL pointing to the installed Git OpenSSL. All seven cases passed with a temporary private CA and isolated tmpfs database. The final worker completed the check of all 60 synthetic forecast totals across 20 products and three horizons. No purchase order was created.
+- Real PostgreSQL sessions raced for one job. One won. The other could neither claim overlapping work nor read or fail the winning attempt. Repeated completion-day polls did not retrain. Tested missing marker, disabled or expired schedule, role mixing, unauthorized branch and business, wrong environment, stale zone, revoked authorization, input digest mismatch, repeat extraction, malformed last forecast, late owner, prior-run survival, backoff and exhaustion. Denied direct payment and lot changes, data reads, retail submission, human review and synthetic endpoints. Existing F18 tests exercise local expiry, replacement, stale conflicts, unavailable products and draft-only approval.
+- The fixture disconnects before publication and terminates the PostgreSQL backend during computation. One active scheduler session was observed. A later attempt succeeds. Abort during computation suppresses publication. Linux SIGTERM escalation reaped an actual hung Python process in 2,536.47 ms with a 1,500 ms test deadline plus one second of grace. The Compose service also exited cleanly on stop. Tests accelerate lease and backoff timestamps as the fixture administrator. They do not measure real outage recovery time.
+
+### F17 synthetic performance
+
+One cold child per invocation. Preparation includes connection, claim and SQL extraction. Calendar and feature construction are separate. Training and prediction use the pipeline timers. Total includes startup, parsing, evaluation and serialization, so the columns do not add to total. No latency percentile or accuracy inference.
+
+| Fixture | Preparation ms | Features ms | Fit ms | Prediction ms | Publication ms | Total ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Windows two SKUs, 732 product-days, focused run | 267.53 | 95.78 | 66.31 | 12.60 | 46.24 | 5,977.83 |
+| Windows two SKUs, 732 product-days, isolated rerun | 183.91 | 46.92 | 40.88 | 11.28 | 33.95 | 3,352.64 |
+| Linux amd64 TLS, 20 SKUs, 7,320 product-days, 200 selling days | 1,038.43 | 491.10 | 805.37 | 249.05 | 139.49 | 11,616.96 |
+
+The Linux cgroup high-water mark was 227,930,112 bytes (217.37 MiB). The largest sampled CPU rate was 1.010 cores over approximately 250 ms. Samples may straddle quota windows. Docker reported 1 CPU, 768 MiB and 48 PIDs, UID 10002, read-only root, all capabilities dropped, one internal network and no port publication. Oversized input and output fail closed. The 180-second Python ceiling and five-minute lease have headroom for this workload. Keep once-daily processing after local posting settlement. Stagger branches and budget a connection per active process. Test larger catalogs, long ledgers and shared database load before adjusting limits.
+
+### F02 security evidence
+
+- `npm.cmd audit --audit-level=moderate --json` reported zero advisories. Pinned CI Semgrep ran `semgrep scan --config=p/owasp-top-ten --metrics=off --disable-version-check --strict --error --no-git-ignore backend/src backend/worker frontend/src ml/stockflow_ml infrastructure` with zero findings across 287 rules and 99 targets. Cached actionlint checked .github/workflows/ci.yml successfully.
+- Used `docker save --platform linux/amd64 IMAGE -o ARCHIVE` and Trivy 0.77.0 with `image --input /image.tar --scanners vuln --exit-on-eol 1 --format json --skip-db-update --offline-scan` against the previously recorded 15 December 01:13 UTC feed. API and migration used exit code 1 for any severity. Worker used the CI gate `--severity HIGH,CRITICAL --exit-code 1` and an additional all-severity inventory. The CI feed still refreshes. All runtime layer lists matched the reports, including the reused edge. No finding exclusions.
+- The first worker import failed on a missing libatomic. The initial full Debian runtime then produced 47 high Debian matches and one high setuptools match from pip's vendored dependency inventory. The final multi-stage build packages the necessary runtime libraries with dpkg records, excludes pip and unnecessary executables, and retains Python wheel and npm metadata. Trivy detected Debian 13.8, ten OS packages, Node and Python. The intermediate all-severity check exited 1. The final high/critical gate exited 0. Review the 38 other package matches before live use. The feed listed no fixes for them.
+
+| Runtime | Critical | High | Medium | Low | Unknown | Local inventory under tmp |
+| --- | ---: | ---: | ---: | ---: | ---: | --- |
+| API | 0 | 0 | 0 | 0 | 0 | 8e-api.json |
+| Migration | 0 | 0 | 0 | 0 | 0 | 8e-migration.json |
+| Edge, unchanged | 0 | 0 | 0 | 0 | 0 | 8d-rem-trivy-edge.json |
+| Worker | 0 | 0 | 22 | 11 | 5 | 8e-all-worker.json and 8e-release-worker.json |
+
+### Failed attempts and scope limits
+
+The sandbox process helper failed at startup. Scoped workspace commands ran through approved escalation. The Windows subprocess test initially assumed PATH would be absent. Windows supplies system variables, so the corrected test injects a synthetic ML secret and checks its absence. A first database expansion attempted to change the calendar on a business with sales. The historical-policy trigger rejected both updates and the remaining dependent recovery check could not start. The corrected case creates a different business, verifies that calendar protection and simulates a stale stored job zone. A concurrent verification run returned 10 posted, 35 conflicts and five busy responses in the 50-request retail case. The forced refund failure also returned 503 instead of 500. Kept the deadlines and assertions intact and repeated with Docker builds and scans idle.
+
+No deployed credentials, production-mode positive execution, external networking, independent promotion review, live accuracy, ARM, OOM kill, full host crash, real DST transition, long outage, 100-SKU stress, retention, backup restore or hosted CI tested. Same-UID worker code remains trusted. Require reviewed private connectivity, service isolation, alerting, signed-off operating limits and the prior F02/F08/F22 release gates. Checklist unchanged.
+
+The isolated repetition produced 10 successful checkouts and 40 stock conflicts, and the forced refund rollback passed with the original status expectation. All six scheduling cases passed. The fixture accelerated retry timestamps. The two observed cold Windows timings illustrate run-to-run variability. These are separate measurements of the same test.
+
+### Changed files relative to eaabb06
+
+- Root and CI — `.dockerignore`, `.github/workflows/ci.yml`, `AGENTS.md`, `Dockerfile`.
+- Backend — `backend/prisma/migrations/202612150013_forecast_jobs/migration.sql`, `backend/src/database.ts`, `backend/worker/config.mjs`, `backend/worker/job.mjs`, `backend/worker/main.mjs`, `backend/worker/process.mjs`.
+- Verification — `backend/db-test/planning-fixture.mjs`, `backend/db-test/scheduler.test.mjs`, `backend/db-test/security.test.mjs`, `backend/db-test/supply-upgrade.test.mjs`, `backend/scripts/verify-db.mjs`, `backend/test/scheduler.test.mjs`, `tests/staging.test.mjs`, `tests/worker-fixture.sql`.
+- ML and infrastructure — `ml/requirements-linux.lock`, `ml/stockflow_ml/batch.py`, `infrastructure/README.md`, `infrastructure/compose.staging.yml`, `infrastructure/compose.yml`, `infrastructure/database-access.sql`.
+- Documentation — `docs/ARCHITECTURE.md`, `docs/DECISIONS.md`, `docs/DEPLOYMENT.md`, `docs/FORECASTING.md`, `docs/FORECAST_WORKER.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.

@@ -1,5 +1,9 @@
 # Synthetic, disposable local rehearsal. Always apply with compose.yml first.
 services:
+  worker:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/secrets/db_ca
+    secrets: [db_ca]
   edge:
     ports: !override
       - "127.0.0.1:${STOCKFLOW_EDGE_PORT:-8443}:8443"
@@ -39,6 +43,7 @@ services:
       timeout: 2s
       retries: 20
     networks:
+      forecast_db: {}
       data:
         aliases: [wrong-db-name]
 

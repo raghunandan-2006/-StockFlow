@@ -7,9 +7,9 @@ flowchart LR
   User[Browser: React] -->|HTTPS same origin| Edge[TLS proxy / static assets]
   Edge -->|/api/v1| API[Express modular monolith]
   API -->|pooled SQL| DB[(PostgreSQL)]
-  Job[Scheduled Python training and scoring] -->|scoped read views / forecast writes| DB
-  Timer[Platform scheduler] --> Job
-  Timer --> Ops[Node alert and session cleanup jobs]
+  Job[Node branch scheduler] -->|claim, input, failure or completion| DB
+  Job <-->|bounded private pipes| Python[Python batch]
+  Timer[Platform scheduler] --> Ops[Node alert and session cleanup jobs]
   Ops --> DB
 ```
 
@@ -39,7 +39,7 @@ erDiagram
   MODEL_RUN ||--o{ FORECAST : produces
 ```
 
-Also persist count sessions/lines, refund headers and original allocations reversed, alert lifecycle, idempotency records, audit events, reorder inputs and forecast intervals. Use composite business-scoped FKs, unique business/SKU and scoped request keys, nonnegative lot balances, positive line units, exact decimal money and immutable price/tax/unit-cost snapshots. Store timestamps in UTC and expiry as local calendar dates. Preserve historical rows rather than cascading catalog deletes. Index business/product/status/expiry for allocation, business/time/ID for receipts and movements, and SKU/date/run for forecasts. Verify query plans on representative volumes.
+Also persist count sessions/lines, refund headers and original allocations reversed, alert lifecycle, idempotency records, audit events, reorder inputs and forecast points with historical evaluation evidence. Use composite business-scoped FKs, unique business/SKU and scoped request keys, nonnegative lot balances, positive line units, exact decimal money and immutable price/tax/unit-cost snapshots. Store timestamps in UTC and expiry as local calendar dates. Preserve historical rows rather than cascading catalog deletes. Index business/product/status/expiry for allocation, business/time/ID for receipts and movements, and SKU/date/run for forecasts. Verify query plans on representative volumes.
 
 ## Posting a transaction
 
@@ -92,6 +92,8 @@ Stock views poll every 2.5 s while visible and refresh on visibility and local w
 The analytics router validates bounded queries and calls one PostgreSQL statement with bound session and filter parameters. A restricted read-only definer resolves the live staff role and assigned branches. Its stable snapshot keeps sales, stock and procurement internally consistent while posting commits. The private SQL functions group events and project bounded report results. Allocation and inspection costs are reduced before joining money events. The API shares the report contract between JSON and CSV, and the browser lazy-loads the report and chart module when opened. Migration 9 adds functions and readiness requirements without changing existing data tables. See [metric rules and API](ANALYTICS.md).
 
 ## Phase 7 planning · F17/F18
+
+The [Phase 8E scheduled worker](FORECAST_WORKER.md) coordinates one business-local batch per branch and cutoff using the PostgreSQL job ledger. The Node parent owns the session. Python has no database client role. Schema 13 preserves the original D30 projection and publication logic behind separate synthetic and scheduled authorization paths. No broker or HTTP training route is involved.
 
 A local operator starts backend/scripts/forecast.mjs. A dedicated pg connection holds a branch advisory lock, reads one aggregate statement in a read-only transaction and closes that transaction before training. Only scoped JSON crosses the private Python pipe. The job writes the report with a single restricted function. The public forecast tables hold point estimates while planning_private stores worker assignments, ordered batch metadata, per-SKU evidence including unavailable states, and the unique decision-to-order link. Failed statements roll back completely. No HTTP training endpoint exists.
 

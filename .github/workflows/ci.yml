@@ -75,7 +75,7 @@ jobs:
           docker run --rm --pull=never --cap-drop=ALL --security-opt=no-new-privileges \
             -v "$PWD:/src:ro" -w /src "$SEMGREP_IMAGE" semgrep scan --config=p/owasp-top-ten \
             --metrics=off --disable-version-check --strict --error --no-git-ignore \
-            backend/src frontend/src ml/stockflow_ml infrastructure
+            backend/src backend/worker frontend/src ml/stockflow_ml infrastructure
 
   containers:
     runs-on: ubuntu-latest
@@ -91,8 +91,10 @@ jobs:
           node-version-file: .node-version
       - name: Build the production images
         run: |
-          for target in api edge migration; do
-            docker build --target "$target" --tag "stockflow-$target:8d" .
+          for target in api edge migration worker; do
+            tag=8e
+            if [ "$target" = edge ]; then tag=8d; fi
+            docker build --target "$target" --tag "stockflow-$target:$tag" .
           done
       - name: Verify the disposable HTTPS stack
         run: |
@@ -104,8 +106,10 @@ jobs:
           docker pull "$TRIVY_IMAGE"
           mkdir -p "$RUNNER_TEMP/trivy"
           failed=0
-          for target in api edge migration; do
-            docker save "stockflow-$target:8d" -o "$RUNNER_TEMP/stockflow-$target.tar"
+          for target in api edge migration worker; do
+            tag=8e
+            if [ "$target" = edge ]; then tag=8d; fi
+            docker save "stockflow-$target:$tag" -o "$RUNNER_TEMP/stockflow-$target.tar"
             docker run --rm --pull=never --cap-drop=ALL --security-opt=no-new-privileges \
               -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" \
               -v "$RUNNER_TEMP/stockflow-$target.tar:/image.tar:ro" "$TRIVY_IMAGE" \

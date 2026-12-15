@@ -259,7 +259,12 @@ test("F02/F21 service roles, owner separation, definer paths and readiness", asy
     AND (r.rolsuper OR r.rolname<>'fixture_schema_owner' OR p.proconfig IS DISTINCT FROM ARRAY['search_path=pg_catalog, public, pg_temp']
     OR EXISTS(SELECT FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0))`);
   assert.deepEqual(unsafe, []);
-  for (const group of ["stockflow_runtime", "stockflow_reporting", "stockflow_ml"]) {
+  for (const group of [
+    "stockflow_runtime",
+    "stockflow_reporting",
+    "stockflow_ml",
+    "stockflow_scheduler",
+  ]) {
     assert.deepEqual(
       await query(
         `SELECT n.nspname,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace

@@ -214,6 +214,7 @@ try {
         "supply",
         "retail",
         "planning",
+        "scheduler",
         "security",
         "audit",
         "reliability",
@@ -223,6 +224,7 @@ try {
       if (env.STOCKFLOW_REVERSE_IDENTITY === "1") suites.reverse();
       await control.query("ALTER DATABASE stockflow_test RENAME TO stockflow_template");
       for (const suite of suites) {
+        if (process.argv.includes("--scheduler") && suite !== "scheduler") continue;
         await control.query(
           "CREATE DATABASE stockflow_test TEMPLATE stockflow_template OWNER fixture_schema_owner",
         );
@@ -233,15 +235,19 @@ try {
         await control.query("ALTER DATABASE stockflow_test RENAME TO verified_" + suite);
       }
       await control.query("ALTER DATABASE stockflow_template RENAME TO stockflow_test");
-      await control.query("CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner");
-      runNode("--test", "db-test/upgrade.test.mjs");
-      await control.query(
-        "CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner",
-      );
-      await control.query(
-        "COMMENT ON DATABASE stockflow_synthetic_dev IS 'StockFlow synthetic fixtures only'",
-      );
-      runNode("--test", "db-test/supply-upgrade.test.mjs");
+      if (!process.argv.includes("--scheduler")) {
+        await control.query(
+          "CREATE DATABASE stockflow_upgrade_test OWNER fixture_schema_owner",
+        );
+        runNode("--test", "db-test/upgrade.test.mjs");
+        await control.query(
+          "CREATE DATABASE stockflow_synthetic_dev OWNER fixture_schema_owner",
+        );
+        await control.query(
+          "COMMENT ON DATABASE stockflow_synthetic_dev IS 'StockFlow synthetic fixtures only'",
+        );
+        runNode("--test", "db-test/supply-upgrade.test.mjs");
+      }
     } finally {
       await control.end();
     }

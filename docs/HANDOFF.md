@@ -1,4 +1,16 @@
-# StockFlow handoff · Phase 8D engineering review
+# StockFlow handoff · Phase 8E engineering review
+
+15 December 2026 · F02/F17/F18/F21 · The user authorized local Phase 8E, forward migration 13, scoped scheduling grants, Linux build inputs and disposable container dependencies. Keep production authorization off. No Neon, deployment, commit, push, Phase 8F or AI work.
+
+**PASS at the Phase 8E local engineering review gate.** Stop here. All 246 prior cases and 13 additions passed. The 259 distinct cases comprise 36 frontend, 71 backend, 33 Python, 112 disposable PostgreSQL and seven HTTPS staging cases. The final isolated run passed the original retail contention assertions and the populated schema upgrade. See the verification log for failures under concurrent scanner load and remaining release checks.
+
+**Schema 13 · main eaabb06 plus workspace changes.** Read the [scheduled worker runbook](FORECAST_WORKER.md), [D39](DECISIONS.md) and [engineering evidence](PROGRESS.md#phase-8e-engineering-review). The old Windows path and stockflow_ml remain synthetic only. The new disabled profile uses stockflow_scheduler, a separate scoped login, database leases and one atomic publication. Use the version 13 API and migration images with the unchanged edge. Preserve migrations 1–12. Keep both worker roles out of the API login.
+
+All four runtime images pass the high/critical gate on the dated local feed. Review 38 lower or unclassified worker package matches before any release. Keep production network, effective grants, data authorization, independent model review, capacity, monitoring, restore and prior F02/F08/F22 gates open.
+
+## Phase 8D record
+
+The following is the historical Phase 8D handoff. Its gate and schema were superseded by the Phase 8E authorization above.
 
 15 December 2026 · F01–F22 · Schema 12 · Base main at 1e42a07
 

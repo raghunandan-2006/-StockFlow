@@ -40,7 +40,7 @@ export function portableFixture(items) {
   };
 }
 
-export async function planningFixture(db) {
+export async function planningFixture(db, scheduled = false) {
   const query = async (sql, args) => (await db.query(sql, args)).rows;
   const one = async (...args) => (await query(...args))[0];
   const marker = await one(
@@ -160,17 +160,20 @@ export async function planningFixture(db) {
     }
   }
   const url = new URL(process.env.TEST_DATABASE_URL);
-  url.username = "fixture_forecaster";
+  url.username = scheduled ? "fixture_scheduler" : "fixture_forecaster";
   url.password = randomBytes(32).toString("hex");
   const ddl = await one(
-    "SELECT format('CREATE ROLE fixture_forecaster LOGIN PASSWORD %L IN ROLE stockflow_ml',$1::text) AS sql",
+    scheduled
+      ? "SELECT format('CREATE ROLE fixture_scheduler LOGIN PASSWORD %L IN ROLE stockflow_scheduler',$1::text) AS sql"
+      : "SELECT format('CREATE ROLE fixture_forecaster LOGIN PASSWORD %L IN ROLE stockflow_ml',$1::text) AS sql",
     [url.password],
   );
   await query(ddl.sql);
-  await query("INSERT INTO planning_private.worker VALUES('fixture_forecaster',$1,$2)", [
-    tenant,
-    site,
-  ]);
+  if (!scheduled)
+    await query("INSERT INTO planning_private.worker VALUES('fixture_forecaster',$1,$2)", [
+      tenant,
+      site,
+    ]);
   return {
     tenant,
     site,

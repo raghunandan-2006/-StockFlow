@@ -14,7 +14,7 @@ x-restricted: &restricted
 services:
   api:
     <<: *restricted
-    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8d}
+    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8e}
     build:
       context: ..
       target: api
@@ -61,7 +61,7 @@ services:
   migrate:
     <<: *restricted
     profiles: [ops]
-    image: ${STOCKFLOW_MIGRATION_IMAGE:-stockflow-migration:8d}
+    image: ${STOCKFLOW_MIGRATION_IMAGE:-stockflow-migration:8e}
     build:
       context: ..
       target: migration
@@ -74,7 +74,30 @@ services:
     secrets: [migration_url]
     networks: [data]
 
+  worker:
+    <<: *restricted
+    profiles: [forecast]
+    image: ${STOCKFLOW_WORKER_IMAGE:-stockflow-worker:8e}
+    build:
+      context: ..
+      target: worker
+    restart: "on-failure:3"
+    cpus: 1
+    mem_limit: 768m
+    memswap_limit: 768m
+    pids_limit: 48
+    stop_grace_period: 80s
+    tmpfs: ["/tmp:rw,noexec,nosuid,nodev,size=16m"]
+    environment:
+      FORECAST_AUTHORIZATION: ${FORECAST_AUTHORIZATION:-disabled}
+      FORECAST_BUSINESS: ${FORECAST_BUSINESS:-}
+      FORECAST_BRANCH: ${FORECAST_BRANCH:-}
+    secrets: [worker_url]
+    networks: [forecast_db]
+
 networks:
+  forecast_db:
+    internal: true
   ingress: {}
   gateway:
     internal: true
@@ -85,6 +108,8 @@ networks:
   data: {}
 
 secrets:
+  worker_url:
+    file: ${STOCKFLOW_WORKER_SECRET:-../.secrets/worker-url}
   runtime_url:
     file: ${STOCKFLOW_RUNTIME_SECRET:?Set a runtime URL secret file}
   edge_tls_cert:

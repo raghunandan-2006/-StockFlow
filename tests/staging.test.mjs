@@ -17,6 +17,7 @@ import { request } from "node:https";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
+import { setTimeout as delay } from "node:timers/promises";
 
 const project = "stockflow-8d-" + randomUUID().slice(0, 12);
 const env = { ...process.env };
@@ -24,6 +25,7 @@ const passwords = {
   admin: randomBytes(32).toString("hex"),
   owner: randomBytes(32).toString("hex"),
   runtime: randomBytes(32).toString("hex"),
+  worker: randomBytes(32).toString("hex"),
 };
 let dir, active, origin, edgeCA;
 
@@ -195,6 +197,11 @@ before(
     });
     await secret("STOCKFLOW_DB_ADMIN", "admin-password", passwords.admin);
     await secret(
+      "STOCKFLOW_WORKER_SECRET",
+      "worker-url",
+      scopedUrl("stage_scheduler", passwords.worker),
+    );
+    await secret(
       "STOCKFLOW_MIGRATION_SECRET",
       "migration-url",
       scopedUrl("stage_owner", passwords.owner),
@@ -230,7 +237,10 @@ before(
 
 after(async () => {
   try {
-    if (active) compose(["down", "--timeout", "30"], { label: "synthetic project cleanup" });
+    if (active)
+      compose(["--profile", "forecast", "down", "--timeout", "30"], {
+        label: "synthetic project cleanup",
+      });
   } finally {
     if (dir) {
       for (const file of await readdir(dir)) {
@@ -307,6 +317,90 @@ test("F02/F21 migration requires server identity and readiness requires schema a
       "SELECT bool_and(ssl) FROM pg_stat_ssl JOIN pg_stat_activity USING (pid) WHERE usename='stage_api';",
     ),
     "t",
+  );
+});
+
+test("F02/F17 worker requires opt-in, verified TLS and independent database enrollment", async () => {
+  env.FORECAST_AUTHORIZATION = "synthetic";
+  sql(`CREATE ROLE stage_scheduler LOGIN PASSWORD '${passwords.worker}' IN ROLE stockflow_scheduler;
+    GRANT CONNECT ON DATABASE stockflow_staging TO stage_scheduler;
+    COMMENT ON DATABASE stockflow_staging IS 'StockFlow synthetic fixtures only';`);
+  [env.FORECAST_BUSINESS, env.FORECAST_BRANCH] = sql(
+    await readFile("tests/worker-fixture.sql", "utf8"),
+  ).split("|");
+  const denied = compose(["run", "--rm", "--no-deps", "worker"], { allowFailure: true });
+  assert.equal(denied.status, 1);
+  assert.match(denied.stdout, /"reason":"denied"/);
+  assert.ok(!denied.stdout.includes(passwords.worker));
+  assert.equal(sql("SELECT count(*) FROM planning_private.job"), "0");
+  sql("UPDATE planning_private.schedule SET enabled=true");
+});
+
+test("F17 Linux supervisor forcibly reaps a Python process ignoring SIGTERM", () => {
+  const result = compose(
+    [
+      "run",
+      "--rm",
+      "--no-deps",
+      "--entrypoint",
+      "/usr/local/bin/node",
+      "worker",
+      "--input-type=module",
+      "-e",
+      `
+    import {supervise} from "./backend/worker/process.mjs";
+    import assert from "node:assert/strict";
+    const start=performance.now();
+    await assert.rejects(supervise("/usr/local/bin/python3",["-c",
+      "import signal,time; signal.signal(signal.SIGTERM,signal.SIG_IGN); time.sleep(60)"],
+      Buffer.from("{}"),new AbortController().signal,1500),/^Error: timeout$/);
+    assert.ok(performance.now()-start>=2400);
+    console.log("Synthetic F17 hung child reaped in ms",performance.now()-start);
+  `,
+    ],
+    { timeout: 30000 },
+  );
+  console.log(result.stdout.trim());
+});
+
+test("F17 isolated Linux worker publishes all 60 synthetic forecasts and stops cleanly", async () => {
+  compose(["up", "-d", "--no-build", "--pull", "never", "worker"]);
+  const id = compose(["ps", "-q", "worker"]).stdout.trim();
+  const info = JSON.parse(run("docker", ["inspect", id]).stdout)[0];
+  assert.equal(info.Config.User, "10002:10002");
+  assert.equal(info.HostConfig.ReadonlyRootfs, true);
+  assert.deepEqual(info.HostConfig.CapDrop, ["ALL"]);
+  assert.equal(info.HostConfig.Memory, 768 * 1024 * 1024);
+  assert.equal(info.HostConfig.NanoCpus, 1e9);
+  assert.equal(info.HostConfig.PidsLimit, 48);
+  assert.equal(Object.keys(info.NetworkSettings.Networks).length, 1);
+  assert.equal(Object.keys(info.HostConfig.PortBindings ?? {}).length, 0);
+  const until = Date.now() + 260000;
+  let result;
+  do {
+    await delay(750);
+    const logs = compose(["logs", "--no-log-prefix", "--no-color", "worker"]).stdout;
+    assert.ok(Object.values(passwords).every((p) => !logs.includes(p)));
+    if (logs.trim()) result = JSON.parse(logs.trim().split("\n").at(-1));
+  } while (!result && Date.now() < until);
+  assert.equal(result?.state, "complete", result?.reason);
+  assert.equal(result.products, 20);
+  console.log("Synthetic F17 Linux", result);
+  assert.equal(
+    sql("SELECT count(*) FROM forecast_result WHERE predicted=4*horizon_days"),
+    "60",
+  );
+  assert.equal(
+    sql(
+      "SELECT count(*) FROM planning_private.job WHERE state='complete' AND run_id IS NOT NULL",
+    ),
+    "1",
+  );
+  assert.equal(sql("SELECT count(*) FROM purchase_order"), "0");
+  compose(["stop", "worker"]);
+  assert.equal(
+    run("docker", ["inspect", id, "--format", "{{.State.ExitCode}}"]).stdout.trim(),
+    "0",
   );
 });
 

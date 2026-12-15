@@ -60,9 +60,9 @@ Compute shortfall as max(0, forecast + safety − usable − confirmed inbound).
 
 The weighted fixture checks the 0.001 kg boundary. With 0.375 kg usable, no inbound, zero predicted demand and packs of 0.125 kg, thresholds of 0.375, 0.376, 0.625 and 0.626 kg produce 0, 0.125, 0.250 and 0.375 kg respectively. No positive manual override is accepted against a zero requirement.
 
-## Operator runbook
+## Local synthetic operator runbook
 
-Use only a marked disposable loopback database. The approved environment uses the existing Windows Python wheels and Node pg driver. Apply all migrations through schema 11 and the grant script using the [database guide](../infrastructure/README.md). Use an isolated login belonging only to stockflow_ml. A database administrator assigns its login name, business UUID and branch UUID in planning_private.worker. One login maps to one branch. The verifier builds such a login with temporary credentials. Supply ML_DATABASE_URL to the operator process through secure injection. Never use the schema owner or API URL for this job.
+Use only a marked disposable loopback database. The approved environment uses the existing Windows Python wheels and Node pg driver. Apply all migrations through schema 13 and the grant script using the [database guide](../infrastructure/README.md). Use an isolated login belonging only to stockflow_ml. A database administrator assigns its login name, business UUID and branch UUID in planning_private.worker. One login maps to one branch. The verifier builds such a login with temporary credentials. Supply ML_DATABASE_URL to the operator process through secure injection. Never use the schema owner or API URL for this job.
 
 ```powershell
 node backend/scripts/forecast.mjs $businessId $branchId
@@ -72,9 +72,9 @@ The command requires an opted-in stockflow_test or stockflow_synthetic_dev datab
 
 Runs persist UTC training start, generation instant, business-local cutoff, feature names, versions, input SHA-256, timings, method, fold sizes and errors. Recompute SHA-256 over the same ordered input serialized with Python json.dumps and sort_keys=True for reproducibility. A digest identifies a snapshot and cannot authenticate a compromised worker. No weights, pickle or joblib files are loaded or saved. Only the trusted local package trains and scores, using a credential-free subprocess environment. The job caps active products at 100 per business, 366 days per SKU, 16 MB input, 4 MB output, one numerical thread and 180 seconds for Python. Statements use a 30-second deadline. Exceeding bounds fails closed. Larger catalogs, long movement histories, multiple timezones with DST, real feeds, promotion effects, retention, drift monitoring and hosted scheduling remain unverified.
 
-## Future production execution proposal · Phase 8 approval required
+## Scheduled execution and release controls · Phase 8E
 
-This is a design proposal only. Keep the local runner and synthetic marker check intact. Before connecting any live source, obtain separate written authorization for the environment, branches, data processing, retention, schedule, operating limits and rollback plan. Require a reviewed forward migration and a separate disabled-by-default production job. Do not mark any real database as synthetic.
+The [scheduled worker](FORECAST_WORKER.md) implements the isolated local rehearsal. The remaining live-release requirements follow. Keep the local runner and synthetic marker check intact. Before connecting any live source, obtain separate written authorization for the environment, branches, data processing, retention, schedule, operating limits and rollback plan. Use reviewed migration 13 and the separate disabled-by-default worker. Do not mark any real database as synthetic.
 
 1. Deploy a reviewed immutable worker build with verified dependency hashes to an isolated scheduler. Limit egress to a designated database endpoint with verified TLS. Use a short-lived, dedicated service identity scoped to one business and branch. No general table, procurement, inventory or HTTP administration access.
 2. Require explicit environment and branch authorization on the database side. Permit only the approved read-only projection and narrow transactional publication. Use a separate identity for independent validation of model version, snapshot hash, cutoff, schema, series coverage, quantity precision and resource limits before promotion. Keep data off command lines and out of logs.
