@@ -909,3 +909,67 @@ No clean networked image rebuild, new advisory download, hosted CI, fresh regist
 - Recovery and verification — `backend/scripts/recovery-archive.mjs`, `backend/scripts/recovery-cluster.mjs`, `backend/scripts/verify-db.mjs`, `backend/db-test/recovery-fixture.mjs`, `backend/db-test/recovery.test.mjs`, `backend/db-test/scheduler.test.mjs`, `backend/db-test/supply.test.mjs`, `backend/test/metrics.test.ts`, `tests/staging.test.mjs`.
 - Infrastructure — `infrastructure/README.md`, `infrastructure/alerts.yml`, `infrastructure/compose.yml`, `infrastructure/worker-health.sql`.
 - Documentation — `docs/DECISIONS.md`, `docs/DEPLOYMENT.md`, `docs/HANDOFF.md`, `docs/OPERATIONS.md`, `docs/PROGRESS.md`, `docs/RECOVERY.md`.
+
+## Phase 9A engineering review
+
+15 December 2026 · F01/F02/F08/F15/F16/F21/F22 · **PASS at the local mock-only engineering review** on main at a4a11a9. [D41](DECISIONS.md) and the [copilot contract, threat model and evaluation plan](COPILOT.md) define the boundary. No production authorization, migration, grant, dependency, remote action or later phase. F17/F18 remain separate. No master checklist changes. Stop at this gate. Phase 9B requires separate approval.
+
+### Recovery and implementation
+
+Read the handoff and project agreement, Phase 8F evidence, D40, identity and analytics rules, authorization, architecture and security sections. Ran `git status --short -buall`, `git rev-parse --short HEAD`, `git diff --check`, `git diff --stat` and inspected tracked and untracked sources. The initial ten modified files and six new modules contained a working foundation including mock configuration, synthetic reads, bounded orchestration, live checks, evidence rendering, partial instrumentation, a database test and a navigation link. The imported screen was missing. Prior acceptance was unverified.
+
+Preserved the recovered implementation. Isolated evidence and retries from adapter mutation, charged the serialized request envelope, counted retry exhaustion, guarded cancellation around pending identity checks, clarified the fixture calculations and limited answer kinds to verified synthetic calculations or abstention. Added staff results, branch selection, cancel, clear, focus recovery, safe errors, tests, role coverage, browser checks and documentation. No unrestricted prompt or employee context enters the adapter. Every branch uses the same synthetic facts. The two protected operations bring the local matrix to 73 protected and five public operations.
+
+### Distinct test evidence
+
+| Suite | 8F baseline | Added | Passed |
+| --- | ---: | ---: | ---: |
+| Frontend Vitest | 36 | 7 | 43 |
+| Backend Vitest | 75 | 22 | 97 |
+| Python ML | 33 | 0 | 33 |
+| Disposable PostgreSQL 17 | 118 | 1 | 119 |
+| Local HTTPS staging | 9 | 0 | 9 |
+| **Total** | **271** | **30** | **301** |
+
+All five suites ran. No skipped cases or final suite failures. Focused runs, repeated assertions, smoke, browsers, widths, accessibility rules and scans are separate evidence. All fixtures synthetic. No live model quality or general injection-resistance claim.
+
+- F01/F02/F08/F15/F16/F21 · 19 backend unit cases exercise configuration, both calculations, abstention and injection, entry scope, revocation and changed authorization at both rechecks, rejected tools and arguments, writes, output limits, fabricated evidence, mutation, tool count, context, token accounting, transient and permanent failures, cancellation, deadlines and admission. Three HTTP cases cover request schema, oversized bodies, a removed final assignment, per-member limits and log/metric canaries. Simulated mid-request changes use controlled identity results.
+- F01/F02/F16 · The added restricted PostgreSQL case covers production off, local opt-in, owner and manager success, cashier, guest, expired, revoked, removed and disabled session denials, foreign business and unassigned branch rejection, Origin, CSRF and no-store. The existing migration repeat, drift, grant, concurrency, rollback, recovery and populated upgrade assertions passed unchanged. Per-suite passes were 7, 14, 9, 31, 9, 6, 6, 16, 9, 8, 2, 1 and 1. Schema remains 13.
+- F01/F02/F15/F16/F22 · Seven UI cases cover cashier navigation, disabled and unknown mode, structured accessible evidence, branch changes, cancellation with late delivery, session loss, safe failure, retry and abstention.
+
+### Commands, failures and corrections
+
+The Windows sandbox helper failed to initialize with a setup refresh error. Scoped workspace commands used automatic approval review. A first PowerShell search used unsupported path expansion and was repeated with explicit paths. A premature test launcher invocation lacked its helper and was rerun directly. Neither ran a failed application assertion. No tools or images were downloaded. Commands below ran from the root with existing dependencies. npm used offline mode and CHECKPOINT_DISABLE=1. Logs are ignored under tmp/9a-*.log.
+
+1. Ran `npm.cmd run test -w backend -- copilot.test.ts` (19), `npm.cmd run test --workspaces -- copilot` (7 frontend and 22 backend) and `npm.cmd run test:db` with GITHUB_ACTIONS=false (119). Subsequent edits to database-tested sources were formatting only. Prettier used `node_modules/.bin/prettier.cmd --write` on the changed TypeScript, TSX, MJS and CSS files.
+2. Ran `npm.cmd run build`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run typecheck`, `npm.cmd run test`, `npm.cmd run test:smoke` and `ml/.venv/Scripts/python.exe -m pytest -q ml/tests` with OPENBLAS_NUM_THREADS and OMP_NUM_THREADS set to 1 for Python. All exited zero. Repeated build and static checks after focus or harness edits. Smoke covered frontend, proxied health and production Secure-cookie behavior.
+3. Ran `node backend/scripts/verify-db.mjs --browser ENGINE copilot` with chromium, firefox and webkit. After the first Chrome pass, added focus handling for pending requests, answers, errors and cancellation. Firefox then timed out waiting for the owner example after the manager check. The owner directory starts an asynchronous read that temporarily disables navigation. The test now waits for a loaded enabled employee row and asserts enabled navigation before pressing Enter. Kept the original 9000 ms timeout and assertions. All three final runs passed on Chrome 158.0.8127.108, Firefox 162.0 and WebKit 27.2. Cashier link absent, manager revenue and owner stock keyboard flows, answer focus and clear passed. No geometry issues at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 CSS px. Chrome axe at 1280 reported 44 rules passed, no incomplete checks and no violations for each result. See tmp/9a-checked-*.log.
+4. Used the cached runtime images with the following local layers. Compose defaults remain unchanged. Only the staging command uses these overrides. Keep the clean rebuild gate open because the earlier layers, including older hashed assets, remain present. The new entry document references the new build.
+
+```powershell
+"FROM stockflow-api:8f`nCOPY . /app/dist/" | docker build --network=none --pull=false --progress=plain -f - -t stockflow-api:9a backend/dist
+"FROM stockflow-edge:8d`nCOPY . /srv/" | docker build --network=none --pull=false --progress=plain -f - -t stockflow-edge:9a frontend/dist
+$env:STOCKFLOW_API_IMAGE='stockflow-api:9a'
+$env:STOCKFLOW_EDGE_IMAGE='stockflow-edge:9a'
+$env:STOCKFLOW_OPENSSL='C:\Program Files\Git\usr\bin\openssl.exe'
+npm.cmd run test:staging
+```
+
+All nine HTTPS cases passed using migration 8e and worker 8f. Production-mode staging kept mock off. Only the existing synthetic worker test opted into execution. Checked SHA-256 of every current build file against read-only, network-disabled containers using sha256sum. All 29 API and 12 frontend files matched. Local image IDs begin add69fef37df and ee283c5c261f.
+
+### Security and release limits
+
+Ran `git diff --check` and compared `git diff --name-only a4a11a9` plus `git ls-files --others --exclude-standard` to the inventory below. All 30 matched. No Prisma, infrastructure, manifest or lockfile changes. Confirmed 13 migration directories. Copied only the inventory under an ignored tmp/9a-review directory, mounted the copy read-only at /src and ran cached Gitleaks 691af3c7c5a4 with `dir --redact=100 /src`, no pulls, network or capabilities, and no new privileges. No leaks found.
+
+For each new image used `docker save --platform linux/amd64 IMAGE -o ARCHIVE` then cached Trivy 0.77.0 (6c905f47039c), with stockflow-8d-trivy-feed mounted read-only at /root/.cache/trivy and the archive read-only at /image.tar. Scanner flags were `--rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges`. Ran `image --input /image.tar --cache-backend memory --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --exit-on-eol 1 --format json --skip-db-update --offline-scan --quiet`. Both exited zero and ordered layer IDs matched the reports in tmp/9a-api.json and tmp/9a-edge.json. Feed timestamp verified via --version as 2026-12-15 01:13:46 UTC. Reuse 8F evidence for the unchanged worker and migration images. No new all-severity or fresh-feed assertion.
+
+Preserve every Phase 8 gate. Require clean builds and hosted CI, refreshed dependency, SAST and image checks, review of 38 lower or unclassified worker findings, deployed F02 grants, TLS and private networking, collector, alert and delivery checks, retention, storage, key approval, representative backup, off-site restore, PITR and recovery drills. The proposed 24-hour RPO and four-hour RTO remain provisional. Require F08 sustained load and freshness, capacity review, F22 assisted speech, touch, mobile, Safari and zoom testing, independent model and data review and separate production authorization. No production ML. Process-local admission, byte estimation, timer cancellation and the last authorization snapshot have the limits documented in the contract. No real provider, business data, production readiness, private conversation storage or Phase 9B work was tested or approved.
+
+### Changed files relative to a4a11a9
+
+- Agreement — `AGENTS.md`.
+- API — `backend/src/app.ts`, `backend/src/config.ts`, `backend/src/identity/policy.ts`, `backend/src/identity/routes.ts`, `backend/src/identity/service.ts`, `backend/src/metrics.ts`.
+- Copilot — `backend/src/copilot/answer.ts`, `backend/src/copilot/limits.ts`, `backend/src/copilot/provider.ts`, `backend/src/copilot/routes.ts`, `backend/src/copilot/run.ts`, `backend/src/copilot/tools.ts`.
+- Staff UI — `frontend/src/identity/Access.tsx`, `frontend/src/copilot/Copilot.tsx`, `frontend/src/copilot/Result.tsx`, `frontend/src/copilot/copilot.css`.
+- Verification — `backend/db-test/security.test.mjs`, `backend/test/copilot.test.ts`, `backend/test/copilot-http.test.ts`, `frontend/test/Copilot.test.tsx`, `tests/browser/run.mjs`, `tests/browser/copilot.mjs`.
+- Documentation — `docs/ARCHITECTURE.md`, `docs/AUTHORIZATION.md`, `docs/COPILOT.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.

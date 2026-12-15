@@ -75,7 +75,7 @@ export function createApp(
   app.use(
     "/api/v1",
     express.json({ limit: "16kb", inflate: false }),
-    identityRouter(config, client),
+    identityRouter(config, client, metrics),
   );
   app.use(
     cors({

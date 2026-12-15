@@ -1,4 +1,22 @@
-# StockFlow handoff · Phase 8F
+# StockFlow handoff · Phase 9A
+
+15 December 2026 · F01/F02/F08/F15/F16/F21/F22 · **PASS at the Phase 9A local mock-only engineering review. Stop here.** Main a4a11a9 plus 30 uncommitted workspace files. Schema 13, migrations 1–13, privileges, worker restrictions and Phase 8 release gates remain unchanged. No commit, push, production ML, external deployment, live AI, Neon or Phase 9B/9C/9D work. See [scope](../AGENTS.md), [D41](DECISIONS.md), [contract and threat model](COPILOT.md) and [evidence, failures, reproduction and full inventory](PROGRESS.md#phase-9a-engineering-review).
+
+Recovery checkpoint · Confirmed main a4a11a9 and the uncommitted provider, tools, routes, limits, answer, orchestration, metrics, navigation and draft PostgreSQL case. The screen, security regression, retry exhaustion signal, evidence isolation and review documentation still needed completion. No prior 9A pass assumed.
+
+Implementation checkpoint · Provider requests isolated, retry exhaustion counted, staff view integrated. Initial F01/F02/F16 disposable regression and 19 focused backend cases passed.
+
+Final checkpoint · **301 distinct cases passed** including all 271 prior cases and 30 additions. Counts were 43 frontend, 97 backend, 33 Python, 119 disposable PostgreSQL and nine HTTPS staging. Build, lint, formatting, type checking, smoke, offline changed-file secret scan and whitespace checks passed. The browser fixture now waits for the owner directory to load before keyboard activation. Chrome, Firefox and WebKit passed the two examples at eight widths. Chrome axe reported no violations on those results. Browser runs and scans are separate from the count.
+
+### Resume from this gate
+
+GET /api/v1/copilot reports off unless a local fixture sets COPILOT_MODE=mock. Production refuses that setting. POST accepts only one assigned branch and a bounded question with Origin and CSRF. The server rechecks live membership at entry, before the synthetic tool and before release. Cashiers are denied. The provider sees canonical intent and an isolated synthetic fact only. No prompt storage or model-generated figures. Both branches of the demo use fixed evidence dated 2026-01-31. Revenue is 1100.00 INR and sellable stock is 24 each. Unrecognized questions abstain. Use `npm.cmd run build` and `node backend/scripts/verify-db.mjs --browser chromium copilot` for the disposable UI flow.
+
+Staging used local API and edge 9a layers over 8f and 8d, with unchanged migration 8e and worker 8f. Compose defaults remain unchanged. The two new images passed the high/critical check on the dated local feed. Require clean builds, fresh scans and review of the 38 worker findings. Preserve F02 deployment and TLS, private monitoring and alerts, backup and PITR rehearsal, provisional recovery objectives, F08 sustained load, F22 assisted and device checks, and data and model approval. The mock boundary is ready for separate Phase 9B scope review only. No release or further implementation is authorized.
+
+## Phase 8F record
+
+Historical authorization superseded only for the local Phase 9A scope.
 
 15 December 2026 · F01/F02/F06–F08/F14/F17/F18/F21 · Authorized local observability and disposable recovery review from clean main c42a160. Preserve schema 13 and all existing privileges. No new services, installs, external storage, Neon, live worker authorization, deployment, commit, push or Phase 9A.
 

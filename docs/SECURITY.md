@@ -1,5 +1,9 @@
 # Security design and assurance
 
+## Phase 9A · F01/F02/F08/F15/F16/F21/F22
+
+See the [mock copilot threat model](COPILOT.md#threats-and-evaluation). The adapter has no authority. The server checks the live membership and selected branch at entry, before each read and at delivery. Only a server-owned synthetic claim can be displayed. The production configuration rejects mock mode. Mock evaluation supplies no assurance about live providers. Preserve all prior release checks.
+
 ## Phase 8A assurance boundary · 2026-12-14
 
 Start with the [findings register](SECURITY_FINDINGS.md), [HTTP and role matrix](AUTHORIZATION.md) and [verification record](PROGRESS.md). The assessed configuration is a local build with synthetic data and disposable PostgreSQL. Schema 13 and current grants are required. The phase-specific notes below describe when each control was introduced.

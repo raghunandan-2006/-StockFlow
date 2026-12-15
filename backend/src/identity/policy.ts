@@ -10,6 +10,7 @@ const operations = [
   "refund.approve",
   "inventory.manage",
   "analytics.read",
+  "copilot.demo",
   "forecast.read",
   "reorder.review",
   "catalog.exchange",

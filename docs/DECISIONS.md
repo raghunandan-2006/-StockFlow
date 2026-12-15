@@ -113,3 +113,7 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## Phase 8F engineering decision · 2026-12-15
 
 **D40 · F01/F02/F06–F08/F12/F14/F17/F18/F21** — Use bounded Prometheus text on API container loopback, structured operational logs and an existing-operator aggregate query. Leave collection, Grafana, paging and external storage unprovisioned. Use PostgreSQL 17 custom archives with authenticated encryption, fresh isolated targets and complete synthetic table comparison for local recovery tests. Preserve D38, D39, schema 13, privilege boundaries and provisional recovery objectives. See [operations](OPERATIONS.md) and [recovery](RECOVERY.md).
+
+## Phase 9A engineering decision · 2026-12-15
+
+**D41 · F01/F02/F08/F15/F16/F21/F22** — Keep [the mock business copilot](COPILOT.md) inside the existing API and staff workspace. Project questions to a closed intent set and give an adapter only isolated messages and the selected synthetic read. A single deterministic fact suffices for either example. This makes exact evidence validation possible without a model-generated financial narrative, a query language, conversation storage, new grants or an orchestration framework. Use the existing session and branch policy at each trust boundary, per-process limits and D40 private metrics. Disable by default and reject production opt-in. Real providers, analytics access and forecasts require new decisions and separate authority.

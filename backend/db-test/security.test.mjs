@@ -16,11 +16,53 @@ import {
   other,
   tenant,
 } from "./security-fixture.mjs";
+import request from "supertest";
+import { createApp } from "../src/app.ts";
+import { readConfig } from "../src/config.ts";
 import { token } from "../src/identity/credentials.ts";
 import { exportCsv } from "../src/supply/csv.ts";
 
 before(setup);
 after(close);
+// F01/F02/F16. The local demo uses the same restricted runtime and synthetic sessions.
+test("F01/F02/F16 copilot requires live scope, CSRF and a nonproduction opt-in", async () => {
+  const origin = "https://synthetic.example";
+  const demo = createApp(
+    readConfig({
+      NODE_ENV: "test",
+      COPILOT_MODE: "mock",
+      APP_ORIGIN: origin,
+      LOG_LEVEL: "silent",
+    }),
+    undefined,
+    api.probe,
+    api.client,
+  );
+  const ask = (role, branch = site) =>
+    request(demo)
+      .post("/api/v1/copilot")
+      .set({
+        ...users[role].headers,
+        Cookie: users[role].headers.Cookie.replace("__Host-", ""),
+      })
+      .send({ branch, question: "Net revenue" });
+  for (const role of ["owner", "manager"]) {
+    assert.equal((await call(role, "copilot").expect(200)).body.mode, "off");
+    await call(role, "copilot", { branch: site, question: "Net revenue" }).expect(404);
+    const result = await ask(role).expect("Cache-Control", "no-store").expect(200);
+    assert.equal(result.body.metrics[0].value, "1100.00");
+    assert.equal(result.body.mode, "mock");
+    await ask(role, foreign.site).expect(403);
+    await ask(role, other).expect(403);
+  }
+  for (const role of ["guest", "expired", "disabled", "removed", "revoked", "cashier"]) {
+    const status = role === "cashier" ? 403 : 401;
+    await call(role, "copilot").expect(status);
+    await ask(role).expect(status);
+  }
+  await ask("owner").set("Origin", "https://other.example").expect(403);
+  await ask("manager").set("X-CSRF-Token", "invalid").expect(403);
+});
 const catalog = "supply/catalog/";
 const supply = "supply/branches/" + site + "/";
 const retail = "retail/" + site + "/";

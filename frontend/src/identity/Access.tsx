@@ -7,6 +7,7 @@ import { Retail } from "../retail/Retail";
 import { Supply } from "../supply/Supply";
 import "./access.css";
 
+const Copilot = lazy(() => import("../copilot/Copilot"));
 const Planning = lazy(() => import("../planning/Planning"));
 const AuditHistory = lazy(() => import("./AuditHistory"));
 const Analytics = lazy(() =>
@@ -22,6 +23,7 @@ type Mode =
   | "audit"
   | "supply"
   | "retail"
+  | "copilot"
   | "planning"
   | "analytics";
 export type Run = (task: () => Promise<void>) => void;
@@ -191,6 +193,14 @@ export function Access() {
                 >
                   Business dashboard
                 </button>
+                <button
+                  aria-current={mode === "copilot" ? "page" : undefined}
+                  className="quiet"
+                  disabled={busy}
+                  onClick={() => show("copilot")}
+                >
+                  Business copilot
+                </button>
               </>
             )}
             {me.role === "owner" && (
@@ -244,7 +254,11 @@ export function Access() {
         )}
         {note && <p role="status">{note}</p>}
         <div aria-busy={busy}>
-          {mode === "audit" && me?.role === "owner" ? (
+          {mode === "copilot" && me && (me.role === "owner" || me.role === "manager") ? (
+            <Suspense fallback={<p role="status">Loading business copilot…</p>}>
+              <Copilot me={me} csrf={csrf} />
+            </Suspense>
+          ) : mode === "audit" && me?.role === "owner" ? (
             <Suspense fallback={<p role="status">Loading audit history…</p>}>
               <AuditHistory branches={me.branches} />
             </Suspense>

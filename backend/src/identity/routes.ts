@@ -1,3 +1,5 @@
+import { copilotRouter } from "../copilot/routes.ts";
+import type { Metrics } from "../metrics.ts";
 import { databaseBusy } from "../database-errors.ts";
 import { Router, type Request, type Response, type ErrorRequestHandler } from "express";
 import type { PrismaClient } from "@prisma/client";
@@ -11,7 +13,11 @@ import { planningRouter } from "../planning/routes.ts";
 import { retailRouter } from "../retail/routes.ts";
 import { supplyRouter } from "../supply/routes.ts";
 
-export function identityRouter(config: Config, db: PrismaClient | undefined) {
+export function identityRouter(
+  config: Config,
+  db: PrismaClient | undefined,
+  metrics: Metrics,
+) {
   const router = Router();
   const options = {
     httpOnly: true,
@@ -99,6 +105,17 @@ export function identityRouter(config: Config, db: PrismaClient | undefined) {
   );
   router.post("/employees/:id/reset", async (req, res) =>
     res.json(await service(req, res).password(req.body, req.params.id)),
+  );
+  router.use(
+    "/copilot",
+    copilotRouter(
+      config,
+      (req, res) => {
+        check(read(req), "unauthorized", 401);
+        return service(req, res).current("copilot.demo");
+      },
+      metrics.copilot,
+    ),
   );
   router.use("/analytics", analyticsRouter(db, read));
   router.use("/forecasts", planningRouter(db, read));

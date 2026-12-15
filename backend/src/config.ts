@@ -1,3 +1,4 @@
+import { settings } from "./copilot/limits.ts";
 import { isIP } from "node:net";
 import { readSecret } from "./secrets.ts";
 import { databaseUrl } from "./database.ts";
@@ -47,6 +48,7 @@ export function readConfig(env: NodeJS.ProcessEnv) {
   if (!/^[1-5]$/.test(env.DB_POOL_MAX ?? "5")) throw Error("Invalid DB_POOL_MAX");
   return {
     production,
+    copilot: settings(env, production),
     appOrigin,
     host,
     port,

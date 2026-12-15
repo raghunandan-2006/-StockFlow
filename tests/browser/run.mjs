@@ -27,6 +27,7 @@ assert.ok(
     "readiness",
     "contrast",
     "audit",
+    "copilot",
     "zoom",
   ].includes(mode),
 );
@@ -86,7 +87,12 @@ try {
   );
   app.use(
     createApp(
-      readConfig({ NODE_ENV: "test", APP_ORIGIN: origin, LOG_LEVEL: "silent" }),
+      readConfig({
+        NODE_ENV: "test",
+        APP_ORIGIN: origin,
+        LOG_LEVEL: "silent",
+        COPILOT_MODE: mode === "copilot" ? "mock" : "off",
+      }),
       undefined,
       database.probe,
       database.client,
@@ -139,6 +145,7 @@ try {
   if (mode === "readiness") await (await import("./readiness.mjs")).compare(context);
   else if (mode === "contrast") await (await import("./contrast.mjs")).contrast(context);
   else if (mode === "audit") await (await import("./audit.mjs")).audit(context);
+  else if (mode === "copilot") await (await import("./copilot.mjs")).copilot(context);
   else if (mode === "zoom") await (await import("./zoom.mjs")).zoom(context, driver, env);
   else if (mode === "before" || mode === "after")
     await (await import("./lab.mjs")).measure(context);

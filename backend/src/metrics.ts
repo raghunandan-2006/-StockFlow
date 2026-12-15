@@ -30,10 +30,33 @@ export function databaseFailure(error: unknown) {
 export function createMetrics() {
   const requests = { "1xx": 0, "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0, aborted: 0 };
   const failures = { contention: 0, timeout: 0, connection: 0, rejected: 0, other: 0 };
+  const ai = {
+    requests: 0,
+    provider_failures: 0,
+    retries: 0,
+    retry_exhausted: 0,
+    tools: 0,
+    tool_failures: 0,
+    validation: 0,
+    budget: 0,
+    timeout: 0,
+    cancelled: 0,
+    input_tokens: 0,
+    output_tokens: 0,
+  };
+  let aiSeconds = 0;
   const buckets = bounds.map(() => 0);
   let active = 0,
     sum = 0;
   return {
+    copilot: {
+      count(event: keyof typeof ai, amount = 1) {
+        ai[event] += amount;
+      },
+      elapsed(start: number) {
+        aiSeconds += (performance.now() - start) / 1000;
+      },
+    },
     start() {
       const start = performance.now();
       active++;
@@ -86,6 +109,10 @@ export function createMetrics() {
         lines.push("# TYPE " + name + " counter");
         for (const [kind, n] of Object.entries(counts))
           lines.push(name + '{kind="' + kind + '"} ' + n);
+      }
+      for (const [key, value] of Object.entries({ ...ai, duration_seconds: aiSeconds })) {
+        const name = "stockflow_copilot_" + key + "_total";
+        lines.push("# TYPE " + name + " counter", name + " " + value);
       }
       const h = "stockflow_http_duration_seconds";
       lines.push("# TYPE " + h + " histogram");

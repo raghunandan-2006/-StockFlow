@@ -13,6 +13,7 @@ import { permits, type Role } from "./policy.ts";
 import { check, employee, fields, string } from "./validation.ts";
 
 type Person = {
+  business: string;
   id: string;
   login: string;
   role: Role;

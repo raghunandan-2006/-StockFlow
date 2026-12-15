@@ -1,6 +1,6 @@
-# Phase 8C authorization coverage · F01–F21
+# Authorization coverage through Phase 9A · F01–F21
 
-This inventory counts a method and each supported resource or action once. There are 76 operations, including 71 that require a live session. HEAD follows Express GET handling. Transport preflight and query variants are outside the count. Paths use /api/v1 except for health. A letter means the test suite permits that role within scope. A dash means denial. O is owner, M manager and C cashier.
+This inventory counts a method and each supported resource or action once. There are 78 operations, including 73 that require a live session. HEAD follows Express GET handling. Transport preflight and query variants are outside the count. Paths use /api/v1 except for health. A letter means the test suite permits that role within scope. A dash means denial. O is owner, M manager and C cashier.
 
 | Method and path or actions | Count | O | M | C | Boundary and observed result |
 |---|---:|---|---|---|---|
@@ -10,6 +10,7 @@ This inventory counts a method and each supported resource or action once. There
 | GET /sessions/current, POST /sessions/rotate, DELETE /sessions/current, POST /password | 4 | self | self | self | Rotation replaces the cookie, logout ends the session and password change ends all sessions. |
 | GET and POST /employees, PATCH /employees/{id}, POST /employees/{id}/reset | 4 | O | – | – | Entire target branch set must be covered. Login is immutable. Reset requires another employee and reauthentication. |
 | GET /audit-history | 1 | O | – | – | Live business and assigned branches only. Full branch coverage for shared events. Revalidate actor visibility, date window and cursors on every page. |
+| GET and POST /copilot | 2 | O | M | – | [Mock contract](COPILOT.md). GET reports mode. POST is disabled by default and unavailable in production. Require Origin, CSRF and one live assigned branch. Recheck before each synthetic read and answer. |
 | GET /supply/catalog/products and /products/{id} under that catalog | 2 | O | M | active | Cashier purchase cost withheld. Foreign detail returns 404. |
 | GET /supply/catalog/{kind} and /{kind}/{id} for categories, tax-codes, suppliers, offers | 8 | O | M | – | Business-wide. Foreign rows absent from lists and detail. |
 | POST /supply/catalog/{kind} for all five kinds, PATCH /supply/catalog/{kind}/{id} except offers | 9 | O | M | – | Offers use scoped upsert. Reject out-of-business links and unexpected writable fields. |
