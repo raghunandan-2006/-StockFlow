@@ -10,7 +10,7 @@ import { planningResult } from "./forecast.ts";
 import type { Read } from "./read.ts";
 import type { Result } from "./evidence.ts";
 
-type Control = { tools: ReturnType<typeof offer>[]; evidence: string[] };
+export type Control = { tools: ReturnType<typeof offer>[]; evidence: string[] };
 export const planner: Provider<Control> = {
   async complete({ context: { tools, evidence } }, signal) {
     signal.throwIfAborted();

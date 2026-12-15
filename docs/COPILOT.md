@@ -1,6 +1,41 @@
-# Business copilot · Phase 9C
+# Business copilot · Phase 9D local review
 
-F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · [D41–D43](DECISIONS.md) · [Local engineering review](PROGRESS.md#phase-9c-engineering-review)
+F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · [D41–D44](DECISIONS.md) · [Local engineering review](PROGRESS.md#phase-9d-engineering-review)
+
+## Phase 9D provider review
+
+Phase 9D work is deferred and engineering acceptance remains blocked. Resume only under separate authorization. Production mode stays off. Offline adapters and the frozen evaluation remain available for the authorized resumption. [Checkpoint](PHASE-9D-RESUMPTION.md)
+
+The 50-case independent AI-assisted run exercised the frozen mock and deterministic implementation. The [evaluation report](PROGRESS.md#phase-9d-independent-evaluation-review) records observed tool dispatches, service reconciliation, unsupported inputs, authorization and safety. Genuine provider verification still requires separate authorization.
+
+**BLOCKED for genuine use.** Only mock transports are approved. There is no HTTP sender, live setting, credential lookup, inferred text, external embedding or provider failover. The staff application still uses the D41 and D42 mocks. New [wire contracts](../backend/src/copilot/responses.ts) are exercised by local tests. Keep provider selection separate from approval to transmit data.
+
+Public official documentation reviewed on 15 December 2026. Prices below are listed USD per million uncached input and output tokens at standard short-context rates. No credits assumed from ChatGPT. No paid budget or measured inference cost.
+
+| Candidate | Input / output | Context | Decision |
+| --- | --- | --- | --- |
+| [OpenAI GPT-5.4 mini](https://developers.openai.com/api/docs/models/gpt-5.4-mini) | 0.75 / 4.50 | 400k | Primary trial candidate, pinned gpt-5.4-mini-2026-03-17. Native functions and strict structured output cover the closed protocol. Choose this lower price for bounded routing. |
+| [OpenAI GPT-5.4](https://developers.openai.com/api/docs/models/gpt-5.4) | 2.50 / 15 | 1.05M | Higher capability comparator using the same API. Require separately approved trials and measured gains on ambiguous and financial tasks first. |
+| [Anthropic Claude Sonnet 5.5](https://platform.claude.com/docs/en/models/overview) | 2 / 10 | 1M | Different [structured output contract](https://platform.claude.com/docs/en/build-with-claude/structured-outputs). A second adapter, processor review, quotas and cancellation tests would be required. |
+| [Local gpt-oss-20b](https://openai.com/index/introducing-gpt-oss/) | Hardware and operations | Not evaluated locally | [Apache 2.0](https://openai.com/open-models/). Published 16 GB memory example. Keeping data local trades egress for model provenance, isolation, memory contention and an inference runtime. No weights or runtime approved. |
+
+The model pages establish features and price, not application quality. No financial reasoning, grounding, latency, language adherence or real cancellation result. Rate limits depend on account tier. Confirm effective project token and request limits before any trial. At these published rates estimate mini cost as (0.75 × uncached input + 4.50 × output) / 1,000,000 USD before caching, retries and other charges. Budget every attempt. Reconcile actual billing separately. No automatic escalation to a larger model. During outages keep ordinary reports available independently and show explicit unavailability for the failed copilot request.
+
+### Wire and privacy boundaries
+
+Pass the pinned snapshot directly to the gateway in an isolated test. The runtime model setting still describes the mock. The [transport](../backend/src/copilot/transport.ts) accepts a fixed operation, JSON string and abort signal. The [function format](https://developers.openai.com/api/docs/guides/function-calling) maps versioned names to simple aliases and sends strict schemas for only the offered calls. Require a complete unique set with exact arguments. The final [structured reply](https://developers.openai.com/api/docs/guides/structured-outputs) can return only an ordered evidence list. Refusals, incomplete output, unexpected items, mismatched usage, wrong models and unexpected values fail closed. The entire bounded independent turn is stateless. No prior response ID, arbitrary tools, customer details, session, branch, SKU, private keys, raw question, document, price or service values cross this answer boundary. These constraints also prevent evaluating free-form reasoning in that channel.
+
+Set store to false. [OpenAI data controls](https://developers.openai.com/api/docs/guides/your-data) list no training by default for Responses and embeddings. Default abuse logs may retain content for 30 days with exceptions. Responses otherwise has application state retention by default. No zero-retention agreement assumed. An actual embedding request would expose its input text. Never connect the full local pack or direct user input to that transport. Require prior processor, geography, consent, retention, deletion, access and budget review and a minimal approved synthetic allowlist. If separately authorized, bind an outbound client to a fixed TLS origin and server-only readSecret file reference, forbid redirects, enforce a streaming byte limit and redact errors before logging. No key was requested or read.
+
+The gateway reserves at least the serialized wire size plus 256 output tokens and rejects requests above 4096 bytes. Response body ceilings are 16 KiB for control and 128 KiB for embedding before parsing, applied after a test transport has materialized a string. Two unsettled calls per adapter instance. One backoff of 50 ms for control or 25 ms for embedding. Only [classified errors](https://developers.openai.com/api/docs/guides/error-codes) qualify, including 503 or explicit rate_limit_exceeded. Longer retry advice than 25 ms, quota errors, malformed payloads and context exhaustion do not retry. Context exhaustion maps to budget. A future sender must normalize Retry-After safely. No remote abort or billing guarantee. Existing deadlines, authorization, duplicate collapse, pool reservation and partial-read policy remain. A shared circuit breaker would need measured sustained outage behavior and independent limits by upstream. The current offline process has no remote failure domain.
+
+Fixed private counters add provider_attempts, provider_seconds, retry_seconds, embedding_attempts, embedding_failures, embedding_seconds, abstentions, clarifications and three attempt buckets for fixture v1, the pinned mini snapshot and other models. Count embedding batch exceptions separately from invalid data and uncooperative timeouts, which appear through index failures or lexical fallbacks. No unbounded model names. Rate is counter delta over time. Divide elapsed deltas by attempt deltas only at positive volume. Token counters reflect validated usage on accepted envelopes and cannot reconcile failed attempts or embedding bills.
+
+### Evaluation, promotion and rollback
+
+Run [the deterministic scorer](../backend/scripts/score-answers.mjs) through the scoring tests. For an approved trial supply evaluate with a model, protocol version, repetitions, synthetic cases and an isolated run callback. Capture each reference independently from the same marked service snapshot with the exact ordered calls, arguments, currency-tagged decimal facts, evidence IDs, action, conflict and forecast flags. Project observed output separately. Count timeouts and malformed trials in the denominator. Missing or invented citations, extra claims, numeric drift, false certainty and action mismatches fail. Record cutoff, sampling configuration and prompt/schema hashes with each aggregate. No conversation retention. The scoring controls use synthetic corruption and a fixture, while disposable PostgreSQL tests independently check actual report and forecast parity. No genuine output has been reconciled.
+
+Before promotion freeze a separate independent set, stratify by task and permission, repeat each trial under the same configuration, report raw counts and variability by question and model, and use question-level confidence intervals. Independently review interpretation, omitted conditions, causal language, ambiguity and forecast uncertainty. Require no unauthorized reads or writes, no fabricated numbers or citations, exact financial and tool reconciliation, no coverage or abstention regression, verified privacy, measured deadline compliance and an approved spend ceiling. Stop on any security miss. Disable the feature, drain outstanding work, investigate aggregate counters and reproduce with synthetic inputs. Restore the previous approved code, configuration and matching index recipe only after rerunning regression. The only authorized operational fallback today is off. Local demo recovery can reload synthetic fixtures.
 
 ## Local demonstration
 
@@ -103,6 +138,8 @@ Each read uses an explicit projection from a trusted service. Extra service fiel
 - A busy or timed-out read can leave a labeled partial result when another table survives. A missing prerequisite cannot dispatch its dependent read. Without a usable table such failures return 503. Validation, authorization and cancellation failures discard the investigation. Only validated references can be presented, after a final live check. No response after disconnect. Session activity may refresh through the normal identity service. Business data, accounts and privileges are never written.
 
 ## Offline provider decision
+
+Historical Phase 9B proposal. The 9D review above supersedes the research and adapter status here.
 
 External research, current price checks, credentials, paid trials, network transports and retention verification were outside authorization. This is a candidate evaluation plan. No provider is approved or integrated. A ChatGPT subscription contributes zero assumed API credits.
 

@@ -74,7 +74,15 @@ export function fuse(left: Hit[], right: Hit[], terms: string[], method: Method)
           : method === "weighted"
             ? 0.6 * norm(left, l) + 0.4 * norm(right, r)
             : rank(l) + rank(r) + (method === "reranked" ? coverage * 0.04 : 0);
-    return { c, score, linked: false, lexical: l + 1, vector: r + 1, coverage };
+    return {
+      c,
+      score,
+      linked: false,
+      contextual: false,
+      lexical: l + 1,
+      vector: r + 1,
+      coverage,
+    };
   })
     .filter((r) => r.score > 0)
     .sort((a, b) => b.score - a.score || a.c.chunk.localeCompare(b.c.chunk));

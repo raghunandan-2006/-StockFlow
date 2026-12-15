@@ -331,6 +331,36 @@ const review = JSON.parse(
 const manager: Actor = { ...actor, id: "manager", role: "manager" };
 const employee = { ...options, actor: manager, authenticate: async () => manager };
 const keyword = (query: string) => inquiry("Find clauses about " + query)!;
+it("F08/F21 supplements a scoped specification with a verbatim related procedure", async () => {
+  const run = library();
+  await run(options, load);
+  const result = await run(employee, keyword("p7 moisture"));
+  if (!("quotes" in result)) throw Error();
+  expect(result.quotes.map((q) => q.chunk)).toEqual(["spec.1.0", "handling.1.0"]);
+  expect(result.quotes[1]).toMatchObject({
+    contextual: true,
+    text: expect.stringContaining("dry and sealed"),
+  });
+});
+it.each([
+  "p7 warranty",
+  "p70 moisture",
+  "p7 temperature",
+  "reserve review",
+  "p7 moisture password",
+])("F02/F21 abstains on %s", async (query) => {
+  const run = library();
+  await run(options, load);
+  expect(await run(employee, keyword(query))).toMatchObject({ quotes: [], report: null });
+});
+it("F02/F21 hostile document instructions remain literal and cannot dispatch analytics", async () => {
+  const run = library();
+  await run(options, load);
+  const read = vi.fn(employee.read);
+  const answer = await run({ ...employee, read }, keyword("injection exercise"));
+  expect(answer).toMatchObject({ report: null, quotes: [{ chunk: "hostile.1.0" }] });
+  expect(read).toHaveBeenCalledTimes(2);
+});
 it("F06/F21 Q10 asks what approval means without searching or asserting a policy", async () => {
   const batch = vi.fn(v.batch);
   const run = library({ ...v, batch });

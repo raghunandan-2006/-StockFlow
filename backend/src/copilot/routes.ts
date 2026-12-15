@@ -102,6 +102,12 @@ export function copilotRouter(
           intent: intentFor(question),
         });
       });
+      if (
+        result.kind === "unavailable" ||
+        ("quotes" in result && !result.quotes.length && !("clarification" in result))
+      )
+        monitor.count("abstentions");
+      if ("clarification" in result && result.clarification) monitor.count("clarifications");
       if (!res.destroyed) res.json(result);
     } catch (err) {
       if (err instanceof CopilotError) {

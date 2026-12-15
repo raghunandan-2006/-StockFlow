@@ -1,6 +1,7 @@
 // F02/F15/F16/F22. Disposable sessions and fixed synthetic metrics.
 import assert from "node:assert/strict";
 import { button, inspect, see } from "./survey.mjs";
+import { inspect as contrast } from "./contrast.mjs";
 
 export async function copilot(ctx) {
   const cashier = await ctx.login("cashier", 320);
@@ -36,6 +37,11 @@ export async function copilot(ctx) {
     await see(p, "Separate reads may reflect");
     assert.equal(await p.evaluate(() => document.activeElement.id), "demo-answer");
     await inspect(p, "copilot-report-" + role, ctx);
+    if (ctx.engine === "chromium" && role === "owner") {
+      await contrast(p, "copilot-report", ctx.axe);
+      if (process.env.COPILOT_REVIEW_CAPTURE === "1")
+        await p.locator(".demo-result").screenshot({ path: "../tmp/9d-report.png" });
+    }
     const field = p.getByRole("textbox", { name: "Question", exact: true });
     if (role === "manager") {
       await field.fill("supplier approval");
@@ -63,6 +69,10 @@ export async function copilot(ctx) {
       await p.keyboard.press("Enter");
       await see(p, "Structured business facts");
       await inspect(p, "copilot-combined", ctx);
+      await field.fill("Find clauses about P7 moisture");
+      await field.press("Enter");
+      await see(p, "Related procedure");
+      assert.equal(await p.locator(".demo-result blockquote").count(), 2);
       await field.fill("Find clauses about supplier approval");
       await field.press("Enter");
       await see(p, "Clarification needed.");

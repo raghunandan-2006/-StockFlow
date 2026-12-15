@@ -40,6 +40,8 @@ function message(error: unknown) {
     if (error.code === "forbidden")
       return "Access changed. Sign in again to check your assigned branches.";
     if (error.code === "copilot_disabled") return "The demo is turned off.";
+    if (error.code === "copilot_unavailable")
+      return "The mock provider is unavailable or the response could not be verified. No answer was delivered. Try again later.";
   }
   return "The demo could not load a verified response. Please try again.";
 }
@@ -167,6 +169,10 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
     <section className="panel copilot" aria-labelledby="demo-heading">
       <p className="eyebrow">Mock demo · Synthetic data</p>
       <PageHeading id="demo-heading">Business copilot</PageHeading>
+      <p>
+        No live AI interpretation. Reports use server calculations and document excerpts are
+        quoted directly.
+      </p>
       <p>
         Choose a question to read the selected branch’s synthetic database. The mock uses
         preset questions and business-local dates. No live AI is connected.

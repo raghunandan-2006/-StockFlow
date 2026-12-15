@@ -97,6 +97,9 @@ export async function api<T>(
     });
     if (response.status === 429) throw new ApiError("try_later");
     if (response.status === 503) throw new ApiError("busy");
+    // F02/F22. Only the read-only copilot POST can safely classify these failures here.
+    if (path === "copilot" && method === "POST" && [502, 504].includes(response.status))
+      throw new ApiError("copilot_unavailable");
     if (
       response.status >= 500 &&
       method !== "GET" &&

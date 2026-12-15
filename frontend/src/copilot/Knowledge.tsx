@@ -19,6 +19,7 @@ type Quote = Omit<Meta, "type"> & {
   text: string;
   retrieved: string;
   linked?: boolean;
+  contextual?: true;
   lexical: number;
   vector: number;
 };
@@ -237,6 +238,12 @@ export function KnowledgeView({
               <p>
                 {q.heading} · {q.file} · Characters [{q.start}, {q.end})
               </p>
+              {q.contextual && (
+                <p className="report-note">
+                  Related procedure for the same product and activity. Check its scope
+                  separately.
+                </p>
+              )}
               <blockquote>{q.text}</blockquote>
               <small>
                 {q.chunk} · Current from {q.effective} until {q.expires} (exclusive) ·

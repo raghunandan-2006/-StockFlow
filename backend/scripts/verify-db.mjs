@@ -29,11 +29,14 @@ function runNode(...args) {
 const prisma = fileURLToPath(
   new URL("../../node_modules/prisma/build/index.js", import.meta.url),
 );
+const independent = process.argv.includes("--independent-9d");
 let started = false;
 try {
   docker(
     "run",
-    process.env.GITHUB_ACTIONS === "true" && !process.argv.includes("--benchmark")
+    process.env.GITHUB_ACTIONS === "true" &&
+      !process.argv.includes("--benchmark") &&
+      !independent
       ? "--pull=missing"
       : "--pull=never",
     "--detach",
@@ -196,7 +199,9 @@ try {
   } finally {
     await pool.end();
   }
-  if (process.argv.includes("--browser")) {
+  if (independent) {
+    runNode("scripts/independent-9d/run.mjs");
+  } else if (process.argv.includes("--browser")) {
     runNode("../tests/browser/run.mjs", ...process.argv.slice(3));
   } else if (process.argv.includes("--benchmark")) {
     runNode("scripts/performance/run.mjs");

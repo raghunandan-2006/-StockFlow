@@ -159,6 +159,11 @@ export function InvestigationView({
             {e.id} · {e.period}
           </h3>
           <p>{e.definition}</p>
+          <p className="report-note">
+            {["forecast.v1", "risk.v1", "reorder.v1"].includes(e.tool)
+              ? "Forecast estimate · Advisory only. Check the cutoff and available stock before acting."
+              : "Calculated from synthetic business records."}
+          </p>
           {e.notes.map((n) => (
             <p className="report-note" key={n}>
               {n}

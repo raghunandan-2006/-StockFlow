@@ -1,5 +1,6 @@
 // F01/F02/F06/F15/F17/F18/F21. Per-router, disposable, atomic collection replacement.
 import { randomUUID } from "node:crypto";
+import type { Embedder } from "./embedding.ts";
 import { check, Failure } from "../../identity/validation.ts";
 import { investigate, type Options } from "../investigate.ts";
 import { bounded, bytes, requireValid } from "../limits.ts";
@@ -9,11 +10,11 @@ import { citations, verify } from "./citations.ts";
 import { corpus, status } from "./documents.ts";
 import { mockVectors, tokens } from "./embedding.ts";
 import { fixtures } from "./fixtures.ts";
+import { canonical, evidence } from "./selection.ts";
 import type { Inquiry } from "./questions.ts";
 import {
   build,
   search,
-  select,
   visible,
   current,
   content,
@@ -57,11 +58,26 @@ function listing(snapshot: Snapshot | undefined, a: Access) {
     today: a.today,
   };
 }
-export function library(provider = mockVectors) {
+export function library(adapter = mockVectors) {
   const states = new Map<string, Snapshot>();
   let active = 0;
   return async (o: Request, request: Inquiry | Action) => {
     const { branch, actor, monitor, signal } = o;
+    const provider: Embedder = {
+      model: adapter.model,
+      async batch(...args) {
+        const start = performance.now();
+        monitor.count("embedding_attempts");
+        try {
+          return await adapter.batch(...args);
+        } catch (e) {
+          monitor.count("embedding_failures");
+          throw e;
+        } finally {
+          monitor.count("embedding_seconds", (performance.now() - start) / 1000);
+        }
+      },
+    };
     scope(actor, branch, "analytics.read");
     const manage = "action" in request && request.action !== "list";
     if (manage) check(actor.role === "owner", "forbidden", 403);
@@ -140,12 +156,12 @@ export function library(provider = mockVectors) {
       const index = prior?.index ?? { docs: [], vectors: new Map() };
       // Never embed arbitrary employee text. Reconstruct the query from in-scope fixture vocabulary.
       const vocabulary = new Set(current(index, access).flatMap((c) => tokens(content(c))));
-      const terms = [...new Set(tokens(request.query))];
-      const result = terms.every((t) => vocabulary.has(t))
-        ? await search(index, access, terms.join(" "), provider, signal)
+      const query = canonical(request.query, vocabulary);
+      const result = query
+        ? await search(index, access, query, provider, signal)
         : { rows: [], fallback: false };
       if (result.fallback) monitor.count("vector_fallbacks");
-      let rows = select(result.rows);
+      let rows = evidence(result.rows, query ?? "");
       // Only the known contract pair has a reviewed conflict rule. Include both statements
       // even for an exact clause lookup. No general inference over document prose.
       const delivery = (id: string, heading: string) =>

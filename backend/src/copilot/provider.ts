@@ -1,5 +1,6 @@
 // F02/F21. Adapter requests contain only canonical intent and scoped synthetic facts.
 import type { Metrics } from "../metrics.ts";
+import { setTimeout as delay } from "node:timers/promises";
 import { bounded, bytes, CopilotError, exact, requireValid } from "./limits.ts";
 import { definition, type Fact, type Intent } from "./tools.ts";
 
@@ -33,6 +34,7 @@ export type ProviderReply = {
   usage?: { input: number; output: number };
 };
 export interface Provider<C = ReturnType<typeof context>> {
+  requestBytes?(request: ProviderRequest<C>): number;
   complete(request: ProviderRequest<C>, signal: AbortSignal): Promise<ProviderReply>;
 }
 export const mock: Provider = {
@@ -58,16 +60,31 @@ export function gateway<C = ReturnType<typeof context>>(
     const maxOutputTokens = 256;
     const request = { model, context: data, maxOutputTokens };
     requireValid(bytes(data) <= 2048);
-    const inputBytes = bytes(request);
+    const inputBytes = Math.max(
+      bytes(request),
+      provider.requestBytes?.(structuredClone(request)) ?? 0,
+    );
+    requireValid(Number.isSafeInteger(inputBytes) && inputBytes <= 4096);
     const charge = inputBytes + maxOutputTokens;
     for (let attempt = 0; ; attempt++) {
       if (remaining < charge) throw new CopilotError("budget");
       remaining -= charge;
       let reply: ProviderReply;
+      const started = performance.now();
+      monitor.count("provider_attempts");
+      monitor.count(
+        model === "fixture-v1"
+          ? "fixture_v1_attempts"
+          : model === "gpt-5.4-mini-2026-03-17"
+            ? "responses_mini_20260317_attempts"
+            : "other_model_attempts",
+      );
       try {
         // Isolate each attempt from the evidence record and from previous attempts.
         reply = await bounded(signal, 1200, (s) =>
           provider.complete(structuredClone(request), s),
+        ).finally(() =>
+          monitor.count("provider_seconds", (performance.now() - started) / 1000),
         );
       } catch (err) {
         if (err instanceof CopilotError && err.kind === "cancelled") throw err;
@@ -75,7 +92,16 @@ export function gateway<C = ReturnType<typeof context>>(
         if (err instanceof CopilotError) {
           if (err.kind === "transient") {
             if (attempt === 0) {
+              if (remaining < charge) throw new CopilotError("budget");
               monitor.count("retries");
+              const start = performance.now();
+              try {
+                await delay(50, undefined, { signal });
+              } catch {
+                throw new CopilotError("cancelled");
+              } finally {
+                monitor.count("retry_seconds", (performance.now() - start) / 1000);
+              }
               continue;
             }
             monitor.count("retry_exhausted");

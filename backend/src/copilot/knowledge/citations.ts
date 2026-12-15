@@ -4,7 +4,7 @@ import { bytes, requireValid } from "../limits.ts";
 import { current, type Ranked, type Access, type Index } from "./search.ts";
 export function citations(rows: Ranked, retrieved: string) {
   requireValid(rows.length <= 4);
-  const result = rows.map(({ c, score, lexical, vector, linked }) => {
+  const result = rows.map(({ c, score, lexical, vector, linked, contextual }) => {
     const {
       title,
       id,
@@ -38,6 +38,7 @@ export function citations(rows: Ranked, retrieved: string) {
       vector,
       score,
       linked,
+      ...(contextual ? { contextual: true } : {}),
     };
   });
   requireValid(bytes(result) <= 8192);

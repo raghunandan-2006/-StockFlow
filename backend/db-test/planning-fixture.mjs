@@ -40,7 +40,11 @@ export function portableFixture(items) {
   };
 }
 
-export async function planningFixture(db, scheduled = false) {
+export async function planningFixture(
+  db,
+  scheduled = false,
+  { name = "Synthetic market", timezone = "Asia/Kolkata" } = {},
+) {
   const query = async (sql, args) => (await db.query(sql, args)).rows;
   const one = async (...args) => (await query(...args))[0];
   const marker = await one(
@@ -56,7 +60,11 @@ export async function planningFixture(db, scheduled = false) {
     lot = randomUUID(),
     actor = randomUUID();
   const pass = token();
-  await query("INSERT INTO business(id,name) VALUES($1,'Synthetic market')", [tenant]);
+  await query("INSERT INTO business(id,name,timezone) VALUES($1,$2,$3)", [
+    tenant,
+    name,
+    timezone,
+  ]);
   await query(
     "INSERT INTO branch(id,business_id,code,name) VALUES($1,$2,'A','Synthetic A'),($3,$2,'B','Synthetic B')",
     [site, tenant, other],
@@ -108,9 +116,9 @@ export async function planningFixture(db, scheduled = false) {
   await query(
     `INSERT INTO lot(id,business_id,branch_id,product_id,lot_code,expiry,unit_cost,quarantined)
  SELECT CASE WHEN code='base' THEN $4::uuid ELSE gen_random_uuid() END,$1,$2,$3,code,
- (now() AT TIME ZONE 'Asia/Kolkata')::date+days,5,held
+ (now() AT TIME ZONE $5)::date+days,5,held
  FROM (VALUES('base',100,false),('expiry',1,false),('old',0,false),('held',50,true)) v(code,days,held)`,
-    [tenant, site, product, lot],
+    [tenant, site, product, lot, timezone],
   );
   await query(
     `INSERT INTO stock_movement(business_id,branch_id,product_id,actor_id,lot_id,kind,delta,created_at)
@@ -120,20 +128,20 @@ export async function planningFixture(db, scheduled = false) {
   );
   await query(
     `WITH headers AS (INSERT INTO sale(business_id,branch_id,actor_id,currency,created_at)
- SELECT $1,$2,$4,'INR',((now() AT TIME ZONE 'Asia/Kolkata')::date-i+time '00:01') AT TIME ZONE 'Asia/Kolkata'
+ SELECT $1,$2,$4,'INR',((now() AT TIME ZONE $6)::date-i+time '00:01') AT TIME ZONE $6
  FROM generate_series(1,200) i RETURNING id),
  paid AS (INSERT INTO payment(business_id,branch_id,sale_id,amount,method) SELECT $1,$2,id,42,'cash' FROM headers),
  lines AS (INSERT INTO sale_line(business_id,branch_id,sale_id,product_id,quantity,unit_price,rate,discount,net,tax)
  SELECT $1,$2,id,$3,4,10,5,0,40,2 FROM headers RETURNING id)
  INSERT INTO allocation(business_id,branch_id,line_id,product_id,lot_id,quantity,unit_cost)
  SELECT $1,$2,id,$3,$5,4,5 FROM lines`,
-    ids,
+    [...ids, timezone],
   );
   for (const days of [1, 5, null, -1]) {
     const order = await one(
       `INSERT INTO purchase_order(business_id,branch_id,supplier_id,status,expected_date)
- VALUES($1,$2,$3,'submitted',(now() AT TIME ZONE 'Asia/Kolkata')::date+$4::int) RETURNING id`,
-      [tenant, site, vendor, days],
+ VALUES($1,$2,$3,'submitted',(now() AT TIME ZONE $5)::date+$4::int) RETURNING id`,
+      [tenant, site, vendor, days, timezone],
     );
     const line = await one(
       "INSERT INTO purchase_item(business_id,branch_id,order_id,supplier_id,product_id,quantity,unit_cost) VALUES($1,$2,$3,$4,$5,7,5) RETURNING id",

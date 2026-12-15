@@ -1,5 +1,6 @@
 // F02/F21. Test vectors exercise plumbing only. No external transport.
 import { bounded, CopilotError, exact, requireValid } from "../limits.ts";
+import { setTimeout as delay } from "node:timers/promises";
 export type Model = { id: string; version: string; dimensions: number };
 export interface Embedder {
   model: Model;
@@ -55,7 +56,14 @@ export async function embed(provider: Embedder, texts: string[], signal: AbortSi
         raw = await bounded(signal, 150, (s) => provider.batch([...input], { ...model }, s));
       } catch (error) {
         if (error instanceof CopilotError) {
-          if (error.kind === "transient" && !attempt) continue;
+          if (error.kind === "transient" && !attempt) {
+            try {
+              await delay(25, undefined, { signal });
+            } catch {
+              throw new CopilotError("cancelled");
+            }
+            continue;
+          }
           throw error;
         }
         throw new CopilotError("provider");

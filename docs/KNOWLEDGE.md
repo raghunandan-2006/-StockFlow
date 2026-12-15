@@ -1,8 +1,64 @@
-# Enterprise knowledge retrieval · Phase 9C
+# Enterprise knowledge retrieval · Phase 9D
 
-15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · D43
+15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · D43–D44
 
-[Contract](COPILOT.md) · [Source](../backend/src/copilot/knowledge/) · [Measured results and limits](PROGRESS.md#phase-9c-engineering-review)
+[Contract](COPILOT.md) · [Source](../backend/src/copilot/knowledge/) · [Measured results and limits](PROGRESS.md#phase-9d-engineering-review)
+
+## Phase 9D evidence selection
+
+Phase 9D is deferred. Preserve the frozen results, including the retrieval-to-quotation coverage loss and exploratory clarification failures. [Resumption and acceptance gates](PHASE-9D-RESUMPTION.md)
+
+[Selection code](../backend/src/copilot/knowledge/selection.ts) · [Independent review packet](REVIEW-9D.md) · [Development evaluator](../backend/scripts/evaluate-9d.mjs)
+
+First resolve five bounded word variants against the current authorized vocabulary. An unknown token still blocks the entire search. Keep literal complete coverage for direct citations. For a two-term SKU and topic query with exactly one direct specification, consider the top three ranked clauses. Require lexical participation in both channels of the comparison, meaning the specification and the candidate procedure must each have a lexical rank. The topic must appear in a specification sentence with the SKU. Require the same SKU, immediately following product noun, and identical activity phrase starting with during, before or after in one sentence of a different procedure. Attach only a unique match. Label it as related context. Do not use it as authority for the topic by itself. No SKU, product, query term or clause ID is special-cased. Unknowns, missing direct support, ties and vector-only results do not trigger expansion. Retain the existing delivery conflict rule, four-quote maximum and source and generation verification.
+
+This narrow sentence pattern joins the storage procedure to the packaging requirement in Q09. It can miss reworded descriptions or include unrelated advice for the same activity. Full clauses may include extra conditions. Human relevance and applicability review are still necessary. The word substitutions are English fixture heuristics. Neither this method nor the synthetic vectors establish semantic understanding.
+
+### Synthetic retrieval results
+
+Run `node backend/scripts/evaluate-9d.mjs` from the root. Keep both earlier scripts and v2 digest intact. The replay uses the same 15 v2 queries, scoped vocabulary gate and unchanged rankings, then scores quotations before the separate service conflict check. At K=3 average over the 11 answerable cases. Precision divides relevant top-three count by three, recall divides by required count, MRR uses the first relevant reciprocal rank and nDCG uses binary gain with log2 discount. Citation validity uses source verification, relevance uses exact judged references. Check all ranked rows against independently eligible object identities across the three partitions. Four unknown or restricted questions stop before scoring. All five methods had recall 1.0000, precision 0.4848, 4/4 correct abstentions and zero unauthorized candidates observed.
+
+| Method | MRR | nDCG | Complete | Required delivered | Valid and relevant / quoted |
+| --- | --- | --- | --- | --- | --- |
+| BM25 | 1.0000 | 1.0000 | 11/11 | 16/16 | 16/16 |
+| Hash cosine | 0.9545 | 0.9721 | 10/11 | 15/16 | 15/15 |
+| RRF with hash | 1.0000 | 0.9927 | 11/11 | 16/16 | 16/16 |
+| Weighted with hash | 1.0000 | 1.0000 | 11/11 | 16/16 | 16/16 |
+| Reranked with hash | 1.0000 | 1.0000 | 11/11 | 16/16 | 16/16 |
+
+All methods previously delivered 15/16 and 10/11 complete. The service flagged one conflict, correctly classified 15/15 including the 14 negatives, and clarified the separate ambiguity case 1/1. Only one positive pair was exercised. Keep BM25 as the simplest benchmark to beat. The disabled demo retains mock RRF for failure and integration coverage.
+
+Development set 9D-dev-1 consists of three fixed substitutions on the historical storage, damaged and reimbursement questions with their inherited judgments. All methods delivered five verified relevant references and 3/3 complete with zero unauthorized candidates, recall 1.0000 and precision 0.5556. BM25, weighted and reranked MRR and nDCG both reached 1.0000. RRF scored 1.0000 and 0.9732, hash cosine 0.8333 and 0.8978. All are positives. The implementing agent designed the variants and knew the labels. Do not pool with v2 or describe as held out.
+
+### Pending independent protocol
+
+The frozen separate AI-assisted benchmark has now been run. The following work plan is retained as the historical protocol. See the [observed results](#independent-9d-v1-observed-results).
+
+The user will supply judgments. No independent answers were generated. Record reviewer type and exposure, freeze questions, scoped relevance and action labels with version and LF SHA-256 before any measurement, and freeze code and corpus digests separately. Keep reviewer data out of the development scripts and out of model context. Do not tune on forthcoming questions. Deduplicate historical and development overlaps before scoring and report exclusions. Include identifier collisions, scope and time changes, expired, future and superseded versions, exact clauses, synonyms, paraphrases, combined plans, conflicts, missing facts, ambiguity and injection. Report task-specific denominators including unsupported routing. Score combined cases against the same marked database snapshot and verify read-only fingerprints. Report failures in place and require a fresh unseen batch for subsequent changes. Disclose any implementing-agent exposure. No independent or blind claim yet.
+
+### Embedding decision
+
+The [isolated adapter](../backend/src/copilot/knowledge/hosted.ts) requests float vectors from [text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small) at a published USD 0.02 per million tokens. The [dimensions option](https://developers.openai.com/api/docs/guides/embeddings) shortens the default 1536 to 384, within the current limit. This is a hosted service subject to processor approval. Require exact returned model and ordered batch indices. The local version float384-v1 describes our configuration. An alias cannot establish immutable upstream weights. Require drift checks and rebuild or stop before any index reuse. Embedding texts are a separate egress risk even if the answer path contains only IDs.
+
+Compare [E5-small-v2](https://huggingface.co/intfloat/e5-small-v2) locally if separately approved. Its model card specifies MIT, 384 dimensions and English retrieval with query and passage prefixes. Pin artifacts and normalization. Check tokenizer truncation and the license before use. Raw float32 storage for either candidate would be 1,536 bytes per clause or 73,728 bytes for 48, excluding overhead. The demo uses JS arrays. No genuine measurements for latency, CPU, memory, quality or spend. Keep the eight-input cap, deadlines, cancellation, metadata checks and exact scoped cosine comparator. No model download, extension or durable publication. Require tenant-bound generations, cross-instance invalidation, encrypted restore rehearsal and a current deletion ledger before re-indexing a restored database. See the storage proposal below.
+
+## Independent 9D v1 observed results
+
+F02/F06/F08/F15/F17/F18/F21 · The source packet and 50 judgments are hash-verified. A separate ChatGPT reviewer authored the cases using the existing corpus, historical results and the Q09 correction. The implementing agent saw the protocol and first case before recording the starting tree. This is AI-assisted review with known prior exposure and reused templates. The [first complete run](9D-INDEPENDENT-V1-RESULTS.json) records every outcome, composite reference and the exact working-tree file hashes.
+
+Raw ranking uses the unchanged search function on the full supplied query, with other partitions present as scope sentinels. These inputs stay inside the local lexical and hash-vector experiment. The final selector uses the unchanged library and its vocabulary gate, with the supplied local day and an in-process calendar and actor fixture. It bypasses the HTTP question grammar for raw and selection tasks. The separate HTTP cases use actual router, session, scope, CSRF and synthetic database services. The structured evidence score checks cited references and conflict and action flags. It does not score generated prose or unjudged relevance.
+
+| Raw method | Recall@3 | Precision@3 | MRR@3 | nDCG@3 | All required in top 3 | Required references in top 3 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| BM25 | .9365 | .4603 | .9524 | .9131 | 18/21 | 29/32 |
+| Hash-vector cosine | .8016 | .3810 | .8492 | .7891 | 14/21 | 24/32 |
+| Reciprocal rank fusion | .8968 | .4286 | .9286 | .8864 | 17/21 | 27/32 |
+| Weighted fusion | .9127 | .4444 | .9762 | .9122 | 17/21 | 28/32 |
+| Reranked fusion | .9206 | .4444 | 1.0000 | .9302 | 18/21 | 28/32 |
+
+All five methods executed all 27 raw cases. Ranking averages at K=3 use the 21 answerable cases with binary relevance. There were zero unauthorized ranked candidates across the 135 searches. BM25 led on recall and precision, reranked fusion led on MRR and nDCG, and both captured all required references for 18/21 queries. The five methods retain their historical weights. No genuine embedding was evaluated.
+
+Final selection covered 3/21 answerable raw cases and delivered 3/32 required references. It abstained in 6/6 raw negatives. The standalone linked-conflict case delivered both required references, with the conflict flag. Across both paths it flagged one of three positive conflict targets and all 25 negative targets correctly remained unflagged. All five delivered citations matched the judged references and verified source bytes. On the four exploratory ambiguity cases, strict clarification was 0/4. One chose a supplier, one abstained and two quoted alternatives without asking a clarifying question. Those two responses provide context, while the frozen strict target still fails. The exploratory cases delivered six valid but forbidden citations under that target. Existing Phase 9C and 9D replay results describe different inputs and remain in the historical records.
 
 ## Local design and lifecycle
 
@@ -39,6 +95,8 @@ Accept only UTF-8 .txt and restricted .md. Decode fatally, normalize CRLF to LF 
 One nonblank body line represents one complete contractual clause. A heading supplies context to every following clause until the next heading. Oversized clauses fail ingestion rather than exposing a truncated condition. No page numbers exist. The citation carries a half-open UTF-16 interval in normalized source text. Indexed text prepends title and heading to the body for matching. Only the body is quoted. The parent document supplies provenance and checksum. No automatic parent expansion. Splitting arbitrary paragraphs or relying on line wrapping can lose context. Compare the fixed 96-character and overlapping 96-character windows with the heading method in the [evaluation script](../backend/scripts/evaluate-knowledge.mjs). This comparison measures intact body containment on the agreed input format, with no claim of general parsing quality.
 
 ## Embeddings and retrieval
+
+The following describes the Phase 9C baseline. The 9D additions above supersede the quotation filter and adapter inventory. Only the hash adapter is reachable from the application.
 
 The [Embedder](../backend/src/copilot/knowledge/embedding.ts) contract accepts a server-selected ID, version and dimension, a copied batch and an AbortSignal. At most 192 inputs of up to 640 characters, eight per batch, 8–512 dimensions. Validate exact metadata, cardinality, dense finite values and a finite nonzero norm before normalization. Attach the model key to every vector and require equality at comparison. A classified transient error gets one retry. Each attempt gets 150 ms and the whole build gets 1,000 ms. Unknown exceptions become provider failures. Timeout and invalid vectors during search cause a labeled lexical fallback. Cancellation propagates. The in-process hash adapter is cooperative. Timers cannot preempt synchronous code or stop an uncooperative remote implementation.
 
@@ -103,4 +161,4 @@ Keep PostgreSQL as the authority for tenant, branch, document identity, revision
 
 Evaluate PostgreSQL full-text ranking with identifier handling as the first durable lexical option. Its ranking differs from BM25. Benchmark scoped exact vectors first. Consider pgvector only after extension approval. Compare approximate HNSW or IVFFlat to the exact scoped baseline only if measured latency or memory warrants it. Require recall under selective ACLs and isolation before candidate selection. A separate vector service adds synchronization, authorization, operational and deletion obligations without a measured need here.
 
-Offline candidates for later trials include an English small E5 or BGE encoder for local CPU cost and a multilingual E5 variant for mixed-language terms. Compare against an approved hosted embeddings API only after verifying current terms, dimensions, licensing, data handling, deletion, egress and costs. Evaluate identifier retention, paraphrases, language coverage, version drift, memory, p95 and isolation on held-out labels. No external research, downloads or model evaluation took place. Phase 9D requires separate authorization.
+Future trials should evaluate identifier retention, paraphrases, language coverage, version drift, memory, p95 and isolation on held-out labels. Downloads and live model evaluation require separate approval.

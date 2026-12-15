@@ -1,6 +1,6 @@
 // F15/F16/F22. Inspect the computed styles of every unresolved axe contrast target.
 import { press, paint, see } from "./survey.mjs";
-async function inspect(p, name, axe) {
+export async function inspect(p, name, axe) {
   await paint(p);
   if (!(await p.evaluate(() => !!window.axe))) await p.addScriptTag({ path: axe });
   const groups = await p.evaluate(async () => {

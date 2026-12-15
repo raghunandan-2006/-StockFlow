@@ -1,5 +1,7 @@
-**/dist/
+﻿**/dist/
 **/node_modules/
 package-lock.json
+# These paths contain the digest-verified benchmark and its exact copy.
+backend/scripts/stockflow-9d-independent-v1.json
 **/.env*
 ml/.venv/

@@ -1,4 +1,38 @@
-# StockFlow handoff · Local Phase 9C review
+# StockFlow handoff · Local Phase 9D review
+
+**Controlled deferral checkpoint · Review required.** Phase 9D engineering acceptance remains blocked. The roadmap permits core-only Phase 8G after affirmative checkpoint review. Stop here. [Resumption plan](PHASE-9D-RESUMPTION.md) · [Deferral verification](PROGRESS.md#phase-9d-controlled-deferral) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [D45](DECISIONS.md)
+
+16 December 2026 · Inspection checkpoint from 1594741 plus 45 existing local paths. Preserve the 429-test baseline, schema 13, migrations 1–13, adapters, security controls and the frozen evaluations. Production copilot and ML remain disabled. No AI remediation or Phase 8G implementation.
+
+Deferral verification checkpoint · 147 focused copilot tests, six disposable scheduler cases and the production-mode request probe passed. No runtime changes. The independent failure and blocked outcomes remain in the resumption record. Await review before beginning core-only Phase 8G.
+
+## Historical independent evaluation
+
+**BLOCKED at the Phase 9D independent evaluation review. Stop here.** The first complete 50-case run is frozen. BM25 ranked 29/32 required references in the top three. Final selection delivered 3/32 for those raw queries. Clarification was 0/4. Tested authorization controls and numeric checks on available data passed. Genuine verification and all Phase 8 release gates remain open. [Independent review and inventory](PROGRESS.md#phase-9d-independent-evaluation-review) · [All outcomes](9D-INDEPENDENT-V1-RESULTS.json) · [D44](DECISIONS.md)
+
+Historical local Phase 9D closure · [Evidence and inventory](PROGRESS.md#phase-9d-engineering-review) · [Read-only reviewer packet](REVIEW-9D.md) · [Wire contracts](COPILOT.md) · [Retrieval](KNOWLEDGE.md)
+
+426 distinct passing local cases at the previous closure, including all 364 prior cases and 62 additions. Three browser engines passed. The 9D layered images and dependency locks passed the cached high/critical gate. Q09 now delivers both sources in the demo. V2 replay delivered 16/16 required references and 11/11 complete with BM25 and the three fusion methods. Mock cosine alone still misses one. Development labels are derivative. The independent judgments are reserved for evaluation. Real Responses and embedding calls, weights, paid usage and production activation remain unapproved. Preserve all Phase 8 gates, schema 13 and existing grants. No 8G/8H.
+
+### Phase 9D checkpoints
+
+16 December 2026 · Independent evaluation inspection. Main 1594741 with the saved Phase 9D working tree. The supplied benchmark and its digest are in backend/scripts. Their bytes and the reviewer packet match the supplied hashes. The 50 cases and reviewer judgments are frozen. The implementing agent saw the protocol and first case before recording the starting tree. Prompt 33A resumes with local evaluation only.
+
+Independent execution checkpoint · All 50 cases attempted. Two fixture setup failures were resolved without changing the runtime or judgments. First complete report saved. East data supported forecast and reorder reconciliation. West and south had no published forecast. Two stock-and-procurement cases matched numeric oracles for the actual reports and failed the judged tool and conflict targets.
+
+Independent closure checkpoint · 429 distinct automated cases passed across fresh regression and retained evidence. Includes all 426 baseline cases and three additions. The full PostgreSQL suite passed after the fixture change. The 50 benchmark verdicts are reported separately. No release or Phase 8G authorization.
+
+Closure checkpoint · Main 1594741 with 33 local changed paths. Inventory, whitespace and offline changed-file secret checks passed. No commit or push. The 9C history below is superseded only within the approved local scope.
+
+15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · Inspection checkpoint from clean main 1594741. Direct user confirmation authorizes local Phase 9D implementation and both gate updates. Only public official provider and model documentation research is separately authorized. Independent judgments pending from user. Preserve schema 13, Phase 8 release gates, production restrictions and all other [safeguards](../AGENTS.md). No external inference or 8G/8H.
+
+[Packet checkpoint](REVIEW-9D.md) · Exported 33 synthetic documents and 48 clauses, access metadata, version history by partition, capabilities and historical questions. No independent judgments generated. User approved OpenAI Responses GPT-5.4 mini and text-embedding-3-small adapters with local mock transports only. No credential, network inference or spending approval.
+
+Implementation checkpoint · Scoped vocabulary projection, contextual evidence, offline wire contracts and staff provenance are in place. Initial typecheck caught a union narrowing issue in the abstention counter. Switched to a field check. Local contract and evaluation verification pending.
+
+Verification checkpoint · Chromium Q09 and chart inspection complete. The first new outage test caught the shared POST uncertainty guard. The error classifier now distinguishes only read-only copilot 502/504 responses. Existing mutation handling remains unchanged. Independent reviewer material still pending. Development evaluation will reuse the historical judgments without new independent answers.
+
+## Historical Phase 9C review
 
 **PASS at the Phase 9C local engineering review gate. Stop here.** 15 December 2026. Main d040cfa plus 29 uncommitted files. No approval for Phase 9D or 8G. Schema 13, existing grants, production ML restrictions and all Phase 8 gates remain in force. [Decision D43](DECISIONS.md) · [Workflow](COPILOT.md#synthetic-document-workflow) · [Review judgments](KNOWLEDGE.md#independent-ai-assisted-adjudication--9c-v2) · [Closure, checks, measurements and inventory](PROGRESS.md#phase-9c-adjudication-and-closure).
 

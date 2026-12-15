@@ -167,6 +167,14 @@ it("F02/F22 renders safe errors, rejects unlinked evidence and supports retry an
   expect(screen.queryByRole("alert")).toBeNull();
 });
 
+it("F02/F22 discloses a provider outage without showing synthetic success", async () => {
+  await start(Response.json({ error: "copilot_provider" }, { status: 502 }));
+  expect((await screen.findByRole("alert")).textContent).toContain(
+    "mock provider is unavailable",
+  );
+  expect(screen.queryByText("1100.00 INR")).toBeNull();
+});
+
 const source = {
   id: "E1",
   tool: "month.v1",
