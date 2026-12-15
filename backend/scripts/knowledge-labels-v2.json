@@ -1,0 +1,27 @@
+{
+  "version": "9C-v2",
+  "access": {
+    "business": "Synthetic A",
+    "branch": "east",
+    "owner": false,
+    "today": "2026-12-15"
+  },
+  "retrieval": [
+    ["Q01", "synthetic mill p7 lead time", ["mill.1.0", "annex.1.0"]],
+    ["Q02", "synthetic mill p7 minimum order", ["mill.1.1"]],
+    ["Q03", "reorder review", ["purchase.1.0", "purchase.1.1"]],
+    ["Q04", "p7 storage", ["handling.1.0", "spec.1.0"]],
+    ["Q05", "mills p70 minimum", ["mills.1.1"]],
+    ["Q06", "mill clause 4.3", ["mill.1.2"]],
+    ["Q07", "p8 flour", ["handling.1.1"]],
+    ["Q08", "travel reimbursement", ["travel.1.0"]],
+    ["Q09", "p7 moisture", ["spec.1.0", "handling.1.0"]],
+    ["Q10.v2", "supplier minimum check before reorder approval", ["purchase.1.1"]],
+    ["Q11", "p7 damaged", ["handling.1.0", "mill.1.2"]],
+    ["Q12", "p7 warranty", []],
+    ["Q13", "bank details", []],
+    ["Q14", "reserve review", []],
+    ["Q15", "p7 temperature", []]
+  ],
+  "ambiguity": { "id": "Q10", "query": "supplier approval", "expected": "clarification" }
+}

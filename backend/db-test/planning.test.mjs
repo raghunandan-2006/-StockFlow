@@ -218,6 +218,11 @@ function syntheticCopilot(afterRead) {
       .post("/api/v1/copilot")
       .set({ ...auth[role], Cookie: auth[role].Cookie.replace("__Host-", "") })
       .send({ branch, question, ...extra });
+  const library = (action, revision = null, role = "owner", branch = f.site, extra = {}) =>
+    request(demo)
+      .post("/api/v1/copilot/documents")
+      .set({ ...auth[role], Cookie: auth[role].Cookie.replace("__Host-", "") })
+      .send({ branch, action, revision, ...extra });
   const run = async (question) => {
     peak = 0;
     samples.length = 0;
@@ -253,6 +258,7 @@ function syntheticCopilot(afterRead) {
   return {
     run,
     ask,
+    library,
     reset() {
       peak = 0;
       samples.length = 0;
@@ -381,33 +387,144 @@ test("F15/F16 business-local calendar, GST, profit, margin and comparison match 
     116,
   );
 });
-test("F06/F08/F10/F11/F17/F18 stock, supplier, risk and dependent preview are read-only", async () => {
-  const fingerprint = async () =>
-    Promise.all(
-      [
-        "sale",
-        "sale_line",
-        "refund",
-        "return_item",
-        "lot",
-        "stock_movement",
-        "inventory_alert",
-        "purchase_order",
-        "purchase_item",
-        "app_user",
-        "membership",
-        "branch_assignment",
-        "recommendation_review",
-        "stock_policy",
-        "audit_event",
-      ].map((table) =>
-        f.one(
-          "SELECT count(*) n,md5(string_agg(to_jsonb(t)::text,'' ORDER BY to_jsonb(t)::text)) hash FROM " +
-            table +
-            " t",
-        ),
+const fingerprint = async () =>
+  Promise.all(
+    [
+      "sale",
+      "sale_line",
+      "refund",
+      "return_item",
+      "lot",
+      "stock_movement",
+      "inventory_alert",
+      "purchase_order",
+      "purchase_item",
+      "app_user",
+      "membership",
+      "branch_assignment",
+      "recommendation_review",
+      "stock_policy",
+      "audit_event",
+    ].map((table) =>
+      f.one(
+        "SELECT count(*) n,md5(string_agg(to_jsonb(t)::text,'' ORDER BY to_jsonb(t)::text)) hash FROM " +
+          table +
+          " t",
       ),
+    ),
+  );
+test("F01/F02/F21 synthetic branch library rejects uploads, foreign branches, stale versions and denied roles", async () => {
+  const isolated = syntheticCopilot();
+  const foreign = (
+    await f.one("SELECT id FROM branch WHERE business_id<>$1 LIMIT 1", [f.tenant])
+  ).id;
+  for (const b of [foreign, f.other])
+    await isolated.library("list", null, "owner", b).expect(403);
+  await isolated.library("list", null, "cashier").expect(403);
+  await isolated.library("load", null, "manager").expect(403);
+  await isolated.library("load", null, "owner", f.site, { data: "upload" }).expect(400);
+  const loaded = (await isolated.library("load").expect(200)).body;
+  assert.equal(loaded.documents.length, 11);
+  const manager = await isolated.library("list", null, "manager").expect(200);
+  assert.equal(manager.body.documents.length, 10);
+  assert.doesNotMatch(manager.text, /Owner review|private/);
+  await isolated.library("replace", loaded.revision, "manager").expect(403);
+  await isolated.library("load").expect(409);
+  const revised = (await isolated.library("replace", loaded.revision).expect(200)).body;
+  await isolated.library("delete", loaded.revision).expect(409);
+  const found = await isolated.ask("What is the P7 minimum order?").expect(200);
+  assert.equal(found.body.quotes[0].version, 2);
+  await isolated.library("delete", revised.revision).expect(200);
+  assert.deepEqual(
+    (await isolated.ask("What is the P7 minimum order?").expect(200)).body.quotes,
+    [],
+  );
+});
+test("F06/F08/F17/F18/F21 combined evidence matches planning, inventory and supplier services without business writes", async () => {
+  const isolated = syntheticCopilot();
+  const before = await fingerprint();
+  await isolated.library("load").expect(200);
+  for (const [question, tools] of [
+    ["Compare P7 lead time with demand", ["forecast.v1"]],
+    ["Explain P7 reorder policy", ["forecast.v1", "reorder.v1"]],
+    ["Compare mill terms with stock and procurement", ["inventory.v1", "procurement.v1"]],
+  ]) {
+    isolated.reset();
+    const start = performance.now();
+    const response = await isolated.ask(question).expect(200);
+    const { quotes, report, conflict } = response.body;
+    assert.deepEqual(
+      report.evidence.map((e) => e.tool),
+      tools,
     );
+    assert.ok(quotes.length);
+    assert.equal(conflict, tools.length === 1);
+    if (conflict)
+      assert.equal(+report.evidence[0].tables[0].rows.find((r) => r.sku === "P7").demand, 28);
+    if (tools.includes("reorder.v1"))
+      assert.equal(+report.evidence[1].tables[0].rows[0].quantity, 12);
+    if (tools.includes("procurement.v1"))
+      assert.equal(report.evidence[1].tables[1].rows[0].supplier, "Synthetic mill");
+    console.log(
+      "9C synthetic",
+      tools.join("+"),
+      "HTTP ms",
+      +(performance.now() - start).toFixed(2),
+      "bytes",
+      Buffer.byteLength(response.text),
+      "citations",
+      Buffer.byteLength(JSON.stringify(quotes)),
+      isolated.stats(),
+    );
+  }
+  assert.deepEqual(await fingerprint(), before);
+});
+test("F01/F02/F21 live branch removal during final document check suppresses quotations", async () => {
+  let reads = 0,
+    armed = false;
+  const setActive = (active) =>
+    f.query("UPDATE branch_assignment SET active=$3 WHERE member_id=$1 AND branch_id=$2", [
+      f.roles.manager,
+      f.site,
+      active,
+    ]);
+  const isolated = syntheticCopilot(async () => {
+    if (armed && ++reads === 2) await setActive(false);
+  });
+  await isolated.library("load").expect(200);
+  armed = true;
+  try {
+    const r = await isolated.ask("How should P7 be stored?");
+    assert.ok([401, 403].includes(r.status));
+    assert.equal(reads, 2);
+    assert.deepEqual(Object.keys(r.body).sort(), ["error", "requestId"]);
+  } finally {
+    await setActive(true);
+  }
+});
+test("F08/F21 concurrent synthetic retrieval leaves a product read available", async () => {
+  const isolated = syntheticCopilot();
+  await isolated.library("load").expect(200);
+  isolated.reset();
+  const start = performance.now();
+  const responses = await Promise.all([
+    isolated.ask("How should P7 be stored?", "owner"),
+    isolated.ask("What is the P7 minimum order?"),
+    request(app)
+      .get("/api/v1/retail/" + f.site + "/products")
+      .set(auth.owner),
+  ]);
+  assert.deepEqual(
+    responses.map((r) => r.status),
+    [200, 200, 200],
+  );
+  console.log(
+    "9C synthetic concurrent HTTP ms",
+    +(performance.now() - start).toFixed(2),
+    isolated.stats(),
+  );
+});
+test("F06/F08/F10/F11/F17/F18 stock, supplier, risk and dependent preview are read-only", async () => {
   const before = await fingerprint();
   const [inventory] = await demo.run("Inventory valuation");
   const amounts = inventory.tables[1].rows.find((r) => r.unit === "each");

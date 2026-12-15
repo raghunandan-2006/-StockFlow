@@ -1047,3 +1047,139 @@ Retain all Phase 8 gates. Require clean builds without inherited hashed assets, 
 - Staff UI — `frontend/src/copilot/Copilot.tsx`, `frontend/src/copilot/Investigation.tsx`, `frontend/src/copilot/copilot.css`.
 - Verification — `backend/db-test/planning.test.mjs`, `backend/db-test/retail.test.mjs`, `backend/test/copilot-investigation.test.ts`, `frontend/test/Copilot.test.tsx`, `tests/browser/copilot.mjs`.
 - Documentation — `docs/ARCHITECTURE.md`, `docs/AUTHORIZATION.md`, `docs/COPILOT.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.
+
+## Phase 9C engineering review
+
+**PASS at the local engineering gate following [AI-assisted adjudication](#phase-9c-adjudication-and-closure).** The earlier 357-case checkpoint awaited relevance review. Its original v1 measurements follow unchanged. The adjudicated total is 364. No Phase 9D or 8G authorization.
+
+**357 distinct passing cases** include 330 baseline and 27 additions. Frontend 51 (46 + 5), backend 135 (117 + 18), Python 33 unchanged, PostgreSQL 129 (125 + 4), HTTPS staging nine unchanged. No double counting of repeat runs, browser scenarios, benchmark queries, smoke checks or scans.
+
+15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · Main d040cfa. The user directly confirmed Option 1 and asked to resume. The saved tree was clean with the Phase 9B handoff. Kept the focused baseline inspection and verification. [D43](DECISIONS.md) and [design, API limits, threats and recovery](KNOWLEDGE.md) define the local scope.
+
+### Implemented behavior
+
+Owner-managed synthetic branch packs only. UTF-8 plain text and limited Markdown, normalized offsets, per-source checksums, no arbitrary uploads. Atomic in-memory generations replace or remove the entire pack. Current-date checks run against the business-local marked fixture calendar. Live scope checks precede dispatch and release. The only new writes are disposable process memory. Existing session activity is unchanged. No new database objects, roles, migrations, grants, dependencies, images downloaded, infrastructure or production changes. Migrations 1–13 remain untouched.
+
+The existing two fixed reads and 15 analytics tools retain their accounting and authorization rules. Three closed comparisons combine authorized quotations with forecast, reorder, inventory and procurement tables. The UI labels conflicts, dates, excluded documents, untrusted source text and lexical fallback, and supports cancellation, keyboard citation navigation and stale-revision recovery. No model-generated interpretation, provider calls, new business commands or durable private storage. Full PDF, DOCX, CSV and arbitrary Markdown are outside the parser. No general semantic contradiction, entailment or injection-resistance claim.
+
+### Synthetic retrieval evaluation
+
+Run `node backend/scripts/evaluate-knowledge.mjs`. The fixture spans two synthetic businesses, three branches, 33 documents and 48 chunks. The measured partition indexes 11 documents and 16 chunks, with 13 current manager-visible chunks. The other two partitions provide exclusion sentinels including a different effective version. Multiple copies of a small template corpus do not establish generality.
+
+The 15 provisional query labels are literal expected chunk references in the script. They cover the conflicting delivery pair, distinct P7/P70 requirements, returns, two policy steps, handling, packaging, travel, supplier approval, damage and four abstentions including the owner-only policy. These are the original author-written judgments before adjudication. No blind split or genuine model evaluation. The script measures the ranking and selection functions before application-specific conflict expansion and vocabulary rejection. The separate service tests exercise those controls.
+
+| Candidate method | Recall@3 | Precision@3 | MRR@3 | nDCG@3 |
+| --- | ---: | ---: | ---: | ---: |
+| BM25 | 1.0000 | 0.4545 | 1.0000 | 1.0000 |
+| Exact mock cosine | 1.0000 | 0.4545 | 0.9545 | 0.9721 |
+| Reciprocal rank fusion | 1.0000 | 0.4545 | 1.0000 | 0.9927 |
+| Normalized weighted | 1.0000 | 0.4545 | 1.0000 | 1.0000 |
+| Fusion plus term coverage reranking | 1.0000 | 0.4545 | 1.0000 | 1.0000 |
+
+Macro-average the eleven answerable queries with binary relevance, fixed denominator three for precision, first hit reciprocal rank or zero, and base-two logarithmic discount normalized by ideal DCG. Check every fused candidate for disallowed scopes or source IDs. All five methods had zero observed unauthorized candidates. With the shared term filter and diversity selection after ranking, each method returned 15/15 valid and label-matched quotations, full expected evidence on 11/11 answerable queries and 4/4 abstentions. The mock-vector arm also uses the common lexical filter at evidence selection. These results measure source matching on a tiny synthetic set only. Mock fixture-hash v1 uses 128 dimensions. Rank fusion slightly trailed BM25 on nDCG. Coverage reranking closed that gap on this set without improving evidence coverage. The local workflow uses reciprocal rank fusion to exercise both paths. No evidence justifies a production vector service, approximate index or learned reranker.
+
+| Segmentation of the 11 local documents | Chunks | Body characters counted | Complete clause bodies |
+| --- | ---: | ---: | ---: |
+| 96 characters, no overlap | 18 | 1,386 | 11/16 |
+| 96 characters, stride 64 | 20 | 1,674 | 11/16 |
+| Heading plus one complete line, zero overlap | 16 | 1,078 | 16/16 |
+
+Fixed windows include headings in their text. Heading-aware chunks store headings separately. Character totals exclude separately stored metadata. The corpus was formatted for this dialect.
+
+### Local performance evidence
+
+Ten warmups followed by 100 serial observations per operation on a shared development host, without isolation from other checks. Node performance.now in milliseconds. The query is the synthetic P7 lead time. BM25 and cosine use prefiltered chunks and precomputed query inputs. Hybrid includes query embedding. Parse includes chunking. Build includes mock embedding. Independently measured durations should not be added. No SQL in this microbenchmark.
+
+| Stage | Median ms | p95 ms |
+| --- | ---: | ---: |
+| Parse and segment | 0.3039 | 0.8645 |
+| Segment | 0.0210 | 0.2317 |
+| Mock document embedding | 0.4182 | 1.2355 |
+| Build with embedding | 0.4538 | 1.0909 |
+| BM25 | 0.0692 | 0.1465 |
+| Exact cosine | 0.0448 | 0.1505 |
+| Hybrid retrieval | 0.2546 | 0.8395 |
+| Fusion with coverage reranking | 0.0409 | 0.0533 |
+| Assemble and verify citations | 0.0305 | 0.0586 |
+
+Process heap used changed from 10,002,864 to 11,914,984 bytes and RSS from 71,282,688 to 72,540,160 bytes across the timing loop. These are whole-process samples, with GC and runtime overhead. No isolated index-size or production capacity estimate. The lead-time citation JSON occupied 995 bytes. Zero document bytes reach the answer adapter.
+
+Final marked PostgreSQL samples below are individual HTTP observations including authentication and delivery checks. Peak means a sampled pool count. The fingerprint assertion compared counts and hashes across 15 financial, inventory, identity, planning and audit tables before and after all three combined reads. All matched. The forecast matched 28 each, preview 12 each, and the supplier table matched Synthetic mill. The delivery terms disagree at three and seven days. No contractual lead time is chosen.
+
+| Investigation | HTTP ms | Statements | Sampled peak | Response bytes | Quote bytes |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Terms and demand | 72.77 | 10 | 1 | 2,250 | 995 |
+| Policy and dependent reorder | 81.53 | 12 | 1 | 3,164 | 1,023 |
+| Terms with stock and procurement | 66.74 | 12 | 2 | 2,594 | 489 |
+
+Two simultaneous document questions and an interactive product read returned 200 in 61.94 ms combined with 14 copilot statements and sampled shared peak three. This does not measure sustained contention. Each report uses separate snapshots. Retain the existing pool, timeout and release gates.
+
+### Checks and corrections
+
+- The workspace process sandbox failed setup refresh. Commands ran through automatic review. Automatic review initially refused the gate edit because the 9B-only agreement required direct confirmation. After the user explicitly approved Option 1, the gate update succeeded. No existing 9C edits were overwritten. No commit, push, external research, provider, Neon or deployment.
+- Used PowerShell in the workspace with npm_config_offline=true, CHECKPOINT_DISABLE=1, GITHUB_ACTIONS=false and one thread each for OPENBLAS_NUM_THREADS and OMP_NUM_THREADS. Logs and image archives are ignored under tmp/9c-*. Initial `npm.cmd run test --workspaces -- copilot` passed 10 frontend and 42 backend baseline cases. Used `node_modules/.bin/prettier.cmd --write` on changed source and tests.
+- Ran `npm.cmd run typecheck -w backend` and `npm.cmd run typecheck -w frontend`. TS2345 at three token membership sites was fixed by declaring string[] for the tokenizer. `npm.cmd run test -w backend -- copilot-knowledge` passed 16 initial cases. Extending to 18 exposed a failing exact delivery lookup because a single-number query could exclude the conflicting counterpart. Added a live-scoped linked lexical comparison with labeled ranks. All 18 passed. Unknown terms now abstain before embedding. `npm.cmd run test -w frontend -- Copilot` passed all 15 focused cases.
+- Ran `npm.cmd run build`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run test`, `npm.cmd run test:smoke`, and `ml/.venv/Scripts/python.exe -m pytest -q ml/tests`. All passed. Smoke checked frontend, proxied health and production Secure cookies. The first `npm.cmd run test:db` passed 129 cases on a marked disposable cluster. Repeated after the linked comparison change. Ran the evaluation twice and recorded the final sample above.
+- The final disposable run passed 129 cases including clean and populated schema 13 checks. `node backend/scripts/verify-db.mjs --browser ENGINE copilot` passed Chromium, Firefox and WebKit at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 CSS px. The final runs included the owner library, quote focus and combined table scenario. Chromium axe found zero violations. Both earlier monthly report screens still flag color contrast for manual review. Browser runs are separate evidence.
+- Compared every local build output via Get-FileHash SHA256 against sha256sum using read-only, network-disabled containers. All 42 API and 13 frontend files matched. Used local-only layers with retained historical assets and no pulls. The migration and worker images remained 8e and 8f.
+
+```powershell
+"FROM stockflow-api:9b`nCOPY . /app/dist/" | docker build --network=none --pull=false --progress=plain -f - -t stockflow-api:9c backend/dist
+"FROM stockflow-edge:9b`nCOPY . /srv/" | docker build --network=none --pull=false --progress=plain -f - -t stockflow-edge:9c frontend/dist
+$env:STOCKFLOW_API_IMAGE='stockflow-api:9c'
+$env:STOCKFLOW_EDGE_IMAGE='stockflow-edge:9c'
+$env:STOCKFLOW_OPENSSL='C:\Program Files\Git\usr\bin\openssl.exe'
+npm.cmd run test:staging
+```
+
+The first local HTTPS staging run passed eight of nine. The F01/F02/F20 edge case aborted at the unchanged four-second request deadline (4,051.21 ms test duration) during concurrent verification and image scanning. The specific cause of the delay was not established. Retain this as a load caveat.
+
+The isolated repeat of `npm.cmd run test:staging` with the same local image overrides passed all nine cases. The edge test took 684.68 ms with no deadline or assertion change. Both runs are recorded. No deployed TLS or load conclusion.
+
+For each 9c API and edge image (IDs starting 915d7fbe7429 and 271202b79e75) ran `docker save --platform linux/amd64 IMAGE -o ARCHIVE`. Used cached Trivy 0.77.0 (6c905f47039c), feed 2026-12-15 01:13:46 UTC, read-only archive at /image.tar and stockflow-8d-trivy-feed at /root/.cache/trivy. Isolation flags were `--rm --pull=never --network=none --cap-drop=ALL --security-opt=no-new-privileges`. Ran `image --input /image.tar --cache-backend memory --scanners vuln --severity HIGH,CRITICAL --exit-code 1 --exit-on-eol 1 --format json --skip-db-update --offline-scan --quiet`. Both passed. Compared ordered DiffIDs to docker image inspect RootFS.Layers, matching all 13 API and eight edge layers. No fresh feed or all-severity finding claim.
+
+Ran `git diff --check d040cfa`, checked all changed files for trailing whitespace and compared the original 27 paths with `git diff --name-only d040cfa` plus `git ls-files --others --exclude-standard`. Scanned just those files as SHA-256-matched copies under ignored tmp with cached Gitleaks 691af3c7c5a4, the same Docker isolation flags, read-only /src and `dir --redact=100 /src`. No leaks found.
+
+### Phase 9C adjudication and closure
+
+15 December 2026 · F01/F02/F06/F08/F15/F17/F18/F21/F22 · **PASS for local engineering review.** The independent AI-assisted review supplied by the user resolves the original review blocker. See the [complete adjudication table and rationale](KNOWLEDGE.md#independent-ai-assisted-adjudication--9c-v2). No independent human reviewer or blind held-out benchmark. The local gate covers faithful evaluation, scoped response behavior and security checks. The observed coverage gap remains open as a retrieval limitation.
+
+**Freeze before measurement.** Kept the original 15-query evaluator and the original measurements above. SHA-256 of evaluate-knowledge.mjs remained `08695f2cf53e0113e81941127d94399e052d49e9d29c3112bd53d38592578aed`. Recorded the reviewed 9C-v2 JSON digest `b371d74ab558cb27cff7d6d98a8587843d611c86f8695c4895a039fd81bb892c` in HANDOFF before evaluation. The new evaluator checks the digest with LF normalization. Compared SHA-256 before and after for search, fixtures, embedding, documents and citations. All matched. No tuning or changes to rank, token, source or selection rules.
+
+13 of 15 original judgments accepted. Q09 adds handling.1.0 alongside spec.1.0 because dry and sealed storage also addresses moisture. Q10 “supplier approval” moves out of ranking because the clause supports one reorder check without establishing a supplier authorization or onboarding policy. Q10.v2 “supplier minimum check before reorder approval” uses purchase.1.1. The four negatives are unchanged. Same Synthetic A east manager, 2026-12-15, 33 synthetic documents, 48 clauses and 13 eligible. Same fixture-hash v1 mock, 128 dimensions. V2 scores 15 retrieval queries, 11 positives with 16 required question–clause pairs and four abstentions. One separate original Q10 ambiguity test is excluded from these denominators.
+
+| Method | Recall@3 | Precision@3 | MRR@3 | nDCG@3 | Complete evidence | Correct citations | Abstained | Unauthorized candidates |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| BM25 | 1.0000 | 0.4848 | 1.0000 | 1.0000 | 10/11 | 15/15 | 4/4 | 0 |
+| Exact mock cosine | 1.0000 | 0.4848 | 0.9545 | 0.9721 | 10/11 | 15/15 | 4/4 | 0 |
+| Reciprocal rank fusion | 1.0000 | 0.4848 | 1.0000 | 0.9927 | 10/11 | 15/15 | 4/4 | 0 |
+| Normalized weighted | 1.0000 | 0.4848 | 1.0000 | 1.0000 | 10/11 | 15/15 | 4/4 | 0 |
+| Fusion plus coverage reranking | 1.0000 | 0.4848 | 1.0000 | 1.0000 | 10/11 | 15/15 | 4/4 | 0 |
+
+V1 macro formulas and the shared evidence filter apply. Check every candidate against independently scoped local clause objects, including same-ID cross-branch copies. Every method ranked spec.1.0 first and handling.1.0 second for Q09. Only the former contains the literal term “moisture”. The second clause failed the quotation filter. Full evidence coverage fell from 11/11 to 10/11 (90.91%). Quoted evidence covered 15/16 required pairs (93.75%). All 15 emitted references per method verified against the source and agreed with the adjudicated labels. Citation accuracy does not measure completeness or semantic entailment. The higher precision (0.4545 to 0.4848) reflects changed judgments and query composition. No method improved on BM25. Q10.v2 ranked purchase.1.1 first and cited it alone across all methods.
+
+**Ambiguity handling 1/1.** The service asks which decision the employee means, with no quotation, report, search, embedding or answer-provider call. The marked calendar check and live session recheck remain. The keyword alias exercises the same case. The loaded and empty library paths were checked. Q01 discloses both three and seven days with no governing selection, Q03 quotes the P7 restriction, Q07 gives only closed-bin guidance, and the Q14 manager response exactly matches an absent topic. These checks establish the tested templates only.
+
+**364 distinct passing cases.** Reused the 357-case baseline. Added five backend and two frontend cases. Totals are frontend 53, backend 140, Python 33, disposable PostgreSQL 129 and HTTPS staging nine. The 82 focused passes include 75 reruns and seven additions. Browser checks and evaluation queries are separate.
+
+- PowerShell sandbox setup failed. Some reviewed shells remained suspended before starting commands. Cancelled stalled jobs where possible and used direct workspace patches and the Windows command shell. Docker Desktop was initially stopped and was started for the existing local verification tools. No installs or downloads.
+- Ran `node backend/scripts/evaluate-knowledge-v2.mjs` before and after formatting, with identical outcomes. Ran `npm.cmd --offline run test --workspaces -- copilot` (17 frontend, 65 backend), `npm.cmd --offline run typecheck`, `npm.cmd --offline run build`, local Prettier write/check and ESLint with --max-warnings 0 on changed code, and Prettier check on the frozen JSON. Passed.
+- Ran `node backend/scripts/verify-db.mjs --browser chromium copilot` with npm_config_offline=true, CHECKPOINT_DISABLE=1 and GITHUB_ACTIONS=false on the marked local synthetic fixture. Passed the manager and owner clarification, focus and precise follow-up flow. Chromium axe found zero violations. The earlier monthly report contrast review remains open.
+- The existing 27-path checkpoint and scanner evidence above apply to their original artifacts. The two new paths are the v2 manifest and evaluator. Edited existing questions, library, staff presentation, focused tests, Chromium scenario and review documents. Unchanged schema, grants, packages, container definitions and production settings. No repeat of the full database, Python, HTTPS, Firefox, WebKit or image suites. The previous Trivy results cover the earlier local 9c images only. Those images predate clarification. No real provider, private data, production scale, human or held-out evaluation. Retain all Phase 8 gates and require separate approval before considering a Phase 9D implementation.
+
+- Final `git diff --check d040cfa` passed. Compared the 29 paths below with `git diff --name-only d040cfa` plus `git ls-files --others --exclude-standard`. Mounted those files individually read-only under /src with cached Gitleaks 691af3c7c5a4 and the isolation flags recorded above. `dir --redact=100 /src` found no leaks.
+
+### Complete changed-file inventory relative to d040cfa
+
+- Agreement — `AGENTS.md`.
+- API — `backend/src/copilot/routes.ts`, `backend/src/metrics.ts`.
+- Knowledge — `backend/src/copilot/knowledge/citations.ts`, `backend/src/copilot/knowledge/documents.ts`, `backend/src/copilot/knowledge/embedding.ts`, `backend/src/copilot/knowledge/fixtures.ts`, `backend/src/copilot/knowledge/library.ts`, `backend/src/copilot/knowledge/questions.ts`, `backend/src/copilot/knowledge/search.ts`.
+- Staff UI — `frontend/src/copilot/Copilot.tsx`, `frontend/src/copilot/Investigation.tsx`, `frontend/src/copilot/Knowledge.tsx`, `frontend/src/copilot/copilot.css`.
+- Verification — `backend/db-test/planning.test.mjs`, `backend/scripts/evaluate-knowledge.mjs`, `backend/scripts/evaluate-knowledge-v2.mjs`, `backend/scripts/knowledge-labels-v2.json`, `backend/test/copilot-knowledge.test.ts`, `frontend/test/Copilot.test.tsx`, `tests/browser/copilot.mjs`.
+- Documentation — `docs/ARCHITECTURE.md`, `docs/AUTHORIZATION.md`, `docs/COPILOT.md`, `docs/DECISIONS.md`, `docs/HANDOFF.md`, `docs/KNOWLEDGE.md`, `docs/PROGRESS.md`, `docs/SECURITY.md`.
+
+### Limits and release gates
+
+Keep the production copilot and production ML disabled. Require independent relevance adjudication, held-out and real-model testing, privacy, retention, security, data and cost approval before any genuine integration. Separate permission is mandatory for providers, downloads, dependencies, document storage, extensions, infrastructure, migrations or grants. This review does not authorize Phase 9D, Phase 8G or release.
+
+Preserve all Phase 8 gates, including clean reproducible builds without historical assets, hosted CI, current dependency, SAST and image scans, review of the 38 prior worker findings, deployed F02 grants, network, TLS, private collection and alert delivery, storage, key and retention review, backup, off-site restore, PITR and recovery rehearsal. RPO 24 hours and RTO four hours remain provisional. F08 sustained load, stock freshness and capacity, F22 assisted speech, touch, native mobile, Safari, contrast and zoom, independent data and model review and production authorization remain open. No change to the requirements checklist.

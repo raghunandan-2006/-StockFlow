@@ -1,4 +1,30 @@
-# StockFlow handoff · Local Phase 9B review
+# StockFlow handoff · Local Phase 9C review
+
+**PASS at the Phase 9C local engineering review gate. Stop here.** 15 December 2026. Main d040cfa plus 29 uncommitted files. No approval for Phase 9D or 8G. Schema 13, existing grants, production ML restrictions and all Phase 8 gates remain in force. [Decision D43](DECISIONS.md) · [Workflow](COPILOT.md#synthetic-document-workflow) · [Review judgments](KNOWLEDGE.md#independent-ai-assisted-adjudication--9c-v2) · [Closure, checks, measurements and inventory](PROGRESS.md#phase-9c-adjudication-and-closure).
+
+Closure checkpoint · 364 distinct passing cases comprise 357 prior and seven additions. The targeted run passed 17 frontend and 65 backend tests, typecheck, build, lint, formatting, disposable Chromium and the changed-file secret scan. The earlier HTTPS and image evidence applies to the original artifacts. The cached 9c images predate the clarification change. Require clean builds, fresh scans, sustained load and manual contrast and assisted verification before release.
+
+Independent AI-assisted adjudication accepted 13 original judgments, expanded Q09 and moved Q10 to a separate clarification test (1/1). Q10.v2 asks about the supplier minimum before reorder approval. Run `node backend/scripts/evaluate-knowledge-v2.mjs` for the frozen 15-query revision. All five methods achieved recall@3 of 1.0000, 15/15 correct citations, 4/4 abstentions and zero unauthorized candidates. Complete evidence fell from 11/11 to 10/11. Q09 ranked both clauses but omitted the dry and sealed guidance at quotation selection. Keep this limitation visible. Original results preserved. No independent human review, held-out benchmark, genuine semantic embeddings or real LLM.
+
+Only an assigned owner can load the in-memory synthetic branch pack. In the marked disposable fixture choose Business copilot, Explore synthetic documents, View branch library, then Load synthetic documents. Use the document questions for current quotations or combined investigations. Replacement and removal invalidate in-flight results. API restart discards all packs. No private uploads. No semantic, model accuracy, production capacity or general injection-resistance finding. Only a separate scope review could follow this gate.
+
+## Phase 9C checkpoint history
+
+Verification checkpoint · Frozen v2 confirmed top-three recall of 1.0000 but complete citations for 10/11 answerable queries. Q09 loses the dry and sealed clause during quotation selection. All 82 focused cases passed including clarification and permission checks. Browser and final inventory checks pending.
+
+Adjudication checkpoint · User-supplied independent AI-assisted review accepted 13 original labels. Frozen before the v2 run in backend/scripts/knowledge-labels-v2.json (SHA-256, LF, b371d74ab558cb27cff7d6d98a8587843d611c86f8695c4895a039fd81bb892c). Q09 adds handling.1.0 to spec.1.0. Q10 stays separate for clarification. Q10.v2 asks about the supplier minimum before reorder approval. Preserve all original measurements and scoring behavior. Pending targeted verification.
+
+15 December 2026 · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · Inspection checkpoint. Clean main d040cfa. Direct user confirmation of Option 1 authorizes the attached local Phase 9C brief and both gate updates. Preserve schema 13, grants, production restrictions, all Phase 8 gates and offline safeguards in [AGENTS.md](../AGENTS.md). Stop at local review. No Phase 9D or 8G, deployment, commit or push. Baseline focused tests passed (10 UI, 42 backend). No saved implementation changes were present on resume.
+
+Backend checkpoint · In-memory approved fixture sets, scoped BM25 and mock vector ranking, source validation, live calendar checks and D42 plans implemented. Initial backend typecheck exposed token array inference. Corrected the return type. UI and verification pending. Independent relevance review remains open.
+
+Integration checkpoint · Synthetic library controls, evidence navigation and structured reports integrated. Both typechecks and 16 focused backend cases passed. New disposable combined checks matched 28 units of demand and a 12-unit preview with unchanged business fingerprints. Browser, evaluation and consolidated verification pending.
+
+Verification checkpoint · All 18 retrieval unit cases passed after adding an authorized linked comparison for exact delivery lookups. 51 frontend, 135 backend and 33 Python cases passed. Provisional ranking evaluation, build, lint, typecheck, format and smoke complete. See [D43 design](KNOWLEDGE.md). Final regression and offline security checks in progress.
+
+Security checkpoint · Final database run passed 129 cases and all three browser engines passed. Final local images matched build output. Initial HTTPS run passed eight of nine with one edge timeout under concurrent verification. Preserve the four-second limit and rerun separately.
+
+## Historical Phase 9B review
 
 **PASS at the Phase 9B local engineering gate. Stop here.** Main 109d89a plus 28 uncommitted workspace changes. Schema 13, migrations 1–13, existing privileges, Phase 8 release gates and production ML restrictions unchanged. No live AI or Phase 9C/9D work. See [D42](DECISIONS.md), [copilot contract](COPILOT.md) and [review, measurements, failures and inventory](PROGRESS.md#phase-9b-engineering-review).
 

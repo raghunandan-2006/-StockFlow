@@ -1,3 +1,5 @@
+import { library } from "./knowledge/library.ts";
+import { inquiry } from "./knowledge/questions.ts";
 import { Router, type Request, type Response } from "express";
 import type { Config } from "../config.ts";
 import { uuid } from "../identity/credentials.ts";
@@ -39,7 +41,8 @@ export function copilotRouter(
     await slot(() => current(req, res));
     res.json({ mode: enabled ? "mock" : "off" });
   });
-  router.post("/", async (req, res) => {
+  const documents = library();
+  router.post(["/", "/documents"], async (req, res) => {
     const start = performance.now();
     monitor.count("requests");
     const abort = new AbortController();
@@ -58,25 +61,35 @@ export function copilotRouter(
         signal.throwIfAborted();
         check(enabled, "copilot_disabled", 404);
         release = admit(actor.id);
-        const input = fields(req.body, ["branch", "question"]);
+        const catalog = req.path !== "/";
+        const input = fields(
+          req.body,
+          catalog ? ["branch", "action", "revision"] : ["branch", "question"],
+        );
         const branch = string(input.branch, 36);
-        const question = string(input.question, 240).trim();
-        check(uuid(branch) && question.length > 0);
+        check(uuid(branch));
+        const question = catalog ? "" : string(input.question, 240).trim();
+        check(catalog || question.length);
+        const query = catalog
+          ? { action: string(input.action, 10), revision: input.revision }
+          : inquiry(question);
         const plan = planFor(question);
-        if (plan) {
+        if (query || plan) {
           check(config.poolSize >= 2, "busy", 503);
-          const read = reader(db, session(req), branch);
-          return investigate({
+          const bound = reader(db, session(req), branch);
+          const read: typeof bound = (...args) => slot(() => bound(...args));
+          const options = {
             actor,
             branch,
             authenticate,
             settings,
             monitor,
             signal,
-            plan,
             parallel: lanes > 1,
-            read: (...args) => slot(() => read(...args)),
-          });
+            read,
+          };
+          if (query) return documents(options, query);
+          if (plan) return investigate({ ...options, plan });
         }
         return runDemo({
           actor,

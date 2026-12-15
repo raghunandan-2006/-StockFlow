@@ -106,7 +106,9 @@ export function readInvestigation(raw: unknown) {
 export function InvestigationView({
   answer: a,
   scope,
+  headingId = "demo-answer",
 }: {
+  headingId?: string;
   answer: Investigation;
   scope: string;
 }) {
@@ -117,10 +119,10 @@ export function InvestigationView({
   const codes = new Set(comparison.map((r) => r.currency));
   const refs = monthly.map((e) => e.id).join(" and ");
   return (
-    <section aria-labelledby="demo-answer" className="analytics">
+    <section aria-labelledby={headingId} className="analytics">
       <div>
         <p className="eyebrow">Database report · Synthetic data</p>
-        <h2 id="demo-answer" tabIndex={-1}>
+        <h2 id={headingId} tabIndex={-1}>
           {a.title}
         </h2>
         <p>{scope}</p>

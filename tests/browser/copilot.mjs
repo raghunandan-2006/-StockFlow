@@ -36,6 +36,42 @@ export async function copilot(ctx) {
     await see(p, "Separate reads may reflect");
     assert.equal(await p.evaluate(() => document.activeElement.id), "demo-answer");
     await inspect(p, "copilot-report-" + role, ctx);
+    const field = p.getByRole("textbox", { name: "Question", exact: true });
+    if (role === "manager") {
+      await field.fill("supplier approval");
+      await field.press("Enter");
+      await see(p, "Clarification needed.");
+      await see(p, "or getting approval from a supplier?");
+      assert.equal(await p.locator(".demo-result blockquote").count(), 0);
+      assert.equal(await p.evaluate(() => document.activeElement.id), "demo-answer");
+      await inspect(p, "copilot-clarification", ctx);
+    }
+    if (role === "owner") {
+      await p.getByText("Explore synthetic documents", { exact: true }).press("Enter");
+      await button(p, "View branch library").press("Enter");
+      await button(p, "Load synthetic documents").press("Enter");
+      await see(p, "Excluded from current evidence.");
+      await inspect(p, "copilot-library", ctx);
+      await button(p, "What is the P7 minimum order?").press("Enter");
+      await p.keyboard.press("Enter");
+      await see(p, "requires a minimum order of 12");
+      await button(p, "D1 · Clause 4.2 Minimum order").press("Enter");
+      assert.equal(await p.evaluate(() => document.activeElement.id), "quote-0");
+      await inspect(p, "copilot-clause", ctx);
+      await p.getByText("Explore synthetic documents", { exact: true }).press("Enter");
+      await button(p, "Compare mill terms with stock and procurement").press("Enter");
+      await p.keyboard.press("Enter");
+      await see(p, "Structured business facts");
+      await inspect(p, "copilot-combined", ctx);
+      await field.fill("Find clauses about supplier approval");
+      await field.press("Enter");
+      await see(p, "Clarification needed.");
+      assert.equal(await p.locator(".demo-result blockquote").count(), 0);
+      await field.fill("Find clauses about supplier minimum check before reorder approval");
+      await field.press("Enter");
+      await see(p, "check the supplier minimum before requesting human approval");
+      assert.equal(await p.locator(".demo-result blockquote").count(), 1);
+    }
     await p.close();
   }
 }

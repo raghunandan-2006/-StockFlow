@@ -114,3 +114,7 @@ The staff workspace owns the current identity, challenge and foreground task loc
 The [browser harness](../tests/browser/run.mjs) uses the existing local verifier with a separate browser option. It starts a loopback server for the production assets and real application, uses the limited API role and confines privileged setup and assertions to the marked fixture. Playwright, axe and Lighthouse stay outside application packages. The browser uses the production API boundary. Lock order and the worker boundary are unchanged.
 
 F02/F21 uses a lazy owner-only screen, one parameterized API call and a stable definer on schema 12. Each page resolves live authority in the same statement as its data and cursor. The fixed page size is 25. The event order is created_at descending then UUID descending. Actor choices page independently by ascending membership UUID. Business-local calendar days form a half-open timestamp range ending at the next midnight. See [D37](DECISIONS.md), [policy](AUTHORIZATION.md) and [contract](identity.openapi.yaml).
+
+## Phase 9C · F02/F06/F08/F15–F18/F21/F22
+
+The [synthetic knowledge subsystem](KNOWLEDGE.md) runs inside the existing mock-only router. It indexes authorized fixture packs in process memory, joins document evidence with existing read-only reports and discards superseded generations. No infrastructure or database schema change. See [D43](DECISIONS.md).

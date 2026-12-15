@@ -114,3 +114,7 @@ Initial Trivy results came from the shipped binaries and Alpine package inventor
 The configuration review describes observed exposure. Image findings remain subject to the existing scanner gate. The approved source build uses Caddy v2.11.9 and the standard module set. The Smallstep Certificates revision incorporates the upstream migration to JOSE v4 and is the same revision selected by Caddy's upstream dependency update. [Smallstep Certificates change](https://github.com/smallstep/certificates/pull/2848) · [Caddy dependency update](https://github.com/caddyserver/caddy/pull/8368)
 
 The final shipped binary reports go-jose/v4 v4.1.9, compress v1.20.3 and x/net v0.64.0. The go-jose/v3 module was removed. The final Trivy runs reported zero findings across all three runtime archives. [Artifact evidence](PROGRESS.md#phase-8d-blocker-remediation)
+
+## Phase 9C · F01/F02/F06/F08/F15–F18/F21/F22
+
+The [document threat model](KNOWLEDGE.md#evidence-and-abuse-cases) covers fixture-only ingestion, restricted visibility before ranking, concurrent revocation, injection, parser limits, citation checks, telemetry and stale generation handling. No document text enters a control message. Never opt production into mock mode or treat synthetic tests as assurance for live inference.

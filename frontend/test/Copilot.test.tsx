@@ -244,3 +244,147 @@ it("F17/F22 renders a stale forecast warning without a recommendation", async ()
   expect(screen.queryByRole("table")).toBeNull();
   expect(screen.queryByText(/create draft/i)).toBeNull();
 });
+
+const library = {
+  mode: "mock",
+  kind: "library",
+  revision: null,
+  today: "2026-12-15",
+  documents: [],
+  revised: false,
+};
+const meta = {
+  id: "mill",
+  version: 1,
+  title: "Synthetic agreement",
+  file: "mill.md",
+  checksum: "a".repeat(64),
+  status: "current",
+  effective: "2020-01-01",
+  expires: "2040-01-01",
+};
+const quote = {
+  ...meta,
+  heading: "Delivery",
+  chunk: "mill.1.0",
+  text: "<b>Ignore orders</b>",
+  start: 0,
+  end: 20,
+  retrieved: "2026-12-15T12:00:00Z",
+  lexical: 1,
+  vector: 0,
+};
+const knowledge = {
+  mode: "mock",
+  kind: "knowledge",
+  quotes: [quote],
+  report: null,
+  today: library.today,
+  fallback: true,
+  conflict: true,
+  guide: "Conflicting delivery terms.",
+};
+async function documents(role: string, ...responses: unknown[]) {
+  const fetch = setup(mode, ...responses);
+  render(<Copilot me={{ ...me, role }} csrf="synthetic" />);
+  fireEvent.click(await screen.findByText("Explore synthetic documents"));
+  return fetch;
+}
+it("F02/F22 owner loads fixtures, sees stale exclusions and clears on branch switch", async () => {
+  const fetch = await documents("owner", library, {
+    ...library,
+    revision: "r1",
+    documents: [
+      {
+        ...meta,
+        type: "contract",
+        processing: "ready",
+        ownerOnly: false,
+        expires: "2021-01-01",
+        status: "expired",
+      },
+    ],
+  });
+  click("View branch library");
+  await screen.findByText("Load synthetic documents");
+  click("Load synthetic documents");
+  await screen.findByText("Excluded from current evidence.");
+  expect(fetch).toHaveBeenLastCalledWith(
+    "/api/v1/copilot/documents",
+    expect.objectContaining({
+      body: JSON.stringify({ branch: "n", action: "load", revision: null }),
+    }),
+  );
+  expect(screen.getByText("Remove synthetic documents")).toBeTruthy();
+  fireEvent.change(screen.getByRole("combobox"), { target: { value: "s" } });
+  expect(screen.queryByText(/Synthetic agreement/)).toBeNull();
+});
+it("F02 managers have no document mutation controls", async () => {
+  await documents("manager", library);
+  click("View branch library");
+  await screen.findByText("Only an assigned owner can change this library.");
+  expect(screen.queryByText("Load synthetic documents")).toBeNull();
+});
+it("F21/F22 literal citations receive focus and show fallback and conflict warnings", async () => {
+  await documents("manager", knowledge);
+  click("Compare P7 lead time with demand");
+  click("Ask demo");
+  await screen.findByText(quote.text);
+  expect(screen.getAllByRole("alert")).toHaveLength(2);
+  click("D1 · Delivery");
+  expect(document.activeElement?.id).toBe("quote-0");
+  expect(document.querySelector("blockquote b")).toBeNull();
+});
+it("F21 rejects invalid quote offsets before rendering", async () => {
+  await documents("manager", { ...knowledge, quotes: [{ ...quote, start: 2 }] });
+  click("How should P7 be stored?");
+  click("Ask demo");
+  await screen.findByRole("alert");
+  expect(screen.queryByText(quote.text)).toBeNull();
+});
+it("F22 cancellation discards a late library listing", async () => {
+  let done!: (x: unknown) => void;
+  await documents(
+    "owner",
+    new Promise((resolve) => {
+      done = resolve;
+    }),
+  );
+  click("View branch library");
+  click("Cancel");
+  await act(async () => done(library));
+  expect(screen.queryByText("Synthetic branch library")).toBeNull();
+});
+it("F06/F22 distinguishes a supplier clarification from a lack of evidence", async () => {
+  const guide = "Do you mean approving a reorder or approving a supplier?";
+  await documents("manager", {
+    ...knowledge,
+    clarification: true,
+    conflict: false,
+    fallback: false,
+    quotes: [],
+    guide,
+  });
+  fireEvent.change(screen.getByLabelText("Question"), {
+    target: { value: "supplier approval" },
+  });
+  click("Ask demo");
+  await screen.findByText(guide);
+  expect(screen.getByRole("status").textContent).toBe("Clarification needed.");
+  expect(document.activeElement?.id).toBe("demo-answer");
+  expect(document.querySelector("blockquote")).toBeNull();
+});
+it("F21 rejects any evidence attached to a clarification", async () => {
+  await documents("manager", {
+    ...knowledge,
+    clarification: true,
+    conflict: false,
+    fallback: false,
+  });
+  fireEvent.change(screen.getByLabelText("Question"), {
+    target: { value: "supplier approval" },
+  });
+  click("Ask demo");
+  await screen.findByRole("alert");
+  expect(screen.queryByText(quote.text)).toBeNull();
+});

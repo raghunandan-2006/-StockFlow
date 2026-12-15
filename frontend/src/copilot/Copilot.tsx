@@ -4,7 +4,16 @@ import { PageHeading } from "../components/PageHeading";
 import { api, ApiError, type Me } from "../identity/api";
 import { readAnswer, type Answer, Result } from "./Result";
 import { InvestigationView, readInvestigation, type Investigation } from "./Investigation";
+import { KnowledgeView, readKnowledge, type Knowledge, type Change } from "./Knowledge";
 import "./copilot.css";
+const searches = [
+  "Compare P7 lead time with demand",
+  "Explain P7 reorder policy",
+  "What is the P7 minimum order?",
+  "Compare mill terms with stock and procurement",
+  "How should P7 be stored?",
+  "Find clauses about mill 4.2",
+];
 const questions = [
   "How much revenue did we generate this week?",
   "Compare this month's revenue with last month.",
@@ -24,6 +33,8 @@ const questions = [
 const samples = ["What was net revenue?", "How much stock is sellable?"];
 function message(error: unknown) {
   if (error instanceof ApiError) {
+    if (error.code === "documents_changed")
+      return "Documents changed. Refresh the branch library and try again.";
     if (error.code === "try_later")
       return "Demo limit reached. Wait a minute before trying again.";
     if (error.code === "forbidden")
@@ -41,7 +52,8 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
-  const [answer, setAnswer] = useState<Answer | Investigation>();
+  const [answer, setAnswer] = useState<Answer | Investigation | Knowledge>();
+  const mutation = useRef(false);
   const pending = useRef<AbortController | null>(null);
   const field = useRef<HTMLInputElement>(null);
   const secondary = useRef<HTMLButtonElement>(null);
@@ -86,39 +98,64 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
     pending.current?.abort();
     pending.current = null;
     setBusy(false);
-    setNotice("Request cancelled.");
+    setNotice(
+      mutation.current
+        ? "Request cancelled. Refresh the library to check whether the change took effect."
+        : "Request cancelled.",
+    );
   }
-  async function ask(event: FormEvent) {
+  function ask(event: FormEvent) {
     event.preventDefault();
-    if (pending.current || !branch || !question.trim() || mode !== "mock") return;
+    void submit();
+  }
+  async function submit(action?: Change, revision: string | null = null) {
+    if (pending.current || !branch || (!action && !question.trim()) || mode !== "mock") return;
     reset();
     const controller = new AbortController();
+    mutation.current = Boolean(action && action !== "list");
     pending.current = controller;
     const { signal } = controller;
     setBusy(true);
     try {
       const raw = await api<{ kind?: string }>(
-        "copilot",
+        action ? "copilot/documents" : "copilot",
         csrf,
         "POST",
-        { branch, question },
+        action ? { branch, action, revision } : { branch, question },
         signal,
       );
-      const result = raw?.kind === "analytics" ? readInvestigation(raw) : readAnswer(raw);
+      if (Boolean(action) !== (raw?.kind === "library")) throw Error();
+      const result =
+        raw?.kind === "knowledge" || raw?.kind === "library"
+          ? readKnowledge(raw)
+          : raw?.kind === "analytics"
+            ? readInvestigation(raw)
+            : readAnswer(raw);
       if (!signal.aborted) {
         setAnswer(result);
         setNotice(
-          result.kind === "analytics"
-            ? result.failures.length
-              ? "Partial report ready."
-              : "Evidence review complete."
-            : result.kind === "verified"
-              ? "Demo calculation ready."
-              : "No matching evidence.",
+          result.kind === "library"
+            ? "Library ready."
+            : result.kind === "knowledge"
+              ? result.clarification
+                ? "Clarification needed."
+                : result.quotes.length
+                  ? "Document review complete."
+                  : "No current evidence."
+              : result.kind === "analytics"
+                ? result.failures.length
+                  ? "Partial report ready."
+                  : "Evidence review complete."
+                : result.kind === "verified"
+                  ? "Demo calculation ready."
+                  : "No matching evidence.",
         );
       }
     } catch (e) {
-      if (!signal.aborted) setError(message(e));
+      if (!signal.aborted)
+        setError(
+          message(e) + (mutation.current ? " Refresh the library before retrying." : ""),
+        );
     } finally {
       if (!signal.aborted) {
         pending.current = null;
@@ -140,7 +177,7 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
           : mode === "off"
             ? "Business copilot is turned off."
             : busy
-              ? "Checking synthetic evidence… Verifying access, reading reports and checking sources."
+              ? "Checking synthetic evidence… Verifying access, processing documents or reading reports."
               : notice}
       </p>
       {error && (
@@ -162,7 +199,9 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
       {mode === "mock" && (
         <div
           className={
-            answer?.kind === "analytics" ? "demo-columns with-report" : "demo-columns"
+            ["analytics", "knowledge", "library"].includes(answer?.kind ?? "")
+              ? "demo-columns with-report"
+              : "demo-columns"
           }
         >
           <form onSubmit={ask} autoComplete="off" aria-label="Ask about synthetic data">
@@ -202,6 +241,35 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
                   {q}
                 </button>
               ))}
+            </details>
+            <details className="question-list">
+              <summary>Explore synthetic documents</summary>
+              <p>
+                Open the library first. An owner can load the text and Markdown examples for
+                this branch.
+              </p>
+              <button type="button" disabled={busy} onClick={() => void submit("list")}>
+                View branch library
+              </button>
+              {searches.map((q) => (
+                <button
+                  key={q}
+                  className="quiet"
+                  type="button"
+                  disabled={busy}
+                  onClick={(e) => {
+                    reset();
+                    setQuestion(q);
+                    e.currentTarget.closest("details")?.removeAttribute("open");
+                    field.current?.focus();
+                  }}
+                >
+                  {q}
+                </button>
+              ))}
+              <small>
+                Try Find clauses about followed by a product code or clause number.
+              </small>
             </details>
             <small>Fixed examples · Same sample for every branch</small>
             <div className="actions">
@@ -265,7 +333,14 @@ export default function Copilot({ me, csrf }: { me: Me; csrf: string }) {
             </div>
           </form>
           <div className="demo-result" aria-busy={busy}>
-            {answer?.kind === "analytics" ? (
+            {answer?.kind === "knowledge" || answer?.kind === "library" ? (
+              <KnowledgeView
+                answer={answer}
+                owner={me.role === "owner"}
+                manage={submit}
+                scope={me.business + " · " + me.branches.find((b) => b.id === branch)?.name}
+              />
+            ) : answer?.kind === "analytics" ? (
               <InvestigationView
                 answer={answer}
                 scope={me.business + " · " + me.branches.find((b) => b.id === branch)?.name}

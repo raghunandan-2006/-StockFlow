@@ -1,6 +1,6 @@
-# Authorization coverage through Phase 9B · F01–F21
+# Authorization coverage through Phase 9C · F01–F21
 
-This inventory counts a method and each supported resource or action once. There are 78 operations, including 73 that require a live session. HEAD follows Express GET handling. Transport preflight and query variants are outside the count. Paths use /api/v1 except for health. A letter means the test suite permits that role within scope. A dash means denial. O is owner, M manager and C cashier.
+This inventory counts a method and each supported resource or action once. There are 82 operations, including 77 that require a live session. HEAD follows Express GET handling. Transport preflight and query variants are outside the count. Paths use /api/v1 except for health. A letter means the test suite permits that role within scope. A dash means denial. O is owner, M manager and C cashier.
 
 | Method and path or actions | Count | O | M | C | Boundary and observed result |
 |---|---:|---|---|---|---|
@@ -10,6 +10,8 @@ This inventory counts a method and each supported resource or action once. There
 | GET /sessions/current, POST /sessions/rotate, DELETE /sessions/current, POST /password | 4 | self | self | self | Rotation replaces the cookie, logout ends the session and password change ends all sessions. |
 | GET and POST /employees, PATCH /employees/{id}, POST /employees/{id}/reset | 4 | O | – | – | Entire target branch set must be covered. Login is immutable. Reset requires another employee and reauthentication. |
 | GET /audit-history | 1 | O | – | – | Live business and assigned branches only. Full branch coverage for shared events. Revalidate actor visibility, date window and cursors on every page. |
+| POST /copilot/documents list | 1 | O | M | – | [F02/F21 synthetic library](KNOWLEDGE.md). Live assigned branch and calendar with Origin and CSRF. Exclude owner-only metadata for managers. Same visibility for document questions on POST /copilot. |
+| POST /copilot/documents load, replace, delete | 3 | O | – | – | Only a synthetic pack for the selected branch. Check revision and live owner authority before publication. No public file content. |
 | GET and POST /copilot | 2 | O | M | – | [Mock contract](COPILOT.md). GET reports mode. POST is disabled by default and unavailable in production. Require Origin, CSRF and one live assigned branch. Recheck before each read and answer. Require analytics.read plus inventory.manage for stock detail, forecast.read for planning, both for pressure and reorder.review for previews. |
 | GET /supply/catalog/products and /products/{id} under that catalog | 2 | O | M | active | Cashier purchase cost withheld. Foreign detail returns 404. |
 | GET /supply/catalog/{kind} and /{kind}/{id} for categories, tax-codes, suppliers, offers | 8 | O | M | – | Business-wide. Foreign rows absent from lists and detail. |

@@ -1,6 +1,6 @@
-# Business copilot · Phase 9B
+# Business copilot · Phase 9C
 
-F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · [D41 and D42](DECISIONS.md) · [Local engineering review](PROGRESS.md#phase-9b-engineering-review)
+F01/F02/F06/F08/F10/F11/F14–F18/F21/F22 · [D41–D43](DECISIONS.md) · [Local engineering review](PROGRESS.md#phase-9c-engineering-review)
 
 ## Local demonstration
 
@@ -19,18 +19,41 @@ Only the server reads these settings. Invalid values stop configuration. No API 
 
 ## API and authority
 
-Both routes are same-origin, no-store and resolve `identity_api.current_employee` through the existing restricted session service. A CSRF challenge alone grants no access. [Authorization matrix](AUTHORIZATION.md).
+All routes are same-origin, no-store and resolve `identity_api.current_employee` through the existing restricted session service. A CSRF challenge alone grants no access. [Authorization matrix](AUTHORIZATION.md).
 
 - GET `/api/v1/copilot` accepts no query parameters and returns only `{"mode":"off"}` or `{"mode":"mock"}`.
 - POST to the same path requires the session cookie, exact Origin, session-bound X-CSRF-Token and application/json. Only `branch` (one assigned lowercase UUID) and `question` (well-formed text, no NUL, nonblank, at most 240 UTF-16 code units before trimming) are accepted. No query parameters. The shared parser caps JSON at 16 KiB and rejects compression.
 - Entry requires a valid owner or manager. The orchestration checks copilot.demo and analytics.read on the selected branch. It resolves the session again immediately before a tool runs and again before returning any answer, including abstention. Each check pins the membership, role, business display value and active branch. Membership and branch UUIDs are tenant-bound by the existing database identity functions. The business name alone cannot establish tenancy. Only the bound service reader handles the session digest and branch key. The adapter receives neither.
 - Failures use the shared error code and server request ID. Invalid request 400, invalid session 401, CSRF or scope denial 403, disabled POST 404, cancelled 408 if still connected, body too large 413, usage or iteration exhaustion 429, invalid adapter/tool output or provider failure 502, database unavailable or busy 503, deadline 504. Middleware can reject a request before the handler. A disconnected caller receives no answer.
 
+## Synthetic document workflow
+
+See the [lifecycle, retrieval algorithms, security limits and recovery](KNOWLEDGE.md). To exercise the interface use the disposable browser fixture as an owner. Open **Explore synthetic documents**, then **View branch library** and **Load synthetic documents**. The new controls operate on the selected branch. Use the library to replace the mill agreement or remove the pack. List again after cancellation or an uncertain response. A manager can inspect assigned public fixtures.
+
+POST /api/v1/copilot/documents uses the same live session, mock-only setting, exact Origin, CSRF, JSON parser, admission and disconnect rules. Accept branch, action and revision only. Use list for authorized metadata, load with null revision for an empty library, replace for mill v2 and delete for full removal with the current opaque revision. Only the assigned owner may change fixtures. A stale operation returns 409 documents_changed. A failed index build keeps the prior version. No file uploads. Listing returns mode mock, kind library, local day, revision, revised flag and visible ready documents with date status.
+
+POST /api/v1/copilot also recognizes these document questions, ignoring case, optional final punctuation and repeated whitespace.
+
+| Example | Result in a populated branch |
+| --- | --- |
+| What is the P7 minimum order? | Agreement 4.2 |
+| How should P7 be stored? | Handling procedure and packaging specification |
+| Compare P7 lead time with demand | Conflicting agreement and annex terms with the existing seven-day forecast |
+| Explain P7 reorder policy | Purchasing clauses with the forecast and eligible dependent P7 preview |
+| Compare mill terms with stock and procurement | Minimum order with inventory and supplier tables |
+| Find clauses about mill 4.2 | Bounded keyword search only. No analytics dispatch |
+| Supplier approval | Ask which decision the employee means. The same clarification applies to Find clauses about supplier approval. |
+| Find clauses about supplier minimum check before reorder approval | Keyword lookup for the purchasing check before human approval |
+
+For the ambiguous phrase the server checks the marked calendar and rechecks live access before delivery. The knowledge response has `clarification: true`, a question in the guide, empty quotes and no report. It skips document search, embeddings and analytics investigation. Submit a new, more specific question. No conversation state is retained.
+
+Kind knowledge returns mode mock, business-local day, a server guide, up to four verified quotes, conflict and fallback flags and a nullable nested D42 report. Each citation includes file, title, ID, version, chunk, heading, normalized offsets, SHA-256, verbatim body, validity dates, current status, UTC retrieval instant, channel ranks (zero means absent), fused score and linked-comparison flag. The server checks generation identity and authority at delivery. Failed validation discards the response. A valid citation can still be irrelevant. Browser D numbers navigate within the current answer only. No persistent history. All D42 limits below apply to embedded reports. Document lookups add two marked calendar reads and separate live checks within the same overall deadline. Production remains off.
+
 ## Analytics tool contract
 
 [Registry and question forms](../backend/src/copilot/registry.ts) · [Bound reads](../backend/src/copilot/read.ts) · [Coordinator](../backend/src/copilot/investigate.ts) · [Financial checks](../backend/src/copilot/reports.ts) · [Planning checks](../backend/src/copilot/forecast.ts).
 
-After trimming, collapse whitespace, normalize a typographic apostrophe and remove one optional final question mark or period. Question matching ignores case. Only the explicit reorder form takes a parameter, one exact case-sensitive listed SKU of 1–64 ASCII letters, digits, dots, underscores or hyphens. Product names, free dates, extra instructions, branch names and arbitrary filters do not select a database tool. Unsupported input gets the fixed-path abstention. The server never guesses a branch, product or supplier.
+After trimming, collapse whitespace, normalize a typographic apostrophe and remove one optional final question mark or period. Question matching ignores case. Within the 9B grammar only the explicit reorder form takes a parameter, one exact case-sensitive listed SKU of 1–64 ASCII letters, digits, dots, underscores or hyphens. Product names, free dates, extra instructions, branch names and arbitrary filters do not select a database tool. Input outside both the document and analytics grammars gets the fixed-path abstention. The server never guesses a branch, product or supplier.
 
 All rows below require copilot.demo and analytics.read. A is analytics_api.report, P is planning_api.browse, R is retail_api.browse limited to products and lots. Every entry has read access only. Suffix v1 versions both the arguments and projected result. The source function independently checks the session and selected branch. There are no browser-supplied tool names, model settings, run IDs, supplier IDs, product IDs or result cursors.
 
@@ -99,7 +122,7 @@ For every candidate confirm the current model/version, context and output ceilin
 
 `Provider.complete(request, signal)` accepts a server-selected model, bounded context and maxOutputTokens. Each attempt gets an isolated copy. Context has a fixed system instruction, one canonical user intent, at most one offered tool, response keys and a separate untrusted field for a synthetic fact. History and documents have length zero. Raw questions, branch and member identifiers, employee names, credentials, database handles and free-form tool text stay outside the adapter. No conversation is persisted. Clearing, changing question or branch, leaving the screen and session loss remove prior results from view. Leaving aborts outstanding work.
 
-After trimming, lowercasing and removing one optional final question mark, only “What was net revenue”, “Net revenue”, “How much stock is sellable” and “Sellable stock” select tools. Other questions that did not match the analytics grammar send only the unavailable intent. The mock requests the offered tool on the first turn, then cites its source. With no tool or fact it abstains.
+After trimming, lowercasing and removing one optional final question mark, only “What was net revenue”, “Net revenue”, “How much stock is sellable” and “Sellable stock” select tools. Other questions that did not match the document or analytics grammar send only the unavailable intent. The mock requests the offered tool on the first turn, then cites its source. With no tool or fact it abstains.
 
 The reply envelope has only `output` and optional `usage` with input and output integers from zero through 1,000,000. The only accepted control messages are shown below.
 
