@@ -43,7 +43,7 @@ export function portableFixture(items) {
 export async function planningFixture(
   db,
   scheduled = false,
-  { name = "Synthetic market", timezone = "Asia/Kolkata" } = {},
+  { name = "Synthetic market", timezone = "Asia/Kolkata", coreOnly = false } = {},
 ) {
   const query = async (sql, args) => (await db.query(sql, args)).rows;
   const one = async (...args) => (await query(...args))[0];
@@ -167,6 +167,8 @@ export async function planningFixture(
       await query("UPDATE purchase_order SET status='partial' WHERE id=$1", [order.id]);
     }
   }
+  const retail = { tenant, site, other, product, vendor, roles, pass, actor, query, one };
+  if (coreOnly) return retail;
   const url = new URL(process.env.TEST_DATABASE_URL);
   url.username = scheduled ? "fixture_scheduler" : "fixture_forecaster";
   url.password = randomBytes(32).toString("hex");
@@ -182,17 +184,5 @@ export async function planningFixture(
       tenant,
       site,
     ]);
-  return {
-    tenant,
-    site,
-    other,
-    product,
-    vendor,
-    roles,
-    pass,
-    url: url.href,
-    actor,
-    query,
-    one,
-  };
+  return { ...retail, url: url.href };
 }

@@ -23,6 +23,20 @@ http://127.0.0.1:8081 {
 	respond /health/live 200
 }
 
+http://:8080 {
+	header {
+		-Server
+		Cache-Control no-store
+		Referrer-Policy no-referrer
+	}
+	@navigation {
+		host {$STOCKFLOW_SITE_HOST}
+		method GET HEAD
+	}
+	redir @navigation {$APP_ORIGIN}{uri} 308
+	respond 400
+}
+
 https://{$STOCKFLOW_SITE_HOST}:8443 {
 	tls /run/secrets/edge_tls_cert /run/secrets/edge_tls_key
 	header {

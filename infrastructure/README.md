@@ -1,6 +1,6 @@
 # StockFlow infrastructure
 
-Use the [Phase 8F deployment runbook](../docs/DEPLOYMENT.md) for production image builds, the disposable HTTPS stack and release sequencing. Schema 13 requires the current grant script and matching API. Only the [scheduled worker](../docs/FORECAST_WORKER.md) uses stockflow_scheduler. Older version-specific sections below record upgrade history.
+Use the [Phase 8G deployment runbook](../docs/DEPLOYMENT.md) for core image builds, the disposable HTTPS stack and release sequencing. Schema 13 requires the current grant script and matching API. Use compose.ca.yml when the database requires a private CA. The [scheduled worker](../docs/FORECAST_WORKER.md) stays off. Older version-specific sections below record upgrade history.
 
 The Vite development server forwards `/health/` and `/api/` to the loopback API. In a production build these requests use the page origin.
 

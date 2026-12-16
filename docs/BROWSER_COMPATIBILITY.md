@@ -1,4 +1,12 @@
-# Phase 8C browser verification
+# StockFlow browser verification
+
+## Core browser verification
+
+To check the application bundle from a clean edge image, extract its /srv directory to a workspace scratch path and pass that absolute path after `core`. The verifier serves those files with the same disposable database and core routes. The separate HTTPS staging suite exercises Caddy and production transport.
+
+F01–F16/F19–F22 · After building, run `node backend/scripts/verify-db.mjs --browser ENGINE core` with chromium, firefox and webkit in turn. This uses disposable synthetic data, starts no ML job, asserts missing forecasts and exercises manual purchase and receipt. The core browser server uses loopback HTTP. Verify TLS separately. See [results and limitations](PROGRESS.md#phase-8g-core-engineering-review).
+
+## Historical Phase 8C browser verification
 
 14 December 2026 · Windows · F01–F22 · synthetic data only · base 4089e9e
 

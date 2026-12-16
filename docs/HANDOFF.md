@@ -1,4 +1,34 @@
-# StockFlow handoff · Local Phase 9D review
+# StockFlow handoff · Phase 8G core release review
+
+**16 December 2026 · Stop at the final local Phase 8G review.** [Windows guide](LOCAL.md) · [Verification and complete inventory](PROGRESS.md#phase-8g-final-local-review) · [₹0 recommendation](HOSTING.md). The persistent loopback demo is provisioned. Sign in as `demo.owner` at [Staff sign in](http://127.0.0.1:5173/?staff) using the password chosen privately. Use `.\scripts\start-stockflow.ps1 -Open` and `.\scripts\stop-stockflow.ps1`. Preserve stockflow-local-data and the protected Windows profile state. Never rerun the ordinary seed here.
+
+Final checkpoint · 366 fresh core passes plus 67 historical passes. All three browser engines passed on extracted Linux assets after one WebKit focus failure. All three selected archives passed the dated vulnerability scan. Matched files do not establish identical image digests. No hosted CI result, public portfolio release or production approval. Retain [D47](DECISIONS.md), every [release gate](DEPLOYMENT.md#release-verification-checklist), the 38 historical worker findings, disabled AI and ML, schema 13 and [blocked 9D acceptance](PHASE-9D-RESUMPTION.md). No commit, push, deployment, 8H or Project 2.
+
+## Earlier Phase 8G checkpoints
+
+Interactive checkpoint · The user reconfirmed the local-only privilege and migration exception after automatic review. All 13 migrations and the runtime preflight passed on the persistent loopback cluster, with local TLS off. Startup, shutdown, restart and unauthenticated browser checks passed. The new demo posted through an isolated runtime in the disposable verifier. The persistent login needs the operator's private input. See [Windows setup](LOCAL.md).
+
+Artifact checkpoint · Both saved Linux builds agree on application and dependency contents, modes, links and ownership. Their complete image digests differ. The 98 isolated database cases and 10 core HTTPS cases passed with original limits. Three worker tests skipped. Local operator setup and browser verification in progress.
+
+Final continuation inspection · Recovered 28 paths at 1c304f6 and both frozen digests. Docker Desktop was stopped. The existing PG17 container uses stockflow-local-data and loopback 5433. Its synthetic database had no application tables or service roles. No backend/.env or dev listeners. Preserve the volume. The user approved a persistent synthetic setup, protected interactive provisioning, locked build inputs, scans, local verification and read-only public research. Stop at local review.
+
+Clean-build continuation checkpoint · The user authorized pinned official inputs, isolated locked installs, current scanner feeds, read-only hosted CI investigation and disposable core verification. Recovered all 28 paths at 1c304f6 and matched both frozen 9D digests. The GitHub API returned 404 for the repository and Actions queries. [Continuation evidence](PROGRESS.md#phase-8g-clean-build-and-security-review)
+
+Clean verification checkpoint · npm audit, the refreshed Trivy lock scan, Semgrep, Gitleaks and actionlint passed. The first two clean API builds matched the hashes of 1,932 installed and application files. Their image digests differed. The migration image exported and both edge builds are in progress. Rerun PostgreSQL in isolation after the initial concurrent run failed three retail cases. Stop at the next engineering review.
+
+**Stop at local engineering review. Production release blocked.** [Checks, failures and 28-path inventory](PROGRESS.md#phase-8g-core-engineering-review) · [Runbook and approvals](DEPLOYMENT.md) · [Hosting costs](HOSTING.md) · [9D resumption](PHASE-9D-RESUMPTION.md)
+
+Review checkpoint · 366 fresh passes and 67 historical passes, including the original 429 cases plus four new HTTPS checks. All three core browser engines passed. The 59 application files matched on repeat build. Cached core rehearsals passed, with no worker startup. No claim of clean image reproducibility, fresh scans, hosted CI or deployed assurance. Preserve all release gates, schema 13, disabled AI and ML, blocked 9D acceptance and the uncommitted workspace. Separate authorization is required for downloads, external verification, load, managed systems and deployment. No 8H.
+
+16 December 2026 · F01–F22 · Inspection checkpoint. The user approved local core-only Phase 8G release engineering and public official hosting research from clean main 1c304f6. Preserve schema 13, migrations 1–13, 429 baseline tests, disabled production AI and ML, the blocked 9D acceptance and all release gates. No external deployment, infrastructure, managed access, installations, commit, push or 8H. Stop for review.
+
+Recovery checkpoint · Only the inspection note survived locally. HEAD and local origin/main match 1c304f6. The user reconfirmed the gate changes after automatic review. Both frozen digests and 147 focused regressions passed. Separate the worker-dependent fixtures from core verification.
+
+Implementation checkpoint · Matched core image tags, separated optional database CA configuration, added navigation-only HTTP redirects, a runtime preflight and worker-free rehearsals. Core database and Chromium passed. First HTTPS run rejected the unauthenticated write at CSRF before the disabled route. Authenticated verification pending.
+
+Verification checkpoint · All three core browser engines passed without published forecasts. The TLS preflight and authenticated disabled-route checks passed. A bodyless logout failed validation. Sending the required empty JSON object fixed the fixture and the revoked session returned 401. Final HTTPS result was 10 passed and three worker cases skipped. Offline scans, source snapshot, quality checks and inventory completed. See the review above.
+
+## Historical local Phase 9D review
 
 **Controlled deferral checkpoint · Review required.** Phase 9D engineering acceptance remains blocked. The roadmap permits core-only Phase 8G after affirmative checkpoint review. Stop here. [Resumption plan](PHASE-9D-RESUMPTION.md) · [Deferral verification](PROGRESS.md#phase-9d-controlled-deferral) · [Roadmap](DEVELOPMENT_ROADMAP.md) · [D45](DECISIONS.md)
 

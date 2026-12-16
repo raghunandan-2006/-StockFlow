@@ -14,8 +14,9 @@ import { readConfig } from "../../backend/src/config.ts";
 import { openDatabase } from "../../backend/src/database.ts";
 import { survey, issues } from "./survey.mjs";
 
-const [engine, mode] = process.argv.slice(2);
+const [engine, mode, coreAssets] = process.argv.slice(2);
 assert.ok(["chromium", "webkit", "firefox"].includes(engine));
+assert.ok(coreAssets === undefined || mode === "core", "Asset override requires core mode");
 assert.ok(
   [
     undefined,
@@ -28,6 +29,7 @@ assert.ok(
     "contrast",
     "audit",
     "copilot",
+    "core",
     "zoom",
   ].includes(mode),
 );
@@ -41,8 +43,9 @@ const app = express();
 const server = createServer(app);
 let browser, database;
 try {
-  const f = await planningFixture(db);
-  await runJob(f.url, f.tenant, f.site);
+  const coreOnly = mode === "core";
+  const f = await planningFixture(db, false, { coreOnly });
+  if (!coreOnly) await runJob(f.url, f.tenant, f.site);
   const runtime = new URL(process.env.DATABASE_URL);
   const admin = new URL(process.env.TEST_DATABASE_URL);
   assert.ok(
@@ -81,7 +84,9 @@ try {
   app.use(
     express.static(
       resolve(
-        mode === "baseline" || mode === "before" ? "../tmp/8c-original" : "../frontend/dist",
+        mode === "baseline" || mode === "before"
+          ? "../tmp/8c-original"
+          : (coreAssets ?? "../frontend/dist"),
       ),
     ),
   );
@@ -133,6 +138,7 @@ try {
     return p;
   }
   const context = {
+    coreOnly,
     browser,
     origin,
     start,
@@ -151,8 +157,15 @@ try {
     await (await import("./lab.mjs")).measure(context);
   else {
     if (mode !== "flows") await survey(context);
-    if (!mode || mode === "flows") await (await import("./workflows.mjs")).workflows(context);
-    if (!mode) await (await import("./audit.mjs")).audit(context);
+    if (!mode || mode === "flows" || coreOnly)
+      await (await import("./workflows.mjs")).workflows(context);
+    if (!mode || coreOnly) await (await import("./audit.mjs")).audit(context);
+    if (coreOnly) {
+      const [state] = await f.query(`SELECT
+        (SELECT count(*)::int FROM forecast_result) AS forecasts,
+        (SELECT count(*)::int FROM pg_roles WHERE rolname IN ('fixture_scheduler','fixture_forecaster')) AS workers`);
+      assert.deepEqual(state, { forecasts: 0, workers: 0 });
+    }
   }
   assert.deepEqual(errors, []);
   assert.equal(issues.length, 0, "See reported accessibility or layout issues");

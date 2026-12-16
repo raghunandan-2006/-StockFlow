@@ -1,5 +1,11 @@
 # Verification plan
 
+## Core release verification
+
+F01–F16/F19–F22 · Use the installed tools and cached PostgreSQL image. Run `npm.cmd run build`, `npm.cmd run test:smoke`, `npm.cmd test`, `node backend/scripts/verify-db.mjs --core` and the [core browser commands](BROWSER_COMPATIBILITY.md#core-browser-verification). Run `npm.cmd run test:staging` with the [three core images](DEPLOYMENT.md) and no worker opt-in. Keep lint, format, types and all release scans. Do not combine --core with other verifier modes.
+
+The database subset omits planning, scheduler and the recovery tests that depend on scheduler output. The default HTTPS suite skips three worker cases. Preserve those tests and report previous results separately. Unqualified database and browser commands in historical sections can run a forecast job. Do not run them for core-only verification.
+
 For each F-ID in [Requirements](REQUIREMENTS.md), link its acceptance condition to named tests, fixture provenance, run command, environment, commit and result. Report failed, skipped and not-run separately. Proposed numbers below are planning targets, not observations.
 
 | Layer | Tool / representative checks | Gate |

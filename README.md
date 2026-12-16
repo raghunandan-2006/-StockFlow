@@ -1,6 +1,6 @@
 # StockFlow
 
-StockFlow is a supermarket inventory and demand-planning platform in development. The Phase 1C foundation provides a retail landing screen, an HTTP health API and an isolated Python environment. The blueprint describes the planned receiving, checkout and forecasting workflows.
+StockFlow is a supermarket inventory and retail platform in local Phase 8G engineering review. See the [deployment checklist](docs/DEPLOYMENT.md), [hosting comparison](docs/HOSTING.md) and [release evidence](docs/PROGRESS.md#phase-8g-core-engineering-review). External deployment remains blocked. Production copilot and automated forecasting are off.
 
 Phase 3 adds **Staff sign in** at `/?staff`. See [employee access](docs/IDENTITY.md) for the required database, operator provisioning, browser configuration, role boundaries and invitation workflow. Health checks still work without a configured database.
 
@@ -10,9 +10,15 @@ Select **Sales and inventory** for cart checkout, receipts, returns, lot counts,
 
 Select **Business dashboard** as an owner or manager to review assigned-branch sales, gross profit, inventory and procurement. Use the report filters and expand **View chart data** for accessible tables. See [metric definitions and exports](docs/ANALYTICS.md) and the [analytics API contract](docs/analytics.openapi.yaml).
 
-Choose **Demand planning** as an assigned owner or manager to compare 7, 14 and 30-day forecasts, inspect historical error and review supplier-specific replenishment. Approval creates one draft. Read the [F17/F18 model card and local runbook](docs/FORECASTING.md), [synthetic results](docs/SYNTHETIC_RESULTS.md) and [API](docs/forecasts.openapi.json). The local job runs only against marked disposable databases. Windows database verification now also requires the existing ML virtual environment.
+**Demand planning** shows unavailability when there are no published forecasts. Use manual purchase drafts for the core demonstration. Any review of an eligible stored recommendation still requires human approval and creates a draft only. See the [F17/F18 model card](docs/FORECASTING.md), [historical synthetic results](docs/SYNTHETIC_RESULTS.md) and [API](docs/forecasts.openapi.json).
 
 ## Run locally on Windows
+
+For a persistent synthetic demo, follow the [Windows quick start](docs/LOCAL.md). With Docker Desktop running, use `powershell` in the repository root. Run `.\scripts\setup-stockflow-local.ps1` once, choose the password privately and sign in as `demo.owner` at [Staff sign in](http://127.0.0.1:5173/?staff). Use `.\scripts\start-stockflow.ps1 -Open` on later days and `.\scripts\stop-stockflow.ps1` to preserve your data when finished. No hosted services required.
+
+### Manual development and verification
+
+For the current local review use existing dependencies and [worker-free verification](docs/TESTING_STRATEGY.md#core-release-verification). The full setup, ML-dependent database tests and online audit below require separate authorization.
 
 Use Node.js 26.15.0, npm 12.0.1 and Windows x64 Python 3.14.5. From the repository root, install the locked JavaScript dependencies.
 

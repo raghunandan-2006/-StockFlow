@@ -1,5 +1,11 @@
 # Security design and assurance
 
+## Phase 8G · F01/F02/F08/F17/F18/F21
+
+Publish only Caddy. Plain HTTP accepts canonical-host GET/HEAD for an HTTPS redirect. It never serves the API. Send credentials and sensitive URLs only over HTTPS from the first request. Refusing a plaintext POST cannot undo exposure on its way to the edge. Verify HSTS, hostname, certificates and renewal separately. Restrict ingress to direct clients unless proxy trust is redesigned. Allow database egress only to approved destinations. Keep metrics and job health private.
+
+Require the [read-only runtime check](../infrastructure/check-runtime.sql) over verified TLS, readiness and effective grants review on an isolated PG17 candidate. The server can confirm encryption but only the client can establish that it checked the server name and chain. Repeat with a wrong name and untrusted root. Never accept a managed admin as the API user. Keep the scheduler profile absent and production copilot off. [Operator checklist](DEPLOYMENT.md) · [Local evidence](PROGRESS.md#phase-8g-core-engineering-review)
+
 ## Phase 9B · F01/F02/F06/F08/F10/F11/F14–F18/F21/F22
 
 See the [mock copilot threat model](COPILOT.md#threats-and-evaluation). The adapter has no authority. The server checks the live membership and selected branch at entry, before each read and at delivery. The two fixed examples and marked fixture reports have separate evidence contracts. The analytics mock sees no query text, data or account keys. Authorization failures discard all intermediate results. Exclude alert browsing because it refreshes state. The production configuration rejects mock mode. Mock evaluation supplies no assurance about live providers. Preserve all prior release checks.
@@ -32,7 +38,7 @@ See [the operator and API guide](IDENTITY.md) and decisions D15–D17. Use HTTPS
 
 Passwords use the [OWASP Argon2id baseline](https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html) with a 16-byte salt, 19 MiB, two passes, one lane and a 32-byte result. Use 15–128 Unicode code points, at least five distinct characters and avoid common patterns. Unknown accounts still incur a derivation. Login failures use the same status and body shape. The application uses local checks only. Breached-password screening, timing analysis and production cost tuning remain open. [Reset guidance](https://cheatsheetseries.owasp.org/cheatsheets/Forgot_Password_Cheat_Sheet.html) informs the 256-bit, 15-minute handoff codes. Only digests persist.
 
-PostgreSQL counts credential attempts, including successes, across instances. A 15-minute window permits 10 attempts per login, 10 per reauthenticating member and 90 per socket IP. At each threshold a five-second wait begins and doubles after subsequent allowed attempts up to 320 seconds. The API ignores forwarding headers. Behind a reverse proxy the socket IP can be shared. Configure an edge rate limit per actual client and review trusted proxy hops and thresholds before release.
+PostgreSQL counts credential attempts, including successes, across instances. A 15-minute window permits 10 attempts per login, 10 per reauthenticating member and 90 per client IP. At each threshold a five-second wait begins and doubles after subsequent allowed attempts up to 320 seconds. Without a trusted proxy the API uses the socket address. Production Compose trusts the configured edge IP, and Caddy replaces client-supplied forwarding information. Verify real source addresses, shared NAT effects and upstream abuse limits before release.
 
 ### Reset and privilege review · F01–F03, F21
 

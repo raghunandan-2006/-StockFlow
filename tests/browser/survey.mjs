@@ -190,6 +190,13 @@ export async function survey(ctx) {
     assert.equal(await owner.locator("[role=alert]").count(), 0);
   }
   await press(owner, "Demand planning");
+  if (ctx.coreOnly) {
+    await see(owner, "No published forecasts for this branch.");
+    assert.equal(await owner.locator(".plan-review").count(), 0);
+    await inspect(owner, "unavailable forecasts", ctx);
+    await owner.close();
+    return;
+  }
   await press(owner, "Synthetic oats");
   await owner.locator(".plan-review select").selectOption({ index: 1 });
   await see(owner, "12 each to order");

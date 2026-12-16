@@ -14,13 +14,17 @@ import {
   writeFile,
 } from "node:fs/promises";
 import { request } from "node:https";
+import { request as plainRequest } from "node:http";
 import { createServer } from "node:net";
 import { join, resolve } from "node:path";
 import { after, before, test } from "node:test";
 import { setTimeout as delay } from "node:timers/promises";
+import { hashPassword, token } from "../backend/src/identity/credentials.ts";
 
-const project = "stockflow-8d-" + randomUUID().slice(0, 12);
-const env = { ...process.env };
+const project = "stockflow-8g-" + randomUUID().slice(0, 12);
+const env = { ...process.env, COMPOSE_PROFILES: "", COMPOSE_DISABLE_ENV_FILE: "1" };
+// Historical worker coverage requires separate authorization and explicit opt-in.
+const workerTest = process.env.STOCKFLOW_TEST_WORKER === "synthetic" ? test : test.skip;
 const passwords = {
   admin: randomBytes(32).toString("hex"),
   owner: randomBytes(32).toString("hex"),
@@ -55,6 +59,8 @@ function compose(args, options) {
       project,
       "-f",
       "infrastructure/compose.yml",
+      "-f",
+      "infrastructure/compose.ca.yml",
       "-f",
       "infrastructure/compose.staging.yml",
       ...args,
@@ -97,10 +103,12 @@ function openssl(args) {
   run(process.env.STOCKFLOW_OPENSSL || "openssl", args, { cwd: dir, label: "synthetic TLS" });
 }
 
-function call(path, options = {}, body) {
+function call(path, options = {}, body, plain = false) {
   return new Promise((resolve, reject) => {
-    const req = request(
-      origin + path,
+    const send = plain ? plainRequest : request;
+    const base = plain ? "http://127.0.0.1:" + env.STOCKFLOW_HTTP_PORT : origin;
+    const req = send(
+      base + path,
       { family: 4, ca: edgeCA, signal: AbortSignal.timeout(4000), ...options },
       (res) => {
         let text = "";
@@ -122,6 +130,10 @@ before(
     const listener = createServer().listen(0, "127.0.0.1");
     await once(listener, "listening");
     env.STOCKFLOW_EDGE_PORT = String(listener.address().port);
+    const http = createServer().listen(0, "127.0.0.1");
+    await once(http, "listening");
+    env.STOCKFLOW_HTTP_PORT = String(http.address().port);
+    await new Promise((done) => http.close(done));
     await new Promise((done) => listener.close(done));
     origin = "https://localhost:" + env.STOCKFLOW_EDGE_PORT;
     env.APP_ORIGIN = origin;
@@ -320,23 +332,26 @@ test("F02/F21 migration requires server identity and readiness requires schema a
   );
 });
 
-test("F02/F17 worker requires opt-in, verified TLS and independent database enrollment", async () => {
-  env.FORECAST_AUTHORIZATION = "synthetic";
-  sql(`CREATE ROLE stage_scheduler LOGIN PASSWORD '${passwords.worker}' IN ROLE stockflow_scheduler;
+workerTest(
+  "F02/F17 worker requires opt-in, verified TLS and independent database enrollment",
+  async () => {
+    env.FORECAST_AUTHORIZATION = "synthetic";
+    sql(`CREATE ROLE stage_scheduler LOGIN PASSWORD '${passwords.worker}' IN ROLE stockflow_scheduler;
     GRANT CONNECT ON DATABASE stockflow_staging TO stage_scheduler;
     COMMENT ON DATABASE stockflow_staging IS 'StockFlow synthetic fixtures only';`);
-  [env.FORECAST_BUSINESS, env.FORECAST_BRANCH] = sql(
-    await readFile("tests/worker-fixture.sql", "utf8"),
-  ).split("|");
-  const denied = compose(["run", "--rm", "--no-deps", "worker"], { allowFailure: true });
-  assert.equal(denied.status, 1);
-  assert.match(denied.stdout, /"reason":"denied"/);
-  assert.ok(!denied.stdout.includes(passwords.worker));
-  assert.equal(sql("SELECT count(*) FROM planning_private.job"), "0");
-  sql("UPDATE planning_private.schedule SET enabled=true");
-});
+    [env.FORECAST_BUSINESS, env.FORECAST_BRANCH] = sql(
+      await readFile("tests/worker-fixture.sql", "utf8"),
+    ).split("|");
+    const denied = compose(["run", "--rm", "--no-deps", "worker"], { allowFailure: true });
+    assert.equal(denied.status, 1);
+    assert.match(denied.stdout, /"reason":"denied"/);
+    assert.ok(!denied.stdout.includes(passwords.worker));
+    assert.equal(sql("SELECT count(*) FROM planning_private.job"), "0");
+    sql("UPDATE planning_private.schedule SET enabled=true");
+  },
+);
 
-test("F17 Linux supervisor forcibly reaps a Python process ignoring SIGTERM", () => {
+workerTest("F17 Linux supervisor forcibly reaps a Python process ignoring SIGTERM", () => {
   const result = compose(
     [
       "run",
@@ -363,45 +378,181 @@ test("F17 Linux supervisor forcibly reaps a Python process ignoring SIGTERM", ()
   console.log(result.stdout.trim());
 });
 
-test("F17 isolated Linux worker publishes all 60 synthetic forecasts and stops cleanly", async () => {
-  compose(["up", "-d", "--no-build", "--pull", "never", "worker"]);
-  const id = compose(["ps", "-q", "worker"]).stdout.trim();
-  const info = JSON.parse(run("docker", ["inspect", id]).stdout)[0];
-  assert.equal(info.Config.User, "10002:10002");
-  assert.equal(info.HostConfig.ReadonlyRootfs, true);
-  assert.deepEqual(info.HostConfig.CapDrop, ["ALL"]);
-  assert.equal(info.HostConfig.Memory, 768 * 1024 * 1024);
-  assert.equal(info.HostConfig.NanoCpus, 1e9);
-  assert.equal(info.HostConfig.PidsLimit, 48);
-  assert.equal(Object.keys(info.NetworkSettings.Networks).length, 1);
-  assert.equal(Object.keys(info.HostConfig.PortBindings ?? {}).length, 0);
-  const until = Date.now() + 260000;
-  let result;
-  do {
-    await delay(750);
-    const logs = compose(["logs", "--no-log-prefix", "--no-color", "worker"]).stdout;
-    assert.ok(Object.values(passwords).every((p) => !logs.includes(p)));
-    if (logs.trim()) result = JSON.parse(logs.trim().split("\n").at(-1));
-  } while (!result && Date.now() < until);
-  assert.equal(result?.state, "complete", result?.reason);
-  assert.equal(result.products, 20);
-  console.log("Synthetic F17 Linux", result);
-  assert.equal(
-    sql("SELECT count(*) FROM forecast_result WHERE predicted=4*horizon_days"),
-    "60",
+workerTest(
+  "F17 isolated Linux worker publishes all 60 synthetic forecasts and stops cleanly",
+  async () => {
+    compose(["up", "-d", "--no-build", "--pull", "never", "worker"]);
+    const id = compose(["ps", "-q", "worker"]).stdout.trim();
+    const info = JSON.parse(run("docker", ["inspect", id]).stdout)[0];
+    assert.equal(info.Config.User, "10002:10002");
+    assert.equal(info.HostConfig.ReadonlyRootfs, true);
+    assert.deepEqual(info.HostConfig.CapDrop, ["ALL"]);
+    assert.equal(info.HostConfig.Memory, 768 * 1024 * 1024);
+    assert.equal(info.HostConfig.NanoCpus, 1e9);
+    assert.equal(info.HostConfig.PidsLimit, 48);
+    assert.equal(Object.keys(info.NetworkSettings.Networks).length, 1);
+    assert.equal(Object.keys(info.HostConfig.PortBindings ?? {}).length, 0);
+    const until = Date.now() + 260000;
+    let result;
+    do {
+      await delay(750);
+      const logs = compose(["logs", "--no-log-prefix", "--no-color", "worker"]).stdout;
+      assert.ok(Object.values(passwords).every((p) => !logs.includes(p)));
+      if (logs.trim()) result = JSON.parse(logs.trim().split("\n").at(-1));
+    } while (!result && Date.now() < until);
+    assert.equal(result?.state, "complete", result?.reason);
+    assert.equal(result.products, 20);
+    console.log("Synthetic F17 Linux", result);
+    assert.equal(
+      sql("SELECT count(*) FROM forecast_result WHERE predicted=4*horizon_days"),
+      "60",
+    );
+    assert.equal(
+      sql(
+        "SELECT count(*) FROM planning_private.job WHERE state='complete' AND run_id IS NOT NULL",
+      ),
+      "1",
+    );
+    assert.equal(sql("SELECT count(*) FROM purchase_order"), "0");
+    compose(["stop", "worker"]);
+    assert.equal(
+      run("docker", ["inspect", id, "--format", "{{.State.ExitCode}}"]).stdout.trim(),
+      "0",
+    );
+  },
+);
+
+test("F01/F02 HTTP redirects navigation to the fixed HTTPS origin and refuses writes", async () => {
+  const path = "/catalog?item=tea%20leaf&branch=north";
+  const plain = (method, Host = "localhost:" + env.STOCKFLOW_HTTP_PORT) =>
+    call(
+      path,
+      { method, headers: { Host, "X-Forwarded-Host": "outside.invalid" } },
+      undefined,
+      true,
+    );
+  for (const method of ["GET", "HEAD"]) {
+    const response = await plain(method);
+    assert.equal(response.status, 308);
+    assert.equal(response.headers.location, origin + path);
+    assert.equal(response.headers["set-cookie"], undefined);
+  }
+  for (const response of [await plain("GET", "outside.invalid"), await plain("POST")]) {
+    assert.equal(response.status, 400);
+    assert.equal(response.headers.location, undefined);
+    assert.equal(response.headers["set-cookie"], undefined);
+  }
+});
+
+test("F02/F21 runtime preflight checks TLS and detects mixed roles", async () => {
+  const script = await readFile("infrastructure/check-runtime.sql", "utf8");
+  const probe = () =>
+    compose(
+      [
+        "exec",
+        "-T",
+        "db",
+        "sh",
+        "-ec",
+        'read -r PGPASSWORD; export PGPASSWORD; exec psql -XAtq -v ON_ERROR_STOP=1 "host=db dbname=stockflow_staging user=stage_api sslmode=verify-full sslrootcert=/run/secrets/db_ca"',
+      ],
+      { input: passwords.runtime + "\n" + script },
+    ).stdout.trim();
+  assert.equal(probe(), "t|t|t|t|t|t|t|t");
+  sql("GRANT stockflow_reporting TO stage_api");
+  try {
+    assert.equal(probe().split("|")[4], "f");
+  } finally {
+    sql("REVOKE stockflow_reporting FROM stage_api");
+  }
+});
+
+test("F02 core containers have bounded resources and isolated networks", () => {
+  for (const [service, user, mb, cpu, networks, ports] of [
+    ["api", "1000:1000", 512, 0.75, ["data", "gateway"], []],
+    ["edge", "10001:10001", 128, 0.25, ["gateway", "ingress"], ["8080/tcp", "8443/tcp"]],
+  ]) {
+    const id = compose(["ps", "-q", service]).stdout.trim();
+    const [{ Config, HostConfig, NetworkSettings, State }] = JSON.parse(
+      run("docker", ["inspect", id]).stdout,
+    );
+    assert.equal(Config.User, user);
+    assert.equal(State.Health.Status, "healthy");
+    assert.equal(HostConfig.ReadonlyRootfs, true);
+    assert.deepEqual(HostConfig.CapDrop, ["ALL"]);
+    assert.ok(HostConfig.SecurityOpt.some((s) => s.startsWith("no-new-privileges")));
+    assert.equal(HostConfig.PidsLimit, 128);
+    assert.equal(HostConfig.Memory, mb * 1024 * 1024);
+    assert.equal(HostConfig.NanoCpus, cpu * 1e9);
+    assert.deepEqual(
+      Object.keys(NetworkSettings.Networks).sort(),
+      networks.map((n) => project + "_" + n),
+    );
+    assert.deepEqual(Object.keys(HostConfig.PortBindings ?? {}).sort(), ports);
+    for (const port of ports)
+      assert.equal(HostConfig.PortBindings[port][0].HostIp, "127.0.0.1");
+    if (service === "api") assert.ok(Config.Env.includes("COPILOT_MODE=off"));
+  }
+});
+
+test("F01/F02/F17 disabled production routes remain closed after synthetic sign-in", async () => {
+  assert.equal((await call("/api/v1/copilot", { method: "POST" })).status, 403);
+  assert.equal((await call("/api/v1/copilot")).status, 401);
+  const password = token();
+  const login = "synthetic-core-manager";
+  sql(`BEGIN;
+    INSERT INTO business(name) VALUES('Synthetic grocery') RETURNING id AS tenant \\gset
+    INSERT INTO branch(business_id,code,name) VALUES(:'tenant','A','Synthetic A') RETURNING id AS site \\gset
+    INSERT INTO app_user(login_name,password_digest) VALUES('${login}','${await hashPassword(password)}') RETURNING id AS person \\gset
+    INSERT INTO membership(business_id,user_id,role,display_name)
+      VALUES(:'tenant',:'person','manager','Synthetic manager') RETURNING id AS actor \\gset
+    INSERT INTO branch_assignment(business_id,branch_id,member_id) VALUES(:'tenant',:'site',:'actor');
+    COMMIT;`);
+  const headersFor = (res) => ({
+    Cookie: res.headers["set-cookie"][0].split(";")[0],
+    "X-CSRF-Token": JSON.parse(res.text).csrf,
+    Origin: origin,
+    "Content-Type": "application/json",
+  });
+  const session = await call(
+    "/api/v1/sessions",
+    {
+      method: "POST",
+      headers: headersFor(await call("/api/v1/csrf")),
+    },
+    JSON.stringify({ login, password }),
   );
+  assert.equal(session.status, 200);
+  const headers = headersFor(session);
+  const status = await call("/api/v1/copilot", { headers });
+  assert.equal(status.status, 200);
+  assert.deepEqual(JSON.parse(status.text), { mode: "off" });
+  for (const path of [
+    "copilot",
+    "copilot/documents",
+    "forecasts/train",
+    "forecasts/publish",
+    "forecasts/schedule",
+  ]) {
+    assert.equal(
+      (await call("/api/v1/" + path, { method: "POST", headers }, "{}")).status,
+      404,
+    );
+  }
   assert.equal(
-    sql(
-      "SELECT count(*) FROM planning_private.job WHERE state='complete' AND run_id IS NOT NULL",
-    ),
-    "1",
+    (
+      await call(
+        "/api/v1/sessions/current",
+        {
+          method: "DELETE",
+          headers: { ...headers, "Content-Length": "2" },
+        },
+        "{}",
+      )
+    ).status,
+    200,
   );
-  assert.equal(sql("SELECT count(*) FROM purchase_order"), "0");
-  compose(["stop", "worker"]);
-  assert.equal(
-    run("docker", ["inspect", id, "--format", "{{.State.ExitCode}}"]).stdout.trim(),
-    "0",
-  );
+  assert.equal((await call("/api/v1/copilot", { headers })).status, 401);
 });
 
 test("F01/F02/F20 production edge enforces same-origin HTTPS, headers and body limits", async () => {
@@ -432,6 +583,23 @@ test("F01/F02/F20 production edge enforces same-origin HTTPS, headers and body l
   };
   assert.equal(
     (await call("/api/v1/sessions", { method: "POST", headers }, "{}")).status,
+    403,
+  );
+  assert.equal(
+    (
+      await call(
+        "/api/v1/sessions",
+        {
+          method: "POST",
+          headers: {
+            ...headers,
+            Origin: origin,
+            "X-CSRF-Token": "invalid",
+          },
+        },
+        "{}",
+      )
+    ).status,
     403,
   );
   assert.equal(

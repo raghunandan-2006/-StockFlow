@@ -135,14 +135,19 @@ async function ownerDraft(p, ctx) {
   await see(p, "Sales and gross profit");
 }
 async function purchasing(p, ctx) {
-  console.log("STEP F17/F18 forecast, recommendation, draft");
-  await press(p, "Demand planning");
-  await press(p, "Synthetic oats");
-  await p.locator(".plan-review select").selectOption({ index: 1 });
-  await see(p, "12 each to order");
-  await fill(p, { cost: "5.25" });
-  await press(p, "Accept and create draft");
-  await see(p, "Review in Catalog");
+  if (ctx.coreOnly) {
+    console.log("STEP F06 manual draft without a forecast");
+    await ownerDraft(p, ctx);
+  } else {
+    console.log("STEP F17/F18 forecast, recommendation, draft");
+    await press(p, "Demand planning");
+    await press(p, "Synthetic oats");
+    await p.locator(".plan-review select").selectOption({ index: 1 });
+    await see(p, "12 each to order");
+    await fill(p, { cost: "5.25" });
+    await press(p, "Accept and create draft");
+    await see(p, "Review in Catalog");
+  }
   const drafts = await ctx.f.query(
     "SELECT id FROM purchase_order WHERE branch_id=$1 AND status='draft'",
     [ctx.f.site],

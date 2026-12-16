@@ -14,7 +14,7 @@ x-restricted: &restricted
 services:
   api:
     <<: *restricted
-    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8f}
+    image: ${STOCKFLOW_API_IMAGE:-stockflow-api:8g}
     build:
       context: ..
       target: api
@@ -28,6 +28,7 @@ services:
       TRUSTED_PROXY_IP: ${STOCKFLOW_EDGE_IP:-172.29.81.2}
       DATABASE_URL_FILE: /run/secrets/runtime_url
       STOCKFLOW_METRICS: loopback
+      COPILOT_MODE: "off"
       DB_POOL_MAX: ${DB_POOL_MAX:-5}
       LOG_LEVEL: ${LOG_LEVEL:-info}
     secrets: [runtime_url]
@@ -35,7 +36,7 @@ services:
 
   edge:
     <<: *restricted
-    image: ${STOCKFLOW_EDGE_IMAGE:-stockflow-edge:8d}
+    image: ${STOCKFLOW_EDGE_IMAGE:-stockflow-edge:8g}
     build:
       context: ..
       target: edge
@@ -50,8 +51,10 @@ services:
       api:
         condition: service_healthy
     ports:
+      - "${STOCKFLOW_BIND_IP:-127.0.0.1}:${STOCKFLOW_HTTP_PORT:-80}:8080"
       - "${STOCKFLOW_BIND_IP:-127.0.0.1}:${STOCKFLOW_EDGE_PORT:-443}:8443"
     environment:
+      APP_ORIGIN: ${APP_ORIGIN:?Set the canonical HTTPS origin}
       STOCKFLOW_SITE_HOST: ${STOCKFLOW_SITE_HOST:?Set the public DNS name}
     secrets: [edge_tls_cert, edge_tls_key]
     networks:
@@ -62,7 +65,7 @@ services:
   migrate:
     <<: *restricted
     profiles: [ops]
-    image: ${STOCKFLOW_MIGRATION_IMAGE:-stockflow-migration:8e}
+    image: ${STOCKFLOW_MIGRATION_IMAGE:-stockflow-migration:8g}
     build:
       context: ..
       target: migration

@@ -178,6 +178,35 @@ try {
     url.username = "fixture_api";
     url.password = runtimePassword;
     env.DATABASE_URL = url.href;
+    if (process.argv.includes("--local-demo")) {
+      // F01–F16/F21. A separate empty business in this disposable cluster.
+      const { business, branch, login } = await import("../../scripts/local/database.mjs");
+      const { populate } = await import("../../scripts/local/retail.mjs");
+      await pool.query("INSERT INTO business(id,name) VALUES ($1,'Synthetic Market')", [
+        business,
+      ]);
+      await pool.query(
+        "INSERT INTO branch(id,business_id,code,name) VALUES ($1,$2,'demo','Synthetic Central')",
+        [branch, business],
+      );
+      const password = randomBytes(32).toString("hex");
+      execFileSync(
+        process.execPath,
+        ["scripts/bootstrap-owner.mjs", business, branch, login, "Synthetic Owner"],
+        { cwd, env, input: password + "\n" },
+      );
+      await populate(url.href, password);
+      const totals = await pool.query(
+        `SELECT
+        (SELECT count(*)::int FROM sale WHERE business_id=$1) sales,
+        (SELECT count(*)::int FROM refund WHERE business_id=$1) refunds,
+        (SELECT count(*)::int FROM membership WHERE business_id=$1 AND active) staff,
+        (SELECT count(*)::int FROM lot WHERE business_id=$1) lots`,
+        [business],
+      );
+      assert.deepEqual(totals.rows[0], { sales: 4, refunds: 1, staff: 1, lots: 4 });
+      console.log("PASS synthetic interactive fixture", totals.rows[0]);
+    }
     const api = openDatabase(url.href);
     try {
       await pool.query("REVOKE USAGE ON SCHEMA identity_api FROM stockflow_runtime");
@@ -199,7 +228,9 @@ try {
   } finally {
     await pool.end();
   }
-  if (independent) {
+  if (process.argv.includes("--local-demo")) {
+    assert.equal(independent, false);
+  } else if (independent) {
     runNode("scripts/independent-9d/run.mjs");
   } else if (process.argv.includes("--browser")) {
     runNode("../tests/browser/run.mjs", ...process.argv.slice(3));
@@ -230,6 +261,9 @@ try {
       await control.query("ALTER DATABASE stockflow_test RENAME TO stockflow_template");
       const recovery = process.argv.includes("--recovery");
       for (const suite of suites) {
+        // F02/F17. Recovery consumes the scheduler suite's published fixture.
+        if (process.argv.includes("--core") && ["planning", "scheduler"].includes(suite))
+          continue;
         if (recovery && suite !== "scheduler") continue;
         if (process.argv.includes("--scheduler") && suite !== "scheduler") continue;
         await control.query(

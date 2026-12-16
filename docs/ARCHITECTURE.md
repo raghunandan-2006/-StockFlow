@@ -73,7 +73,7 @@ Phase 4 implements the [catalog and supply contract](SUPPLY.md). Receiving seria
 
 ## Deployment and recovery
 
-Local development can use PostgreSQL in a container after tooling approval. CI tests against real PostgreSQL, builds immutable non-root images and static assets, and promotes the same artifacts through staging to production. Serve static files and API under one HTTPS origin. Use separate environment databases and secrets. Run reviewed migrations once with a dedicated migration identity/direct connection; runtime replicas use the Neon pooled endpoint, with per-replica limits sized below the database connection budget. Use expand/contract migrations; roll back the app only while schema-compatible.
+D38/D46 · CI verifies application code, disposable PostgreSQL and non-root images. Promotion requires a separate decision. Serve assets and API under one HTTPS origin. Caddy redirects canonical HTTP navigation and rejects other HTTP requests. Use separate environment databases and secrets. Run reviewed migrations once with a dedicated direct login. Runtime replicas open bounded direct TLS pools. Provider selection and any transaction pooler require review. Promote only the verified digests after staging and retain a compatible rollback pair. See [deployment](DEPLOYMENT.md).
 
 Liveness reports process health; readiness probes a bounded DB query and required schema compatibility. On shutdown stop accepting work, drain in-flight requests within a deadline, release pools and leases. Scale stateless API replicas independently of scheduled jobs. Monitor latency, errors, pool waits, disk/compute usage, job age and backup age. Start with platform logs/error monitoring; attach request IDs, not sensitive payloads.
 

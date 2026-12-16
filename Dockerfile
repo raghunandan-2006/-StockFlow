@@ -139,7 +139,7 @@ COPY --from=caddy-binary /out/caddy /usr/bin/caddy
 COPY infrastructure/Caddyfile /etc/caddy/Caddyfile
 COPY --from=frontend-build /app/frontend/dist/ /srv/
 USER 10001:10001
-EXPOSE 8443
+EXPOSE 8080 8443
 STOPSIGNAL SIGTERM
 HEALTHCHECK --interval=15s --timeout=3s --start-period=5s --retries=3 \
   CMD ["wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8081/health/live"]

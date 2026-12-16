@@ -89,15 +89,15 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
         with:
           node-version-file: .node-version
-      - name: Build the production images
+      - name: Build core images and the separate worker scan target
         run: |
+          set -eu
           for target in api edge migration worker; do
-            tag=8f
-            if [ "$target" = migration ]; then tag=8e; fi
-            if [ "$target" = edge ]; then tag=8d; fi
-            docker build --target "$target" --tag "stockflow-$target:$tag" .
+            tag=8g
+            if [ "$target" = worker ]; then tag=8f; fi
+            docker build --pull --target "$target" --tag "stockflow-$target:$tag" .
           done
-      - name: Verify the disposable HTTPS stack
+      - name: Verify core HTTPS without starting the worker
         run: |
           docker pull postgres:17-alpine@sha256:69bacad2d537e24ac7f3e54cf875c3f0c2e8a985a40db3f63d27ab777748cd67
           npm run test:staging
@@ -108,9 +108,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/trivy"
           failed=0
           for target in api edge migration worker; do
-            tag=8f
-            if [ "$target" = migration ]; then tag=8e; fi
-            if [ "$target" = edge ]; then tag=8d; fi
+            tag=8g
+            if [ "$target" = worker ]; then tag=8f; fi
             docker save "stockflow-$target:$tag" -o "$RUNNER_TEMP/stockflow-$target.tar"
             docker run --rm --pull=never --cap-drop=ALL --security-opt=no-new-privileges \
               -v "$RUNNER_TEMP/trivy:/root/.cache/trivy" \

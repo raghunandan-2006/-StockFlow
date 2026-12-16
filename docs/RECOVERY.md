@@ -1,4 +1,8 @@
-# Backup and disaster recovery · Phase 8F
+# Backup and disaster recovery · Phase 8G
+
+F02/F07/F08/F14/F21 · The core release retains the 8F drill and provisional objectives below. Record the schema-13 migration hashes, effective grants, API and edge digest pair, database recovery point, last verified independent export, custodian and tested previous pair before each cutover. A VM image does not cover a managed database. Keep the archive off-site, encrypted and inaccessible to the application. The independent custodian must demonstrate key recovery and rotation when primary operator access is lost.
+
+On failed cutover close writes, preserve incident evidence and determine which operations committed. Use the [rollback sequence](DEPLOYMENT.md) if only application artifacts changed. For data loss restore to a fresh isolated target, quarantine sessions and keep all schedules off. Reconcile post-point activity with external settlement and physical stock, validate audit continuity, TLS, negative permissions and readiness, and require business sign-off before reopening. Verify copilot off and absence of forecast publication during the drill. Time the whole exercise, including detection and decision, and record the actual gap. A provider restore window alone cannot establish RPO or RTO.
 
 F01/F02/F06–F08/F12/F14/F17/F18/F21 · Schema 13 · 15 December 2026
 

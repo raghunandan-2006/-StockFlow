@@ -133,3 +133,11 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## D45 · Phase 9D controlled deferral · 2026-12-16
 
 **F01/F02/F06/F08/F10/F11/F14–F18/F21/F22.** The user authorized roadmap reprioritization. Phase 9D acceptance remains blocked. Preserve D41–D44, the runtime and authorization controls, the 429-test baseline and all evaluation evidence. Core-only Phase 8G is eligible after affirmative review of the checkpoint, with all production and release gates retained. Copilot, external inference, semantic embeddings and production ML remain disabled. No Phase 8G implementation during this review. [Resumption checkpoint](PHASE-9D-RESUMPTION.md)
+
+## D46 · Phase 8G core release engineering · 2026-12-16
+
+**F01–F16/F19–F22.** The user affirmed D45 and reconfirmed local implementation, gate updates and official public price research. Retain D38–D45 and schema 13. Rehearse the three core images together, with HTTP limited to canonical navigation redirects and the API behind HTTPS. Use direct certificate-validated PostgreSQL with bounded application pools. Keep F17/F18 unavailable without eligible stored data. Preserve the disabled profile, 429 baseline cases and frozen 9D evidence. No worker launch, AI remediation, managed access, release, deployment or 8H. Stop at local review.
+
+## D47 · Phase 8G interactive local review · 2026-12-16
+
+**F01–F16/F19–F22.** The user approved locked inputs, scanner feeds, local verification, read-only hosted CI and public research. After automatic review blocked provisioning, the user explicitly approved overriding the earlier gate for the dedicated local synthetic cluster, administrator rotation, restricted service roles, migrations 1–13, grants and a protected owner prompt. Reuse its loopback volume. Keep database keys encrypted with Windows DPAPI and pass the initial user-chosen password to the existing bootstrap through stdin. Create an empty synthetic business first because the historical seed adds memberships that permanently close bootstrap. Post through the scoped API and deactivate the synthetic cashier after refund review. Prefer the [local demo](LOCAL.md) within a ₹0 hosting budget. No change to production topology, security requirements, release gates, Phase 9D deferral or worker restrictions. Stop at local review.

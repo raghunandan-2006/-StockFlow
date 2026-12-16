@@ -1,0 +1,14 @@
+# F02. Optional operator-verified PostgreSQL trust chain. Never mount a CA key.
+services:
+  api:
+    environment:
+      NODE_EXTRA_CA_CERTS: /run/secrets/db_ca
+    secrets: [db_ca]
+  migrate:
+    environment:
+      MIGRATION_CA_FILE: /run/secrets/db_ca
+    secrets: [db_ca]
+
+secrets:
+  db_ca:
+    file: ${STOCKFLOW_DB_CA:?Set the trusted database CA certificate file}
