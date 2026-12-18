@@ -8,7 +8,7 @@ afterEach(() => {
 });
 it("renders the workspace with an unchecked API connection", () => {
   render(<App />);
-  expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("workspace");
+  expect(screen.getByRole("heading", { level: 1 }).textContent).toContain("From shelf");
   expect(screen.getByText("Unchecked")).toBeTruthy();
 });
 it.each([

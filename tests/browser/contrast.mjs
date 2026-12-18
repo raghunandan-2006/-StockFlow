@@ -44,7 +44,7 @@ export async function contrast({ browser, origin, login, axe }) {
   await inspect(p, "landing", axe);
   await p.close();
   const owner = await login("owner");
-  await press(owner, "Business dashboard");
+  await press(owner, "Reports");
   for (const name of ["dashboard", "finance"]) {
     if (name === "finance") {
       await press(owner, "Revenue and profit");
@@ -58,6 +58,7 @@ export async function contrast({ browser, origin, login, axe }) {
     await owner.locator("figure summary").first().click();
     await inspect(owner, name, axe);
   }
+  await press(owner, "Settings");
   await press(owner, "Demand planning");
   await press(owner, "Synthetic oats");
   await owner.locator(".plan-review select").selectOption({ index: 1 });

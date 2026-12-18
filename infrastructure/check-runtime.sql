@@ -4,7 +4,7 @@ BEGIN READ ONLY;
 SET LOCAL search_path = pg_catalog;
 SET LOCAL statement_timeout = '5s';
 SELECT current_setting('server_version_num')::int BETWEEN 170000 AND 179999 AS postgres_17,
-       public.stockflow_schema_version() = 13 AS schema_13,
+       public.stockflow_schema_version() = 14 AS schema_14,
        EXISTS (SELECT FROM pg_stat_ssl WHERE pid = pg_backend_pid() AND ssl) AS encrypted,
        session_user = current_user AND EXISTS (
          SELECT FROM pg_roles WHERE rolname = current_user AND rolcanlogin

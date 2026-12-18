@@ -6,9 +6,21 @@ import { setTimeout as delay } from "node:timers/promises";
 import pg from "pg";
 import { image } from "../../backend/scripts/recovery-cluster.mjs";
 
-const container = "stockflow-local-db",
-  volume = "stockflow-local-data";
-const database = "stockflow_synthetic_dev";
+function profile(retail) {
+  return retail === true
+    ? {
+        container: "stockflow-retail-db",
+        volume: "stockflow-retail-data",
+        database: "stockflow_retail_demo",
+        port: "5434",
+      }
+    : {
+        container: "stockflow-local-db",
+        volume: "stockflow-local-data",
+        database: "stockflow_synthetic_dev",
+        port: "5433",
+      };
+}
 const marker = "StockFlow synthetic fixtures only";
 export const business = "48f355d7-954d-432b-b954-90b50e854eda";
 export const branch = "2c79cd49-bfe0-4c55-b782-378bc289c731";
@@ -29,10 +41,14 @@ function run(command, args, input, env = process.env, cwd = ".") {
 }
 function docker(...args) {
   const r = run("docker", args);
-  requireLocal(r.status === 0, "Check Docker Desktop, the pinned PG17 image and port 5433.");
+  requireLocal(
+    r.status === 0,
+    "Check Docker Desktop, the pinned PG17 image and loopback port.",
+  );
   return r.stdout.trim();
 }
-function sql(input) {
+function executeSql(input, retail) {
+  const { container, database } = profile(retail);
   const r = run(
     "docker",
     [
@@ -57,7 +73,8 @@ function sql(input) {
   return r.stdout.trim();
 }
 
-export async function cluster(mode) {
+export async function cluster(mode, retail = false) {
+  const { container, database, volume, port } = profile(retail);
   requireLocal(
     !process.env.DOCKER_HOST &&
       /^npipe:\/\/\/\/\.\/pipe\/(dockerDesktopLinuxEngine|docker_engine)$/.test(
@@ -73,6 +90,8 @@ export async function cluster(mode) {
     "--format",
     "{{.Names}}",
   );
+  if (retail && mode === "prepare")
+    requireLocal(!found, "Refusing to reuse an existing retail cluster.");
   if (!found && mode === "stop") return;
   if (!found) {
     requireLocal(mode === "prepare", "Run setup-stockflow-local.ps1 first.");
@@ -89,7 +108,7 @@ export async function cluster(mode) {
         "--name",
         container,
         "-p",
-        "127.0.0.1:5433:5432",
+        "127.0.0.1:" + port + ":5432",
         "-v",
         volume + ":/var/lib/postgresql/data",
         "-e",
@@ -103,7 +122,7 @@ export async function cluster(mode) {
     );
     requireLocal(
       result.status === 0,
-      "Could not create the dedicated container. Check image and port 5433.",
+      "Could not create the dedicated container. Check image and loopback port.",
     );
   }
   const [db] = JSON.parse(docker("inspect", container));
@@ -118,7 +137,7 @@ export async function cluster(mode) {
       mapping?.length === 1 &&
       Object.keys(ports).length === 1 &&
       mapping[0].HostIp === "127.0.0.1" &&
-      mapping[0].HostPort === "5433" &&
+      mapping[0].HostPort === port &&
       db.Config.Env.includes("POSTGRES_DB=" + database) &&
       !db.Config.Env.includes("POSTGRES_HOST_AUTH_METHOD=trust"),
     "Unexpected database container, image, volume or exposure. Stopped without changing it.",
@@ -142,16 +161,25 @@ export async function cluster(mode) {
         database,
       ]).status === 0
     )
-      return;
+      return db.Id;
     await delay(1000);
   }
   throw Error("Local PostgreSQL is not ready.");
 }
 
-export function url(role, secret) {
+export function url(role, secret, retail = false) {
+  const { database, port } = profile(retail);
   requireLocal(/^[a-f0-9]{64}$/.test(secret), "Invalid protected database credential.");
   return (
-    "postgresql://" + role + ":" + secret + "@127.0.0.1:5433/" + database + "?sslmode=disable"
+    "postgresql://" +
+    role +
+    ":" +
+    secret +
+    "@127.0.0.1:" +
+    port +
+    "/" +
+    database +
+    "?sslmode=disable"
   );
 }
 function prisma(...args) {
@@ -170,10 +198,12 @@ function prisma(...args) {
   );
 }
 let direct;
-export async function prepare(keys) {
-  direct = url("stockflow_owner", keys.owner);
-  url("stockflow_app", keys.app);
-  url("postgres", keys.admin);
+export async function prepare(keys, retail = false) {
+  const { database } = profile(retail);
+  const sql = (input) => executeSql(input, retail);
+  direct = url("stockflow_owner", keys.owner, retail);
+  url("stockflow_app", keys.app, retail);
+  url("postgres", keys.admin, retail);
   requireLocal(
     !existsSync("backend/.env"),
     "Existing backend/.env left intact. Review before running isolated setup.",
@@ -182,16 +212,16 @@ export async function prepare(keys) {
     (n) => n !== "migration_lock.toml",
   );
   requireLocal(
-    migrations.length === 13 &&
+    migrations.length === 14 &&
       migrations.every((n, i) => n.slice(9, 12) === String(i + 1).padStart(3, "0")),
-    "Expected approved migrations 1 through 13.",
+    "Expected approved migrations 1 through 14.",
   );
   const state =
     sql(`SELECT coalesce(shobj_description(oid,'pg_database'),'') || '|' || pg_get_userbyid(datdba)
     FROM pg_database WHERE datname=current_database()`);
   if (state === "|postgres") {
     requireLocal(
-      sql(`SELECT NOT EXISTS(SELECT FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres','stockflow_synthetic_dev'))
+      sql(`SELECT NOT EXISTS(SELECT FROM pg_database WHERE NOT datistemplate AND datname NOT IN ('postgres','${database}'))
     AND NOT EXISTS(SELECT FROM pg_roles WHERE rolname NOT LIKE 'pg_%' AND rolname<>'postgres')
     AND NOT EXISTS(SELECT FROM pg_namespace WHERE nspname NOT LIKE 'pg_%' AND nspname NOT IN ('public','information_schema'))
     AND NOT EXISTS(SELECT FROM pg_class WHERE relnamespace='public'::regnamespace)
@@ -205,8 +235,8 @@ export async function prepare(keys) {
       CREATE ROLE stockflow_owner LOGIN PASSWORD '${keys.owner}';
       CREATE ROLE stockflow_app LOGIN PASSWORD '${keys.app}';
       ALTER ROLE postgres PASSWORD '${keys.admin}';
-      ALTER DATABASE stockflow_synthetic_dev OWNER TO stockflow_owner;
-      COMMENT ON DATABASE stockflow_synthetic_dev IS 'StockFlow synthetic fixtures only';
+      ALTER DATABASE ${database} OWNER TO stockflow_owner;
+      COMMENT ON DATABASE ${database} IS 'StockFlow synthetic fixtures only';
       COMMIT;`);
   } else
     requireLocal(
@@ -227,7 +257,7 @@ export async function prepare(keys) {
       readFileSync("infrastructure/database-access.sql", "utf8") +
       "\nGRANT stockflow_runtime TO stockflow_app; COMMIT;",
   );
-  const app = new pg.Client({ connectionString: url("stockflow_app", keys.app) });
+  const app = new pg.Client({ connectionString: url("stockflow_app", keys.app, retail) });
   try {
     await app.connect();
     const [, , , result] = await app.query(
@@ -239,11 +269,12 @@ export async function prepare(keys) {
       "Runtime preflight failed.",
     );
     console.log(
-      "Schema 13, Prisma status and runtime privileges verified. Loopback TLS: " + encrypted,
+      "Schema 14, Prisma status and runtime privileges verified. Loopback TLS: " + encrypted,
     );
   } finally {
     await app.end();
   }
+  if (retail) return;
   const owner = new pg.Client({ connectionString: direct });
   try {
     await owner.connect();

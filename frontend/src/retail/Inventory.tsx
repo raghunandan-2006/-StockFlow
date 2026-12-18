@@ -1,20 +1,34 @@
+import { useLanguage } from "../language";
+import { when } from "../components/format";
 import { useState } from "react";
-import { Records, usePost, type Product, type Context } from "./client";
+import { useRead, type Page, Records, usePost, type Product, type Context } from "./client";
 
-function State({ values, label = "All" }: { values: string[]; label?: string }) {
+function State({
+  values,
+  label = "All",
+  initial,
+}: {
+  initial?: string | undefined;
+  values: string[];
+  label?: string;
+}) {
+  const { t } = useLanguage();
   return (
     <label>
-      Status or type
-      <select name="state">
-        <option value="">{label}</option>
+      {t("Status or type")}
+      <select name="state" defaultValue={initial}>
+        <option value="">{t(label)}</option>
         {values.map((x) => (
-          <option key={x}>{x}</option>
+          <option key={x} value={x}>
+            {t(x)}
+          </option>
         ))}
       </select>
     </label>
   );
 }
 export function Inventory({ ctx }: { ctx: Context }) {
+  const { t } = useLanguage();
   const post = usePost(ctx);
   const [note, setNote] = useState("");
   return (
@@ -25,25 +39,39 @@ export function Inventory({ ctx }: { ctx: Context }) {
         live
         barcode
         kind="products"
-        label="Name, SKU or barcode"
+        label="Name, product code or barcode"
         render={(p) => (
           <>
             <div className="spread">
               <strong>
                 {p.name} · {p.sku}
               </strong>
-              <span className="balance">
-                {p.sellable} {p.unit} available
+              <span
+                className={
+                  Number(p.sellable) === 0
+                    ? "balance empty"
+                    : p.threshold != null && Number(p.sellable) <= Number(p.threshold)
+                      ? "balance low"
+                      : "balance"
+                }
+              >
+                {Number(p.sellable) === 0
+                  ? t("Out of stock") + " · "
+                  : p.threshold != null && Number(p.sellable) <= Number(p.threshold)
+                    ? t("Low stock") + " · "
+                    : ""}
+                {p.sellable} {p.unit} {t("available")}
               </span>
             </div>
             {ctx.manage && (
               <>
                 <p>
-                  Physical {p.physical} · Expired {p.expired} · Quarantined {p.quarantined}
+                  {t("Physical")} {p.physical} · {t("Expired")} {p.expired} ·{" "}
+                  {t("Quarantined")} {p.quarantined}
                 </p>
                 <details>
                   <summary>
-                    Alert settings · {p.threshold} {p.unit} / {p.days} days
+                    {t("Alert settings")} · {p.threshold} {p.unit} / {p.days} days
                   </summary>
                   <form
                     className="tools"
@@ -62,7 +90,7 @@ export function Inventory({ ctx }: { ctx: Context }) {
                     }}
                   >
                     <label>
-                      Low stock at or below
+                      {t("Low stock at or below")}
                       <input
                         name="threshold"
                         defaultValue={p.threshold ?? "0"}
@@ -73,7 +101,7 @@ export function Inventory({ ctx }: { ctx: Context }) {
                       />
                     </label>
                     <label>
-                      Expiry warning days
+                      {t("Expiry warning days")}
                       <input
                         type="number"
                         name="days"
@@ -83,7 +111,7 @@ export function Inventory({ ctx }: { ctx: Context }) {
                         required
                       />
                     </label>
-                    <button disabled={ctx.busy}>Save settings</button>
+                    <button disabled={ctx.busy}>{t("Save settings")}</button>
                   </form>
                 </details>
               </>
@@ -108,6 +136,7 @@ type Alert = {
   resolved_at: string | null;
 };
 export function Alerts({ ctx }: { ctx: Context }) {
+  const { t } = useLanguage();
   const post = usePost(ctx);
   return (
     <Records<Alert>
@@ -117,6 +146,7 @@ export function Alerts({ ctx }: { ctx: Context }) {
       filters={
         <State
           label="All open"
+          initial={ctx.filter}
           values={["out", "low", "upcoming", "expired", "acknowledged", "resolved"]}
         />
       }
@@ -125,10 +155,12 @@ export function Alerts({ ctx }: { ctx: Context }) {
           <div>
             <strong>
               {row.status === "out"
-                ? "Out of stock"
+                ? t("Out of stock")
                 : row.status === "low"
-                  ? "Low stock"
-                  : row.status}{" "}
+                  ? t("Low stock")
+                  : row.status === "upcoming"
+                    ? t("Expiring soon")
+                    : t(row.status)}{" "}
               · {row.name}
             </strong>
             <p>
@@ -139,7 +171,7 @@ export function Alerts({ ctx }: { ctx: Context }) {
             </p>
           </div>
           {row.resolved_at ? (
-            <p>Resolved {new Date(row.resolved_at).toLocaleString()}</p>
+            <p>Resolved {when(row.resolved_at)}</p>
           ) : row.acknowledged_at ? (
             <p>Acknowledged · still open</p>
           ) : (
@@ -147,7 +179,7 @@ export function Alerts({ ctx }: { ctx: Context }) {
               disabled={ctx.busy}
               onClick={() => post("acknowledge", { alert_id: row.id }, () => {})}
             >
-              Acknowledge
+              {t("Acknowledge")}
             </button>
           )}
         </div>
@@ -167,6 +199,7 @@ type Lot = {
   expiry: string | null;
 };
 export function Adjustments({ ctx, count }: { ctx: Context; count: () => void }) {
+  const { t } = useLanguage();
   const post = usePost(ctx);
   const [note, setNote] = useState("");
 
@@ -177,7 +210,7 @@ export function Adjustments({ ctx, count }: { ctx: Context; count: () => void })
         ctx={ctx}
         live
         kind="lots"
-        label="Product, batch or SKU"
+        label="Product, batch or product code"
         render={(l) => (
           <>
             <div className="spread">
@@ -187,7 +220,7 @@ export function Adjustments({ ctx, count }: { ctx: Context; count: () => void })
                 </strong>
                 <p>
                   {l.sku} · On hand {l.on_hand} {l.unit} ·{" "}
-                  {l.quarantined ? "Quarantined" : (l.expiry ?? "Undated")}
+                  {l.quarantined ? t("Quarantined") : (l.expiry ?? "Undated")}
                 </p>
               </div>
               <button
@@ -195,11 +228,11 @@ export function Adjustments({ ctx, count }: { ctx: Context; count: () => void })
                 className="quiet"
                 onClick={() => post("counts", { lot_id: l.id }, count)}
               >
-                Start count
+                {t("Start count")}
               </button>
             </div>
             <details>
-              <summary>Adjust stock</summary>
+              <summary>{t("Correct stock quantity")}</summary>
               <form
                 className="tools"
                 onSubmit={(e) => {
@@ -226,10 +259,10 @@ export function Adjustments({ ctx, count }: { ctx: Context; count: () => void })
                   />
                 </label>
                 <label>
-                  Adjustment reason
+                  {t("Adjustment reason")}
                   <input name="reason" maxLength={300} required />
                 </label>
-                <button disabled={ctx.busy}>Post adjustment</button>
+                <button disabled={ctx.busy}>{t("Save correction")}</button>
               </form>
             </details>
           </>
@@ -252,6 +285,7 @@ type Count = {
   created_at: string;
 };
 function CountForm({ row, ctx }: { row: Count; ctx: Context }) {
+  const { t } = useLanguage();
   const post = usePost(ctx);
   const [value, setValue] = useState("");
   const grams = (s: string) => {
@@ -274,7 +308,7 @@ function CountForm({ row, ctx }: { row: Count; ctx: Context }) {
       ) : (
         <>
           <label>
-            Physical count
+            {t("Physical count")}
             <input
               type="number"
               min="0"
@@ -291,10 +325,10 @@ function CountForm({ row, ctx }: { row: Count; ctx: Context }) {
             </p>
           )}
           <label>
-            Reason
+            {t("Reason")}
             <input name="reason" required maxLength={300} />
           </label>
-          <button disabled={ctx.busy || diff === null}>Reconcile count</button>
+          <button disabled={ctx.busy || diff === null}>{t("Reconcile count")}</button>
         </>
       )}
       <button
@@ -303,12 +337,13 @@ function CountForm({ row, ctx }: { row: Count; ctx: Context }) {
         disabled={ctx.busy}
         onClick={() => post("cancel", { count_id: row.id }, () => {})}
       >
-        Cancel count
+        {t("Cancel count")}
       </button>
     </form>
   );
 }
 export function Counts({ ctx }: { ctx: Context }) {
+  const { t } = useLanguage();
   return (
     <Records<Count>
       ctx={ctx}
@@ -318,10 +353,10 @@ export function Counts({ ctx }: { ctx: Context }) {
       render={(row) => (
         <>
           <strong>
-            {row.name} · {row.lot_code} · {row.status}
+            {row.name} · {row.lot_code} · {t(row.status)}
           </strong>
           <p>
-            {new Date(row.created_at).toLocaleString()} · Expected {row.expected} {row.unit}
+            {when(row.created_at)} · Expected {row.expected} {row.unit}
           </p>
           {row.status === "open" ? (
             <CountForm row={row} ctx={ctx} />
@@ -338,12 +373,13 @@ export function Counts({ ctx }: { ctx: Context }) {
   );
 }
 export function Movements({ ctx }: { ctx: Context }) {
+  const { t } = useLanguage();
   return (
     <Records<Record<string, string> & { id: string }>
       ctx={ctx}
       kind="movements"
       live
-      label="Product, batch or source ID"
+      label="Product, batch or reference"
       filters={
         <State
           values={["opening", "receipt", "sale", "return", "adjustment", "reconciliation"]}
@@ -360,13 +396,13 @@ export function Movements({ ctx }: { ctx: Context }) {
             </b>
           </div>
           <p>
-            {m.kind} · {m.employee} · {new Date(m.created_at!).toLocaleString()}
+            {m.kind} · {m.employee} · {when(m.created_at!)}
           </p>
           <p>
             {m.reason} {m.inspection}
           </p>
           <details>
-            <summary>Trace movement</summary>
+            <summary>{t("Reference details")}</summary>
             {Object.entries(m)
               .filter(
                 ([k, v]) =>
@@ -381,5 +417,32 @@ export function Movements({ ctx }: { ctx: Context }) {
         </>
       )}
     />
+  );
+}
+
+// F09/F13/F14. Other inspections can also lead to quarantine.
+export function Held({ ctx }: { ctx: Context }) {
+  const { t } = useLanguage();
+  const { data, notice } = useRead<Page<Product>>(ctx, "products?", true, true);
+  const held = data?.items.filter((p) => Number(p.quarantined) > 0);
+  return (
+    <>
+      <h2>{t("Quarantined")}</h2>
+      <p>{t("Damaged and other items set aside. Excluded from available stock.")}</p>
+      {notice}
+      {held?.length === 0 && <p>{t("No matching records.")}</p>}
+      <ul>
+        {held?.map((p) => (
+          <li className="spread" key={p.id}>
+            <strong>
+              {p.name} · {p.sku}
+            </strong>
+            <span className="balance empty">
+              {p.quarantined} {t(p.unit)}
+            </span>
+          </li>
+        ))}
+      </ul>
+    </>
   );
 }

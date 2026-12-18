@@ -1,3 +1,4 @@
+import { useLanguage } from "../language";
 import { useEffect, useRef, useState } from "react";
 import { api, request, type Me } from "../identity/api";
 import { PageHeading } from "../components/PageHeading";
@@ -11,11 +12,11 @@ import {
 import "./analytics.css";
 
 const views: Record<Section, string> = {
-  dashboard: "Overview",
-  sales: "Sales",
+  dashboard: "Summary",
+  sales: "Sales report",
   revenue: "Revenue and profit",
   inventory: "Inventory",
-  procurement: "Procurement",
+  procurement: "Purchases by supplier",
 };
 type Report = {
   meta: {
@@ -33,9 +34,11 @@ type Report = {
 };
 const initial = { period: "last30", interval: "day" };
 
-export function Analytics({ me }: { me: Me }) {
+export function Analytics({ me, branch }: { me: Me; branch?: string }) {
+  const { t } = useLanguage();
+  const defaults = branch ? { ...initial, branch } : initial;
   const [section, setSection] = useState<Section>("dashboard");
-  const [filters, setFilters] = useState<Filters>(initial);
+  const [filters, setFilters] = useState<Filters>(defaults);
   const [page, setPage] = useState(0);
   const [report, setReport] = useState<Report>();
   const [error, setError] = useState("");
@@ -119,7 +122,7 @@ export function Analytics({ me }: { me: Me }) {
   return (
     <section className="analytics" aria-labelledby="analytics-title">
       <div className="analytics-heading">
-        <PageHeading id="analytics-title">Business dashboard</PageHeading>
+        <PageHeading id="analytics-title">Reports</PageHeading>
         <p>{me.business}</p>
       </div>
       <nav aria-label="Analytics reports" className="analytics-nav">
@@ -134,10 +137,10 @@ export function Analytics({ me }: { me: Me }) {
               clear();
               setSection(key as Section);
               setPage(0);
-              setFilters(initial);
+              setFilters(defaults);
             }}
           >
-            {label}
+            {t(label)}
           </button>
         ))}
       </nav>
@@ -145,6 +148,7 @@ export function Analytics({ me }: { me: Me }) {
         key={section}
         section={section}
         branches={me.branches}
+        initialBranch={branch ?? ""}
         apply={(next) => {
           clear();
           setFilters(next);
@@ -154,7 +158,7 @@ export function Analytics({ me }: { me: Me }) {
       />
       {error && (
         <div className="error" role="alert">
-          <p>{error}</p>
+          <p>{t(error)}</p>
           <button
             type="button"
             onClick={() => {
@@ -166,7 +170,7 @@ export function Analytics({ me }: { me: Me }) {
           </button>
         </div>
       )}
-      {!report && !error && <p role="status">Loading report…</p>}
+      {!report && !error && <p role="status">{t("Loading report…")}</p>}
       {report && (
         <>
           <div className="analytics-report-head">
@@ -191,7 +195,7 @@ export function Analytics({ me }: { me: Me }) {
                 disabled={exportStatus === "Preparing CSV…"}
                 onClick={() => void download()}
               >
-                Download CSV
+                {t("Download CSV")}
               </button>
             )}
           </div>
@@ -225,7 +229,7 @@ export function Analytics({ me }: { me: Me }) {
                 disabled={page === 0}
                 onClick={() => changePage(page - 1)}
               >
-                Previous page
+                {t("Previous page")}
               </button>
               <span>Page {page + 1}</span>
               <button
@@ -234,7 +238,7 @@ export function Analytics({ me }: { me: Me }) {
                 disabled={!data?.more || page >= 999}
                 onClick={() => changePage(page + 1)}
               >
-                Next page
+                {t("Next page")}
               </button>
             </nav>
           )}

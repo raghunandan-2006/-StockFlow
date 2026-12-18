@@ -65,7 +65,7 @@ export function databaseUrl(value: string | undefined, production: boolean) {
   return value;
 }
 
-export function openDatabase(url: string | undefined, poolSize = 5) {
+export function openDatabase(url: string | undefined, poolSize = 5, schema: 14 | 15 = 14) {
   const metrics = createMetrics();
   const pool = url
     ? new pg.Pool({
@@ -123,7 +123,7 @@ export function openDatabase(url: string | undefined, poolSize = 5) {
         AND NOT has_function_privilege(current_user,'planning_api.publish(uuid,uuid,jsonb)','EXECUTE')
         AND NOT has_function_privilege(current_user,'public.post_sale(uuid,uuid,uuid,uuid,numeric,uuid)','EXECUTE')`
         .then((rows) =>
-          rows[0]?.version === 13 ? ("ready" as const) : ("unavailable" as const),
+          rows[0]?.version === schema ? ("ready" as const) : ("unavailable" as const),
         )
         .catch(() => "unavailable" as const)
         .finally(() => {

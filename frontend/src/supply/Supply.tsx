@@ -1,3 +1,8 @@
+import { Choice } from "./Choices";
+import { useNames, Summary, statuses } from "./Summary";
+import { names } from "./CatalogEditor";
+import { useLanguage } from "../language";
+import { when, reference } from "../components/format";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { Run } from "../identity/Access";
 import { api, type Me } from "../identity/api";
@@ -10,21 +15,33 @@ import { PageHeading } from "../components/PageHeading";
 
 export function Supply({
   me,
+  initial = "products",
+  action = "",
   csrf,
   busy,
   run,
 }: {
   me: Me;
+  initial?: Kind;
+  action?: string;
   csrf: string;
   busy: boolean;
   run: Run;
 }) {
-  const [kind, setKind] = useState<Kind>("products");
+  const [kind, setKind] = useState<Kind>(
+    initial === "orders" && action === "suppliers" ? "suppliers" : initial,
+  );
   const [site, setSite] = useState(me.branches[0]?.id ?? "");
   const [page, setPage] = useState<Page | null>(null);
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(
+    action === "receive"
+      ? "state=submitted"
+      : action === "draft" || action === "partial"
+        ? "state=" + action
+        : "",
+  );
   const [detail, setDetail] = useState<Row | null>(null);
-  const [edit, setEdit] = useState(false);
+  const [edit, setEdit] = useState(action === "product" || action === "order");
   const [notice, setNotice] = useState("");
   const [reloadId, setReloadId] = useState("");
   const section = useRef<HTMLHeadingElement>(null);
@@ -37,6 +54,8 @@ export function Supply({
     }
   }, [location]);
   const ownerOrManager = me.role === "owner" || me.role === "manager";
+  const { t } = useLanguage();
+  const lookup = useNames(kind, ownerOrManager);
   const filters = new URLSearchParams(query);
   const path = (tab = kind, branch = site) =>
     "supply/" + (scoped(tab) ? "branches/" + branch + "/" : "catalog/") + tab;
@@ -58,7 +77,7 @@ export function Supply({
   useEffect(() => {
     let active = true;
     queueMicrotask(() => {
-      if (active) run(() => list());
+      if (active && (!scoped(kind) || site)) run(() => list());
     });
     return () => {
       active = false;
@@ -73,7 +92,7 @@ export function Supply({
     setDetail(null);
     setEdit(false);
     setPage(null);
-    if (tab !== "csv") run(() => list(tab, branch, filters));
+    if (tab !== "csv" && (!scoped(tab) || branch)) run(() => list(tab, branch, filters));
   }
   function open(row: Row) {
     run(async () => {
@@ -124,43 +143,49 @@ export function Supply({
   }
   return (
     <section className="panel supply">
-      <PageHeading>Catalog and supply</PageHeading>
-      <nav aria-label="Catalog and supply sections" className="actions">
-        {(Object.keys(tabs) as Kind[])
-          .filter((tab) => ownerOrManager || tab === "products")
-          .map((tab) => (
-            <button
-              key={tab}
-              disabled={busy}
-              className={tab === kind ? "" : "quiet"}
-              aria-pressed={tab === kind}
-              onClick={() => change(tab)}
-            >
-              {tabs[tab]}
-            </button>
-          ))}
-      </nav>
-      {(scoped(kind) || kind === "products") && (
-        <label>
-          Branch
-          <select
-            value={site}
-            onChange={(event) => change(kind, event.target.value)}
-            disabled={busy}
-          >
-            {me.branches.map((branch) => (
-              <option key={branch.id} value={branch.id}>
-                {branch.name}
-              </option>
+      <PageHeading>{initial === "orders" ? "Purchases" : "Products"}</PageHeading>
+      {ownerOrManager && (
+        <nav aria-label="Catalog and supply sections" className="actions">
+          {(Object.keys(tabs) as Kind[])
+            .filter((tab) =>
+              ownerOrManager
+                ? initial === "orders"
+                  ? ["orders", "suppliers", "offers", "lots", "movements"].includes(tab)
+                  : ["products", "categories", "tax-codes", "csv"].includes(tab)
+                : false,
+            )
+            .map((tab) => (
+              <button
+                key={tab}
+                disabled={busy}
+                className={tab === kind ? "" : "quiet"}
+                aria-pressed={tab === kind}
+                onClick={() => change(tab)}
+              >
+                {t(tabs[tab])}
+              </button>
             ))}
-          </select>
-        </label>
+        </nav>
       )}
       <h2 tabIndex={-1} ref={section}>
-        {tabs[kind]}
+        {t(
+          edit
+            ? kind === "orders"
+              ? "Create purchase order"
+              : kind === "products"
+                ? detail
+                  ? "Edit product"
+                  : "Add product"
+                : tabs[kind]
+            : kind === "products"
+              ? "Product catalog"
+              : tabs[kind],
+        )}
       </h2>
-      {notice && <p role="status">{notice}</p>}
-      {reloadId ? (
+      {notice && <p role="status">{t(notice)}</p>}
+      {scoped(kind) && !site ? (
+        <p role="status">No assigned branch.</p>
+      ) : reloadId ? (
         <button disabled={busy} onClick={() => run(() => reload(reloadId))}>
           Reload saved record
         </button>
@@ -176,7 +201,7 @@ export function Supply({
               className="quiet"
               onClick={() => setEdit(false)}
             >
-              Back
+              {t("Back")}
             </button>
           </>
         ) : (
@@ -197,29 +222,55 @@ export function Supply({
               disabled={busy}
               onClick={() => change(kind, site, query)}
             >
-              Back to list
+              {t("Back to list")}
             </button>
             {ownerOrManager && !scoped(kind) && kind !== "offers" && (
               <button disabled={busy} onClick={() => setEdit(true)}>
-                Edit
+                {t("Edit")}
               </button>
             )}
           </div>
+          <Summary row={detail} kind={kind} name={lookup.name} manage={ownerOrManager} />
           <dl>
             {Object.entries(detail)
               .filter(
-                ([, value]) =>
-                  value !== null && !Array.isArray(value) && typeof value !== "object",
+                ([name, value]) =>
+                  !/(^id$|_id$)/.test(name) &&
+                  !(
+                    kind === "orders" &&
+                    ["net", "gst", "status", "supplier", "expected_date"].includes(name)
+                  ) &&
+                  value !== null &&
+                  !Array.isArray(value) &&
+                  typeof value !== "object",
               )
               .map(([name, value]) => (
                 <div key={name}>
-                  <dt>{name.replaceAll("_", " ")}</dt>
+                  <dt>{t(names[name] ?? name.replaceAll("_", " "))}</dt>
                   <dd>
-                    {typeof value === "boolean" ? (value ? "Yes" : "No") : String(value)}
+                    {typeof value === "boolean"
+                      ? value
+                        ? "Yes"
+                        : "No"
+                      : name === "created_at"
+                        ? when(String(value))
+                        : name === "status"
+                          ? t(statuses[String(value)] ?? String(value))
+                          : String(value)}
                   </dd>
                 </div>
               ))}
           </dl>
+          <details>
+            <summary>{t("Reference details")}</summary>
+            {Object.entries(detail)
+              .filter(([k, v]) => /(^id$|_id$)/.test(k) && v)
+              .map(([k, v]) => (
+                <p key={k}>
+                  {k} · {String(v)}
+                </p>
+              ))}
+          </details>
           {kind === "orders" && (
             <OrderActions key={detail.id} row={detail} busy={busy} command={command} />
           )}
@@ -234,9 +285,30 @@ export function Supply({
         </section>
       ) : (
         <>
+          {kind === "orders" && (
+            <div className="actions">
+              <button
+                className="quiet"
+                disabled={busy}
+                onClick={() => change("orders", site, "state=submitted")}
+              >
+                {t("Awaiting delivery")}
+              </button>
+              <button
+                className="quiet"
+                disabled={busy}
+                onClick={() => change("orders", site, "state=partial")}
+              >
+                {t("Partly received")}
+              </button>
+              <button className="quiet" disabled={busy} onClick={() => change("orders")}>
+                {t("All orders")}
+              </button>
+            </div>
+          )}
           <form
             className="actions supply-filters"
-            key={kind + site}
+            key={kind + site + query}
             onSubmit={(event) => {
               event.preventDefault();
               const params = new URLSearchParams(query);
@@ -252,7 +324,7 @@ export function Supply({
             }}
           >
             <label>
-              Search
+              {t("Search")}
               <input
                 name="q"
                 type="search"
@@ -261,10 +333,14 @@ export function Supply({
               />
             </label>
             <label>
-              Sort
+              {t("Sort")}
               <select name="sort" defaultValue={filters.get("sort") ?? "asc"}>
-                <option value="asc">Ascending</option>
-                <option value="desc">Descending</option>
+                <option value="asc">
+                  {scoped(kind) || kind === "offers" ? "Reference ↑" : "A – Z"}
+                </option>
+                <option value="desc">
+                  {scoped(kind) || kind === "offers" ? "Reference ↓" : "Z – A"}
+                </option>
               </select>
             </label>
             {((kind === "products" && ownerOrManager) ||
@@ -273,9 +349,9 @@ export function Supply({
               kind === "orders" ||
               kind === "movements") && (
               <label>
-                Status or type
+                {t("Status or type")}
                 <select name="state" defaultValue={filters.get("state") ?? ""}>
-                  <option value="">All</option>
+                  <option value="">{t("All")}</option>
                   {(kind === "orders"
                     ? ["draft", "submitted", "partial", "received", "cancelled"]
                     : kind === "lots"
@@ -285,7 +361,11 @@ export function Supply({
                         : ["true", "false"]
                   ).map((value) => (
                     <option key={value} value={value}>
-                      {value === "true" ? "Active" : value === "false" ? "Archived" : value}
+                      {value === "true"
+                        ? t("Active")
+                        : value === "false"
+                          ? t("Archived")
+                          : t(statuses[value] ?? value)}
                     </option>
                   ))}
                 </select>
@@ -297,78 +377,75 @@ export function Supply({
                 <input type="date" name="before" defaultValue={filters.get("before") ?? ""} />
               </label>
             )}
-            {(kind === "products" || kind === "offers") && (
-              <label>
-                {kind === "products" ? "Category ID" : "Supplier ID"}
-                <input name="group" maxLength={36} defaultValue={filters.get("group") ?? ""} />
-              </label>
+            {kind === "products" && ownerOrManager && (
+              <Choice
+                name="group"
+                kind="categories"
+                label="Category"
+                initial={filters.get("group") ?? ""}
+              />
             )}
-            {kind === "orders" && (
-              <label>
-                Supplier ID
-                <input
-                  name="supplier"
-                  maxLength={36}
-                  defaultValue={filters.get("supplier") ?? ""}
-                />
-              </label>
+            {(kind === "offers" || kind === "orders") && (
+              <Choice
+                name={kind === "offers" ? "group" : "supplier"}
+                kind="suppliers"
+                label="Supplier"
+                initial={filters.get(kind === "offers" ? "group" : "supplier") ?? ""}
+              />
             )}
             {(kind === "lots" || kind === "movements") && (
-              <label>
-                Product ID
-                <input
-                  name="product"
-                  maxLength={36}
-                  defaultValue={filters.get("product") ?? ""}
-                />
-              </label>
-            )}
-            <button disabled={busy}>Apply filters</button>
+              <Choice
+                name="product"
+                kind="products"
+                label="Product"
+                initial={filters.get("product") ?? ""}
+              />
+            )}{" "}
+            <button disabled={busy}>{t("Apply filters")}</button>
           </form>
           {ownerOrManager && !["lots", "movements"].includes(kind) && (
             <button disabled={busy} onClick={() => setEdit(true)}>
               {kind === "orders"
-                ? "Create purchase order"
+                ? t("Create purchase order")
                 : kind === "offers"
                   ? "Save supplier product"
-                  : "Create"}
+                  : t(
+                      (
+                        {
+                          products: "Add product",
+                          suppliers: "Add supplier",
+                          categories: "Add category",
+                          "tax-codes": "Add GST code",
+                        } as Record<string, string>
+                      )[kind] ?? "Create",
+                    )}
             </button>
           )}
-          {!page && busy && <p role="status">Loading records…</p>}
-          {page && !page.items.length && <p role="status">No matching records.</p>}
+          {lookup.more}
+          {!page && busy && <p role="status">{t("Loading records…")}</p>}
+          {page && !page.items.length && <p role="status">{t("No matching records.")}</p>}
           <ul>
             {page?.items.map((row) => (
               <li key={row.id} className="spread">
-                <div>
-                  <strong>
-                    {String(
-                      row.name ??
-                        row.code ??
-                        row.lot_code ??
-                        row.supplier ??
-                        row.kind ??
-                        row.id,
-                    )}
-                  </strong>
-                  <p>
-                    {[
-                      row.sku,
-                      row.status,
-                      row.expiry,
-                      row.delta,
-                      row.active === false ? "Archived" : null,
-                    ]
-                      .filter((value) => value != null)
-                      .join(" · ")}
-                  </p>
-                </div>
+                <Summary row={row} kind={kind} name={lookup.name} manage={ownerOrManager} />
                 <button
                   className="quiet"
                   disabled={busy}
                   onClick={() => open(row)}
-                  aria-label={"Details for " + String(row.name ?? row.lot_code ?? row.id)}
+                  aria-label={
+                    t("Details") +
+                    " · " +
+                    String(
+                      row.name ??
+                        row.lot_code ??
+                        row.supplier ??
+                        row.code ??
+                        row.product ??
+                        reference(row.id),
+                    )
+                  }
                 >
-                  Details
+                  {t("Details")}
                 </button>
               </li>
             ))}
@@ -378,7 +455,7 @@ export function Supply({
               disabled={busy}
               onClick={() => run(() => list(kind, site, query, page.after))}
             >
-              Load more
+              {t("Load more")}
             </button>
           )}
         </>

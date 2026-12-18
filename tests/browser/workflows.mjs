@@ -3,12 +3,15 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { randomBytes } from "node:crypto";
 import { headers } from "../../backend/src/supply/csv.ts";
-import { press, button, see, inspect } from "./survey.mjs";
+import { navigate, press, button, see, inspect } from "./survey.mjs";
 import { retail } from "./retail.mjs";
 
 const fill = async (p, values) => {
-  for (const [name, value] of Object.entries(values))
-    await p.fill("[name=" + name + "]", value);
+  for (const [name, value] of Object.entries(values)) {
+    const field = p.locator("[name=" + name + "]");
+    if (await field.evaluate((e) => e.tagName === "SELECT")) await field.selectOption(value);
+    else await field.fill(value);
+  }
 };
 async function download(p, label) {
   const waiting = p.waitForEvent("download");
@@ -19,7 +22,8 @@ async function download(p, label) {
 }
 async function administration(p, ctx) {
   console.log("STEP F01/F03 private invite and redemption");
-  await press(p, "Invite employee");
+  await navigate(p, "Staff & Access");
+  await press(p, "Add staff");
   await fill(p, { login: "synthetic-new", name: "Synthetic <team>" });
   await press(p, "Create invitation");
   await see(p, "Private handoff");
@@ -36,6 +40,7 @@ async function administration(p, ctx) {
   await see(guest, "Password set");
   await guest.close();
   await p.reload();
+  await navigate(p, "Staff & Access");
   await press(p, "Edit synthetic-new");
   await p.selectOption("[name=role]", "manager");
   await press(p, "Save changes");
@@ -45,7 +50,7 @@ async function administration(p, ctx) {
     "SELECT category_id,tax_id FROM product WHERE id=$1",
     [ctx.f.product],
   );
-  await press(p, "Catalog and supply");
+  await navigate(p, "Products");
   for (const [kind, values] of [
     ["Categories", { name: "Synthetic beans" }],
     ["Suppliers", { name: "Synthetic farm" }],
@@ -61,8 +66,17 @@ async function administration(p, ctx) {
       },
     ],
   ]) {
-    await press(p, kind);
-    await press(p, "Create");
+    if (kind === "Suppliers") await navigate(p, "Purchases");
+    if (kind === "Products") await navigate(p, "Products");
+    await p.locator(".supply nav").getByRole("button", { name: kind, exact: true }).click();
+    await press(
+      p,
+      kind === "Products"
+        ? "Add product"
+        : kind === "Categories"
+          ? "Add category"
+          : "Add supplier",
+    );
     await fill(p, values);
     await press(p, "Save");
     await see(p, "Saved.");
@@ -92,7 +106,7 @@ async function administration(p, ctx) {
   await see(p, "1 products imported");
   assert.ok((await download(p, "Download product CSV")).includes("'=Synthetic"));
   console.log("STEP F15/F16 finance, dates, export");
-  await press(p, "Business dashboard");
+  await navigate(p, "Reports");
   await press(p, "Revenue and profit");
   await p.selectOption("[name=period]", "custom");
   await fill(p, { from: "2025-02-01", to: "2025-01-01" });
@@ -114,11 +128,11 @@ async function administration(p, ctx) {
   assert.equal(await kpi("Net revenue excluding GST"), "116000");
   assert.equal(await kpi("Gross profit"), "58000");
   assert.ok((await download(p, "Download CSV")).includes("1160.00"));
-  await press(p, "Procurement");
+  await press(p, "Purchases by supplier");
   await see(p, "Supplier payments");
 }
-async function ownerDraft(p, ctx) {
-  await press(p, "Catalog and supply");
+async function ownerDraft(p, ctx, manager = false) {
+  await navigate(p, "Purchases");
   await press(p, "Purchase orders");
   await press(p, "Create purchase order");
   await fill(p, {
@@ -131,15 +145,21 @@ async function ownerDraft(p, ctx) {
   await press(p, "Save draft");
   await see(p, "Saved.");
   await see(p, "Ordered 3");
-  await press(p, "Business dashboard");
+  if (manager) {
+    await navigate(p, "Overview");
+    await see(p, "Store overview");
+    return;
+  }
+  await navigate(p, "Reports");
   await see(p, "Sales and gross profit");
 }
 async function purchasing(p, ctx) {
   if (ctx.coreOnly) {
     console.log("STEP F06 manual draft without a forecast");
-    await ownerDraft(p, ctx);
+    await ownerDraft(p, ctx, true);
   } else {
     console.log("STEP F17/F18 forecast, recommendation, draft");
+    await navigate(p, "My account");
     await press(p, "Demand planning");
     await press(p, "Synthetic oats");
     await p.locator(".plan-review select").selectOption({ index: 1 });
@@ -154,9 +174,9 @@ async function purchasing(p, ctx) {
   );
   assert.equal(drafts.length, 1);
   console.log("STEP F06 dialog, submit and receive");
-  await press(p, "Catalog and supply");
+  await navigate(p, "Purchases");
   await press(p, "Purchase orders");
-  await p.locator("li").filter({ hasText: "draft" }).getByRole("button").first().click();
+  await p.locator("li").filter({ hasText: "Draft" }).getByRole("button").first().click();
   const trigger = button(p, "Approve and submit");
   await trigger.focus();
   await p.keyboard.press("Enter");
@@ -182,7 +202,7 @@ async function purchasing(p, ctx) {
   await modal.waitFor();
   await inspect(p, "confirm", ctx);
   await press(modal, "Approve and submit");
-  await press(p, "Receive batches");
+  await press(p, "Receive stock");
   await p.selectOption("[name=order-line-0]", { index: 1 });
   await fill(p, { "quantity-0": "2", "lot-0": "SYN-8C", "expiry-0": "2099-01-01" });
   await inspect(p, "receiving", ctx);
@@ -195,6 +215,7 @@ async function purchasing(p, ctx) {
   await see(p, "service is busy");
   await press(p, "Reload saved record");
   await see(p, "Received 2");
+  await inspect(p, "purchases", ctx);
   assert.equal(
     (
       await ctx.f.one("SELECT count(*)::int n FROM goods_receipt WHERE order_id=$1", [
@@ -211,14 +232,39 @@ export async function workflows(ctx) {
   await purchasing(manager, ctx);
   await ownerDraft(owner, ctx);
   await retail(ctx, manager);
+  await navigate(manager, "Stock");
+  const oats = manager.locator("li").filter({ hasText: "Synthetic oats" }).first();
+  await oats.locator("summary").click();
+  await oats.locator("[name=threshold]").fill("20");
+  await press(oats, "Save settings");
+  await see(manager, "alert settings saved");
+  await press(manager, "Low stock & expiry");
+  for (const [value, text] of [
+    ["low", "Low stock · Synthetic oats"],
+    ["upcoming", "Expiring soon · Synthetic oats"],
+  ]) {
+    await manager.selectOption("[name=state]", value);
+    await press(manager, "Search");
+    await see(manager, text);
+    await inspect(manager, value, ctx);
+  }
+  await navigate(owner, "Overview");
+  await owner.locator(".tiles").waitFor();
+  assert.equal(await owner.locator(".tiles dd").first().innerText(), "₹10.50");
+  assert.equal(await owner.locator(".tiles dd").nth(1).innerText(), "₹0.00");
+  await inspect(owner, "today", ctx);
+  await navigate(owner, "Reports");
   console.log("STEP F01/F02 expiry on report and revocation on forecast");
   await ctx.f.query(
     "UPDATE auth_session SET last_seen=now()-interval '31 minutes' WHERE member_id=$1",
     [ctx.f.actor],
   );
-  await press(owner, "Sales");
+  await press(owner, "Sales report");
   await see(owner, "Your session ended");
   assert.equal(await owner.locator(".analytics").count(), 0);
+  // Leave the live alert poll before revocation so the next protected request is the forecast read.
+  await navigate(manager, "My account");
+  await button(manager, "Demand planning").waitFor();
   await ctx.f.query("UPDATE auth_session SET revoked_at=now() WHERE member_id=$1", [
     ctx.f.roles.manager,
   ]);

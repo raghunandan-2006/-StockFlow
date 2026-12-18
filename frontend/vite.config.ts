@@ -15,6 +15,9 @@ export default defineConfig(({ mode }) => {
     throw new Error("Invalid DEV_API_ORIGIN");
   return {
     root,
+    cacheDir: mode === "test" ? "node_modules/.vite-test" : "node_modules/.vite",
+    resolve: { dedupe: ["react", "react-dom"] },
+    optimizeDeps: { include: ["react", "react-dom/client", "recharts"] },
     plugins: [react(), tailwindcss()],
     envPrefix: [],
     define: { __WORKSPACE_NAME__: JSON.stringify(name) },

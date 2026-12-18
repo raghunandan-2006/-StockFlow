@@ -17,7 +17,7 @@ export function save(dir, key, plain, snapshot, write = writeFileSync) {
   const metadata = JSON.stringify({
     format: 1,
     synthetic: true,
-    schema: 13,
+    schema: 14,
     postgres: 17,
     source: "stockflow_test",
     snapshot,
@@ -61,7 +61,7 @@ export function load(dir, key) {
   check(
     info.format === 1 &&
       info.synthetic === true &&
-      info.schema === 13 &&
+      info.schema === 14 &&
       info.postgres === 17 &&
       info.source === "stockflow_test" &&
       hash(plain) === info.sha256,

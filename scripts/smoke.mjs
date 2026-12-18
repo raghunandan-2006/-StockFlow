@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { createServer } from "node:net";
+import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { setTimeout as delay } from "node:timers/promises";
 import { createServer as createViteServer } from "vite";
@@ -65,9 +66,16 @@ try {
   const port = await freePort();
   process.env.DEV_API_ORIGIN = apiOrigin;
   web = await createViteServer({
+    // F15/F22. Smoke uses a separate API proxy. Never replace live Vite chunks.
+    cacheDir: fileURLToPath(new URL("node_modules/.vite-smoke", frontend)),
     configFile: fileURLToPath(new URL("vite.config.ts", frontend)),
     server: { host: "127.0.0.1", port, strictPort: true },
   });
+  assert.equal(
+    resolve(web.config.cacheDir),
+    fileURLToPath(new URL("node_modules/.vite-smoke", frontend)),
+    "Smoke must have a dedicated optimizer cache",
+  );
   await web.listen();
   const origin = "http://127.0.0.1:" + port;
   const page = await fetch(origin);

@@ -2,6 +2,13 @@
 import assert from "node:assert/strict";
 export const issues = [];
 export const button = (p, name) => p.getByRole("button", { name, exact: true });
+export async function navigate(p, name) {
+  if (await button(p, "Open menu").isVisible()) await button(p, "Open menu").click();
+  await p
+    .locator(".rail nav:visible,dialog[open] nav")
+    .getByRole("button", { name, exact: true })
+    .click();
+}
 export const press = (p, name) => button(p, name).click();
 export const see = (p, text) => p.getByText(text, { exact: false }).first().waitFor();
 export const paint = (p) =>
@@ -11,6 +18,27 @@ export const paint = (p) =>
   );
 const widths = [320, 375, 390, 768, 1024, 1280, 1440, 1920];
 export async function inspect(p, label, ctx) {
+  if (
+    ctx.engine === "chromium" &&
+    ctx.coreOnly &&
+    ["before", "after", "roles"].includes(process.env.STOCKFLOW_SHOTS)
+  ) {
+    for (const width of [1280, 375]) {
+      await p.setViewportSize({ width, height: 900 });
+      await paint(p);
+      await p.screenshot({
+        path:
+          (process.env.STOCKFLOW_SHOTS === "roles" ? "../tmp/8ib/" : "../tmp/8i/") +
+          process.env.STOCKFLOW_SHOTS +
+          "/" +
+          label +
+          "-" +
+          width +
+          ".png",
+        fullPage: true,
+      });
+    }
+  }
   for (const width of widths) {
     await p.setViewportSize({ width, height: 900 });
     await paint(p);
@@ -118,47 +146,81 @@ export async function survey(ctx) {
     await p.keyboard.press("Enter");
     assert.equal(await p.locator("main:focus").count(), 1);
   }
+  await p.locator("main").evaluate((el) => el.blur());
   await inspect(p, "login", ctx);
   await press(p, "Use an invite or reset code");
   await inspect(p, "recovery", ctx);
   await p.close();
   const owner = await login("owner");
-  await see(owner, "Invite employee");
+  await owner.locator(".tiles").waitFor();
+  await owner.locator(".home figure svg").first().waitFor();
+  await inspect(owner, "overview", ctx);
+  await owner.selectOption(".language", "te");
+  await owner.locator("html[lang=te]").waitFor();
+  await inspect(owner, "telugu", ctx);
+  await owner.selectOption(".language", "en");
+  await owner.setViewportSize({ width: 375, height: 812 });
+  await press(owner, "Open menu");
+  await owner.getByRole("dialog").waitFor();
+  if (ctx.engine === "chromium" && process.env.STOCKFLOW_SHOTS === "after")
+    await owner.screenshot({ path: "../tmp/8i/after/mobile-menu.png" });
+  await owner.keyboard.press("Escape");
+  await owner.locator(".menu:focus").waitFor();
+  await owner.setViewportSize({ width: 1280, height: 900 });
+  await owner.locator(".account summary").click();
+  await press(owner, "Change password");
+  await owner.locator("[name=currentPassword]").waitFor();
+  await press(owner, "Cancel");
+  await navigate(owner, "Staff & Access");
+  await see(owner, "Add staff");
+  await see(owner, "synthetic-plan-cashier");
   await inspect(owner, "directory", ctx);
-  await press(owner, "Invite employee");
+  await press(owner, "Add staff");
   await inspect(owner, "invite", ctx);
   await press(owner, "Cancel");
-  await press(owner, "Catalog and supply");
+  await navigate(owner, "Products");
   await see(owner, "Synthetic oats");
   await inspect(owner, "catalog", ctx);
+  await press(owner, "Add product");
+  await inspect(owner, "add-product", ctx);
+  await press(owner, "Cancel");
+  await navigate(owner, "Purchases");
+  await press(owner, "Suppliers");
   await press(owner, "Purchase orders");
   if (!ctx.baseline) await owner.locator(".supply h2:focus").waitFor();
   await press(owner, "Create purchase order");
   await inspect(owner, "draft", ctx);
+  await navigate(owner, "Products");
   await press(owner, "Catalog CSV");
   await inspect(owner, "CSV", ctx);
-  await press(owner, "Sales and inventory");
+  await navigate(owner, "New bill");
   await press(owner, "Add Synthetic oats");
   await press(owner, "Review totals");
-  await see(owner, "Total INR 10.50");
+  await see(owner, "Total ₹10.50");
   await inspect(owner, "checkout", ctx);
-  await press(owner, "Adjustments");
-  await owner.locator("summary").first().click();
+  await owner.selectOption(".language", "hi");
+  await see(owner, "कुल ₹10.50");
+  await inspect(owner, "hindi", ctx);
+  await owner.selectOption(".language", "en");
+  await see(owner, "Total ₹10.50");
+  await navigate(owner, "Stock");
+  await press(owner, "Correct stock");
+  await owner.locator("main summary").first().click();
   await inspect(owner, "adjustment", ctx);
-  await press(owner, "Inventory");
-  await owner.locator("summary").first().click();
+  await press(owner, "Available stock");
+  await owner.locator("main summary").first().click();
   await inspect(owner, "inventory", ctx);
-  await press(owner, "Alerts");
+  await press(owner, "Low stock & expiry");
   await owner.locator(".retail li").first().waitFor();
   await inspect(owner, "alerts", ctx);
-  await press(owner, "Sales history");
+  await navigate(owner, "Sales");
   await owner.locator(".retail li").first().waitFor();
   await press(owner, "Next page");
   await owner.locator(".retail li").first().waitFor();
   await inspect(owner, "sales page two", ctx);
   await press(owner, "Previous page");
   await owner.locator(".retail li").first().waitFor();
-  await press(owner, "Business dashboard");
+  await navigate(owner, "Reports");
   await owner.locator("figure .recharts-wrapper > svg").first().waitFor();
   await owner.locator("figure summary").first().click();
   await inspect(owner, "dashboard", ctx);
@@ -184,11 +246,12 @@ export async function survey(ctx) {
     await press(owner, "Inventory");
     await pending;
     await see(owner, "Loading report");
-    await press(owner, "Procurement");
+    await press(owner, "Purchases by supplier");
     resume();
     await see(owner, "Supplier payments");
     assert.equal(await owner.locator("[role=alert]").count(), 0);
   }
+  await navigate(owner, "Settings");
   await press(owner, "Demand planning");
   if (ctx.coreOnly) {
     await see(owner, "No published forecasts for this branch.");

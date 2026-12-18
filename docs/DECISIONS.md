@@ -141,3 +141,19 @@ These decisions govern the [Phase 7 model card](FORECASTING.md). The validation 
 ## D47 · Phase 8G interactive local review · 2026-12-16
 
 **F01–F16/F19–F22.** The user approved locked inputs, scanner feeds, local verification, read-only hosted CI and public research. After automatic review blocked provisioning, the user explicitly approved overriding the earlier gate for the dedicated local synthetic cluster, administrator rotation, restricted service roles, migrations 1–13, grants and a protected owner prompt. Reuse its loopback volume. Keep database keys encrypted with Windows DPAPI and pass the initial user-chosen password to the existing bootstrap through stdin. Create an empty synthetic business first because the historical seed adds memberships that permanently close bootstrap. Post through the scoped API and deactivate the synthetic cashier after refund review. Prefer the [local demo](LOCAL.md) within a ₹0 hosting budget. No change to production topology, security requirements, release gates, Phase 9D deferral or worker restrictions. Stop at local review.
+
+## D48 · Phase 8I retail experience · 2026-12-16
+
+F01–F22. The user authorizes local presentation, usability and test changes after the interactive 8G review. Use existing React, CSS and authorized services. Keep D41–D47 controls, schema 13, the persistent demo, all 433 cases and release gates. Use disposable synthetic data for transactions and screenshots. No new dependencies, external work, AI or ML activation. Stop for interactive acceptance.
+
+## D49 · Phase 8I-B · 2026-12-16
+
+F01–F03/F21/F22. User approved role workspaces, manager management of cashiers only within complete scope, migration 14 on disposable PG17 and then on the dedicated local demo after tests, plus local service restart. Migrations 4 and 5 enforce owner-only operations independently, so replace directory, save and reset under their existing signatures, grants and business locks. Keep owner visibility and recovery private to owners. No wider grants. Preserve 1–13. Only missing demo.manager and demo.cashier at Synthetic Central may be invited and activated through normal owner APIs with private input. Preserve existing accounts and transactions, 440 cases, D41–48 and all other release gates. Stop at interactive acceptance.
+
+## D50 · Phase 8I-C · 2026-12-18
+
+F01–F22. User approved local retail usability, gate updates and a separate disposable PG17 simulation. Keep D41–D49 controls, all 459 cases, migrations 1–14 and grants. Use assigned-branch retail availability and authorized active product metadata. No worker or copilot. Preserve the existing demo unchanged. Separate approval required for persistent data. Stop for local review.
+
+## D51 · Phase 8I-C refinement · 2026-12-18
+
+F01–F16/F19/F21/F22. User explicitly approved all three [refinements](RETAIL_REFINEMENT.md). Temporary synthetic operating dates only during isolated population. Require verified restoration. Opt-in migration 15 only on disposable tests and then the separate local retail demo. Preserve default schema 14, migrations 1–14 and existing Other classifications. Provision six synthetic staff through bootstrap and invitations with private input. Keep the original demo untouched, 461 cases, D41–D50 protections and all release gates. Stop at interactive acceptance.

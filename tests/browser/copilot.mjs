@@ -1,6 +1,6 @@
 // F02/F15/F16/F22. Disposable sessions and fixed synthetic metrics.
 import assert from "node:assert/strict";
-import { button, inspect, see } from "./survey.mjs";
+import { navigate, button, inspect, see } from "./survey.mjs";
 import { inspect as contrast } from "./contrast.mjs";
 
 export async function copilot(ctx) {
@@ -12,8 +12,7 @@ export async function copilot(ctx) {
     ["owner", "How much stock is sellable?", "24 each"],
   ]) {
     const p = await ctx.login(role, 320);
-    // Owners start a directory read on mount. Keyboard press does not wait for enabled.
-    if (role === "owner") await p.locator("main li button:enabled").first().waitFor();
+    await navigate(p, role === "manager" ? "My account" : "Settings");
     assert.equal(await button(p, "Business copilot").isEnabled(), true);
     await button(p, "Business copilot").press("Enter");
     await button(p, question).waitFor();

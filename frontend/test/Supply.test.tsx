@@ -10,7 +10,7 @@ const person = {
   business: "Synthetic business",
   branches: [{ id: "north", name: "North" }],
 };
-function setup(role: string) {
+function setup(role: string, initial: "products" | "orders" = "products") {
   const service = vi.fn(async (url: string, options: RequestInit) => {
     if (options.method === "POST") return { ok: true, json: async () => ({ id: "order" }) };
     if (url.endsWith("/availability/item"))
@@ -30,7 +30,13 @@ function setup(role: string) {
     return {
       ok: true,
       json: async () => ({
-        items: url.includes("products?") ? [{ id: "item", name: "Synthetic product" }] : [],
+        items: url.includes("suppliers?")
+          ? [{ id: "synthetic-supplier", name: "Synthetic supplier" }]
+          : url.includes("state=true") && url.includes("limit=50")
+            ? [{ id: "synthetic-product", name: "Synthetic product" }]
+            : url.includes("products?")
+              ? [{ id: "item", name: "Synthetic product" }]
+              : [],
         after: null,
       }),
     };
@@ -38,6 +44,7 @@ function setup(role: string) {
   vi.stubGlobal("fetch", service);
   render(
     <Supply
+      initial={initial}
       me={{ ...person, role }}
       csrf="synthetic"
       busy={false}
@@ -53,23 +60,21 @@ afterEach(() => {
 it("F04/F09 cashier opens a product and sees only catalog navigation", async () => {
   setup("cashier");
   expect(screen.queryByRole("button", { name: "Suppliers" })).toBeNull();
-  expect(screen.queryByRole("button", { name: "Create" })).toBeNull();
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Details for Synthetic product" }),
-  );
-  expect(await screen.findByText("sellable quantity")).toBeTruthy();
+  expect(screen.queryByRole("button", { name: "Add product" })).toBeNull();
+  fireEvent.click(await screen.findByRole("button", { name: "Details · Synthetic product" }));
+  expect(await screen.findByText("Available stock")).toBeTruthy();
   expect(screen.getByText("4")).toBeTruthy();
 });
 it("F06 manager creates a draft with a branch and exact decimal strings", async () => {
-  const service = setup("manager");
-  await screen.findByRole("button", { name: "Details for Synthetic product" });
-  fireEvent.click(screen.getByRole("button", { name: "Purchase orders" }));
+  const service = setup("manager", "orders");
   expect(await screen.findByText("No matching records.")).toBeTruthy();
   fireEvent.click(screen.getByRole("button", { name: "Create purchase order" }));
   const change = (name: string, value: string) =>
     fireEvent.change(screen.getByLabelText(name), { target: { value } });
-  change("Supplier ID", "synthetic-supplier");
-  change("Product ID", "synthetic-product");
+  await screen.findByText("Synthetic supplier");
+  await screen.findByText("Synthetic product");
+  change("Supplier", "synthetic-supplier");
+  change("Product", "synthetic-product");
   change("Ordered quantity", "2.125");
   change("Unit cost before GST", "3.10");
   fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
@@ -91,7 +96,7 @@ it("F06 manager creates a draft with a branch and exact decimal strings", async 
 
 it("F19 restores active search and sort filters when returning from product details", async () => {
   const service = setup("manager");
-  await screen.findByRole("button", { name: "Details for Synthetic product" });
+  await screen.findByRole("button", { name: "Details · Synthetic product" });
   fireEvent.change(screen.getByRole("searchbox", { name: "Search" }), {
     target: { value: "Synthetic product" },
   });
@@ -104,14 +109,14 @@ it("F19 restores active search and sort filters when returning from product deta
       expect.anything(),
     ),
   );
-  fireEvent.click(screen.getByRole("button", { name: "Details for Synthetic product" }));
+  fireEvent.click(screen.getByRole("button", { name: "Details · Synthetic product" }));
   fireEvent.click(await screen.findByRole("button", { name: "Back to list" }));
   expect(screen.getByRole<HTMLInputElement>("searchbox", { name: "Search" }).value).toBe(
     "Synthetic product",
   );
   expect(screen.getByLabelText<HTMLSelectElement>("Sort").value).toBe("desc");
   expect(screen.getByLabelText<HTMLSelectElement>("Status or type").value).toBe("true");
-  await screen.findByRole("button", { name: "Details for Synthetic product" });
+  await screen.findByRole("button", { name: "Details · Synthetic product" });
 });
 
 it("F06/F09 submits two batches in one receipt and reuses the request on retry", () => {
@@ -127,7 +132,7 @@ it("F06/F09 submits two batches in one receipt and reuses the request on retry",
       command={send}
     />,
   );
-  fireEvent.click(screen.getByRole("button", { name: "Receive batches" }));
+  fireEvent.click(screen.getByRole("button", { name: "Receive stock" }));
   fireEvent.click(screen.getByRole("button", { name: "Add batch" }));
   for (const [batch, quantity, expiry] of [
     ["1", "0.125", "2099-01-01"],

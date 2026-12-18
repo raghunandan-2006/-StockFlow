@@ -1,3 +1,4 @@
+import { useLanguage } from "../language";
 import { useId, useRef } from "react";
 
 // F06/F22. Native modal isolation and Escape. The first action is always safe.
@@ -12,6 +13,7 @@ export function ConfirmOrder({
   disabled: boolean;
   confirm: () => void;
 }) {
+  const { t } = useLanguage();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -19,26 +21,28 @@ export function ConfirmOrder({
     <>
       <button
         ref={trigger}
+        className={label === "Cancel remaining" ? "danger" : ""}
         disabled={disabled}
         aria-haspopup="dialog"
         onClick={() => dialog.current?.showModal()}
       >
-        {label}
+        {t(label)}
       </button>
       <dialog ref={dialog} aria-labelledby={id} onClose={() => trigger.current?.focus()}>
-        <h3 id={id}>{question}</h3>
+        <h3 id={id}>{t(question)}</h3>
         <div className="actions">
           <button className="quiet" onClick={() => dialog.current?.close()}>
-            Go back
+            {t("Go back")}
           </button>
           <button
+            className={label === "Cancel remaining" ? "danger" : ""}
             disabled={disabled}
             onClick={() => {
               dialog.current?.close();
               confirm();
             }}
           >
-            {label}
+            {t(label)}
           </button>
         </div>
       </dialog>

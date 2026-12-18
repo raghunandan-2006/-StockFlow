@@ -75,7 +75,7 @@ export function identity(db: PrismaClient, rid: string, ip: string, raw: string)
       return fresh;
     },
     async directory(query: unknown) {
-      await current("employees.manage");
+      await current("cashiers.manage");
       const { q = "", after = null } = fields(query, ["q", "after"]);
       const term = string(q, 80).trim();
       check(after === null || uuid(string(after)));
@@ -87,9 +87,16 @@ export function identity(db: PrismaClient, rid: string, ip: string, raw: string)
       return { employees: rows.slice(0, 50), after: rows.length > 50 ? rows[49]!.id : null };
     },
     async save(body: unknown, id: string | null) {
-      await current("employees.manage");
+      const actor = await current("cashiers.manage");
       check(id === null || uuid(id));
       const { name, login, role, sites, active } = employee(body, id === null);
+      if (actor.role === "manager")
+        check(
+          role === "cashier" &&
+            sites.every((site) => actor.branches.some((b) => b.id === site)),
+          "forbidden",
+          403,
+        );
       const code = id === null ? token() : null;
       result(
         await call<string>(sql`identity_api.save_employee(${session},${id}::uuid,${login},${name},
@@ -98,7 +105,7 @@ export function identity(db: PrismaClient, rid: string, ip: string, raw: string)
       return code ? { code } : {};
     },
     async password(body: unknown, id: string | null) {
-      const me = await current(id === null ? "password.self" : "employees.manage");
+      const me = await current(id === null ? "password.self" : "cashiers.manage");
       check(id === null || uuid(id));
       const data = fields(
         body,

@@ -1,67 +1,80 @@
+import { Portals, route } from "./identity/Portals";
 import { Connection } from "./components/Connection";
 import { Access } from "./identity/Access";
-
+import { Icon, PublicHeader } from "./components/Brand";
+import { Languages, useLanguage } from "./language";
+import { Shop } from "./components/Shop";
 export function App() {
+  return (
+    <Languages>
+      <Root />
+    </Languages>
+  );
+}
+function Root() {
+  const { t, lang } = useLanguage();
+  const portal = route(location.pathname);
   const staff = new URLSearchParams(location.search).has("staff");
   return (
-    <div className="frame mx-auto">
-      <a className="skip" tabIndex={0} href="#content">
-        Skip to content
+    <div className="frame">
+      <a tabIndex={0} className="skip" href="#content">
+        {t("Skip to content")}
       </a>
-      <header>
-        <a className="brand" tabIndex={0} href="./" aria-label="StockFlow home">
-          <span className="mark" aria-hidden="true">
-            <i />
-            <i />
-            <i />
-          </span>
-          StockFlow
-        </a>
-        <div className="entry">
-          <span className="workspace">{__WORKSPACE_NAME__}</span>
-          {!staff && (
-            <a tabIndex={0} href="?staff">
-              Staff sign in
-            </a>
-          )}
-        </div>
-      </header>
-      {staff ? (
-        <Access />
+      {location.pathname === "/staff" ? (
+        <Portals />
+      ) : staff || portal ? (
+        <Access portal={portal} />
       ) : (
-        <main id="content" tabIndex={-1}>
-          <section className="hero" aria-labelledby="hero-title">
-            <div className="intro">
-              <h1 id="hero-title">
-                Inventory
-                <br />
-                <em>workspace.</em>
-              </h1>
-              <p>
-                StockFlow brings receiving, stock movement and demand planning into one retail
-                workspace.
-              </p>
-            </div>
-            <div className="art" aria-hidden="true">
-              <div className="crate back">
-                <i />
-                <i />
-                <i />
+        <div className="landing">
+          <PublicHeader landing />
+          <main id="content" tabIndex={-1}>
+            <section className="hero">
+              <div>
+                <p className="eyebrow">{t("For Indian supermarkets")}</p>
+                <h1>
+                  {t("From shelf")} <em>{t("to checkout.")}</em>
+                </h1>
+                <p>
+                  {t(
+                    "Bill customers, track stock and check daily gross profit in one place. Built for shop owners and their teams.",
+                  )}
+                </p>
+                <a tabIndex={0} className="cta" href={"/staff?lang=" + lang}>
+                  {t("Open staff sign in")} <Icon name="Arrow" />
+                </a>
               </div>
-              <div className="crate front">
-                <i />
-                <i />
-                <i />
-              </div>
-              <div className="barcode" />
-            </div>
-          </section>
-          <Connection />
-        </main>
+              <Shop />
+            </section>
+            <section className="features">
+              {(
+                [
+                  [
+                    "New bill",
+                    "Billing",
+                    "Weigh goods or sell by the pack. Review GST before completing each bill.",
+                  ],
+                  ["Products", "Stock", "Check availability, low stock and batch expiry."],
+                  [
+                    "Purchases",
+                    "Purchases",
+                    "Order from suppliers and track partial deliveries.",
+                  ],
+                  ["Reports", "Reports", "Compare sales, refunds and gross profit by branch."],
+                ] as const
+              ).map(([icon, title, body]) => (
+                <article key={title}>
+                  <Icon name={icon} />
+                  <h2>{t(title)}</h2>
+                  <p>{t(body)}</p>
+                </article>
+              ))}
+            </section>
+          </main>
+          <footer>
+            <Connection />
+          </footer>
+        </div>
       )}
-      <footer>
-        StockFlow <span>Retail inventory systems</span>
-      </footer>
     </div>
   );
 }

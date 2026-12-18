@@ -1,4 +1,72 @@
-# StockFlow handoff · Phase 8G core release review
+# Phase 8I-C · D51 · F01–F22 · 18 December 2026
+
+**D51 · Local core accepted. Final commit review gate.** On 18 December 2026 the user confirmed all three role-specific workspaces and a successful final interactive billing test. The target is a zero-cost synthetic portfolio demonstration. Commercial production and external deployment remain blocked. [Open the supermarket](http://localhost:5183/staff) · [Operating guide](RETAIL_REFINEMENT.md) · [44 local screenshots](../tmp/refinement/retail/index.html) · [Acceptance and integrity review](PROGRESS.md#phase-8i-c-local-acceptance-and-commit-review). Keep the 461-case baseline, refinement evidence, original schema 14 demo, retail-only schema 15 and all migrations 1–15. Phase 9D remains deferred and automated ML is disabled. No commit or push until authorized.
+
+### Earlier checkpoints
+
+D51 recovery checkpoint. Reused the completed retail installation. Verified the persistent schema 15 marker, six active accounts, 15 operating dates and 750 bills. Restart and all six authorization checks passed. Checking the staff chooser and direct role URLs.
+
+D51 disposable PASS. Confirmed restoration and reconciled 15 days, weekly comparisons, 750 bills and four payment categories. Proceeding to the approved separate retail cluster.
+
+D51 build checkpoint. Dated PG17 posting and clock restoration exercised. Fixed checkout test timing and added the missing 30-day owner overview. Await full reconciliation before persistent creation.
+
+User approved the three D51 refinements separately. Disposable verification required before persistent creation.
+
+**Previous refinement checkpoint · F01–F16/F19/F21/F22.** [Review and decisions](RETAIL_REFINEMENT.md) · [39 new captures](../tmp/refinement/review/index.html). Schema 14 disposable review passed in three engines. 750 bills, 31 refunds, all 150 tiles and eight manager queues verified. Still a single posting date. Local site smoke passed. The launcher refuses an unverified installation. Awaiting explicit decisions on the isolated fixture clock, demo-only migration 15 and separate persistent database and staff. No change to the original demo. Keep 461 cases, D50 and all release gates. Human acceptance remains open.
+
+Refinement inspection · 106 paths retained. 461 cases accounted for at schema 14. Checkout, payment and refund reject UPI. Investigating isolated synthetic dates and separate launch. Original demo untouched.
+
+**Earlier final local review.** [Retail assessment](RETAIL_ACCEPTANCE.md) · [Gallery](../tmp/8ic/index.html) · [Checks and complete inventory](PROGRESS.md#phase-8i-c-final-review) · [Startup](LOCAL.md#everyday-use). PASS for local simulation. 15 logical days, 750 bills, 41 requests, 31 refunds and 30 orders on isolated PG17.12. 384 fresh cases plus 77 historical. Final evidence includes 39 gallery images, a clean offline source scan and the [106-path inventory](PROGRESS.md#complete-inventory-at-local-review). Human acceptance pending. Production blocked. Existing demo remains untouched and stopped. Separate approval required for persistent setup. Keep D41–D50, Phase 9D deferral, schema 14 and every release gate.
+
+Verification checkpoint. All three populated workspaces exercised. 750 bills and 31 refunds reconciled. Axe identified tile names that included unrelated metadata. Separated the button from its description. Chrome core subsequently passed all 41 states.
+
+Browser checkpoint. Day 14 insufficient produce rejected correctly. Added carrots to the day 5 supplier receipt. Reached 749 API bills. Original Chrome role screenshots captured. Checking browser sale and independent reconciliation.
+
+Implementation checkpoint. Synthetic API workload and category shelf in progress. First day-six dashboard returned 503. Retesting with fixture statistics refreshed, unchanged limits.
+
+Inspection checkpoint. 96 paths at 4767a15, 14 migrations, 459 cases per prior evidence and both frozen hashes matched. Docker Desktop started after explicit approval. No persistent service running or accessed. Disposable testing only.
+
+# Historical StockFlow · Phase 8I-B · local acceptance
+
+**Stop at user acceptance review.** 16 December 2026 · F01–F22 · D49. [Demo and sign-in instructions](LOCAL.md#interactive-review) · [Permissions](REQUIREMENTS.md#permission-matrix) · [Checks, failures and 92-file inventory](PROGRESS.md#phase-8i-b-workspace-review) · [Browser evidence](BROWSER_COMPATIBILITY.md#phase-8i-b).
+
+## Phase 8I-B navigation repair
+
+16 December 2026 · F01/F02/F07/F08/F15/F22 · **Interactive acceptance failed.** Local engineering verification is separate from a user pass. Keep schema 14, all 92 earlier paths, the persistent volume, accounts and prior evidence. No account setup or reset.
+
+- Reproduction checkpoint. Chrome on the live development modules reproduced the blank owner dashboard with server-confirmed disposable sessions before changing the app. Smoke and the running development server shared an optimizer directory. Lazy charts and the renderer loaded different React modules.
+- Repair checkpoint. Separated optimizer directories, verified a stable live cache across smoke runs and added real-session development browser coverage. Review [workspace selection](http://127.0.0.1:5173/staff) after a reload. A valid session opens its own role. If another role was selected, **Switch account** signs out before showing the requested login.
+- Verification checkpoint. [Repair evidence](PROGRESS.md#phase-8i-b-navigation-repair) and [84 screenshots](../tmp/8ib-navigation/index.html). Chrome, Firefox and WebKit passed all roles against live frontend modules and isolated local authentication. Direct VS Code inspection was blocked. Preserved 452 existing cases and added seven. 382 passed freshly and 77 remain historical. Retain all release gates.
+
+The existing loopback demo is running on schema 14. [Owner](http://127.0.0.1:5173/owner/login) demo.owner · [Manager](http://127.0.0.1:5173/manager/login) demo.manager · [Cashier](http://127.0.0.1:5173/cashier/login) demo.cashier. No setup or reset needed. Use separate profiles or sign out between roles. Leave demo.till inactive and preserve the volume. Open `D:\StockFlow\tmp\8ib\index.html` locally for 82 screenshots.
+
+Earlier checkpoint · 375 fresh passes plus 77 historical account for 452 distinct cases including all 440 previous cases. All three engines passed 41 states each. Zoom, build, type checks, lint, formatting, smoke and redacted offline scan passed. Review contrast, accessibility, language, physical devices and print output with people before acceptance. Preserve D41–D49, all release gates and disabled AI and ML. Phase 9D remains blocked. No commit, push, 8H or Project 2.
+
+## Phase 8I-B checkpoints
+
+Recovery checkpoint · 60 paths retained from Phase 8I at 4767a15. Dedicated demo on schema 13 has demo.owner and inactive demo.till. D49 authorizes manager delegation, migration 14 after disposable checks and creation of two missing accounts only. Stop for local acceptance.
+
+Implementation checkpoint · Role workspaces and private creation finished. Both new logins verified on the existing local API. Disposable migration tests caught superseded permission expectations and the upgrade helper’s migration 12 limit. Retesting before local migration.
+
+Database checkpoint · 102 disposable PostgreSQL cases passed. Migration 14 applied to the approved local database. Four accounts retained, five sales, one refund, thirteen movements and two orders before and after. Both services restarted.
+
+Verification checkpoint · Fresh unit, PostgreSQL and browser tests cover the role flows. Inspected the Telugu mobile screenshot and repaired payment button wrapping. Final cross-engine verification and redacted scan in progress.
+
+## Historical Phase 8I retail review
+
+**Stop at local Phase 8I engineering and interactive acceptance review.** [Review, failures and 60-file inventory](PROGRESS.md#phase-8i-local-retail-review) · [Walkthrough](LOCAL.md#interactive-review) · [Browsers](BROWSER_COMPATIBILITY.md#phase-8i). The synthetic demo is already running at [Staff sign in](http://127.0.0.1:5173/?staff). Use the existing private login. No setup or reset. Open `tmp/8i/index.html` for screenshots.
+
+Final checkpoint · 363 fresh passes and 77 historical passes account for 440 cases including all 433 baseline cases. Three browser engines and Chromium zoom passed locally. Keep human language, device, contrast, assistive and user acceptance reviews open. All release gates, D41–D48, schema 13, disabled AI and ML and the Phase 9D block remain. No commit, push, deployment, 8H or Project 2.
+
+16 December 2026 · F01–F22 · D48 inspection from clean main 4767a15. User authorized the local redesign and gate updates. Use disposable verification, preserve the existing demo and stop for user acceptance. All other gates remain in force.
+
+Audit checkpoint · Baseline Chromium core passed on the synthetic verifier. Screens in ignored tmp/8i/before. Owner starts in staff administration, mobile navigation pushes work down and catalog forms expose identifiers.
+
+Implementation checkpoint · Shell, overview, billing, stock, lookups, staff and activity screens connected to existing contracts. Localized copy and browser regression in progress. First test pass caught obsolete navigation assumptions and a dialog API gap in jsdom.
+
+Verification checkpoint · 61 frontend, 204 backend and 98 core PostgreSQL tests passed. Both frozen SHA-256 checks matched. Chromium passed the first translated screens after landmark and receipt focus fixes. WebKit exposed storefront SVG overflow and skip-link focus. Final verification pending.
+
+## Historical Phase 8G core release review
 
 **16 December 2026 · Stop at the final local Phase 8G review.** [Windows guide](LOCAL.md) · [Verification and complete inventory](PROGRESS.md#phase-8g-final-local-review) · [₹0 recommendation](HOSTING.md). The persistent loopback demo is provisioned. Sign in as `demo.owner` at [Staff sign in](http://127.0.0.1:5173/?staff) using the password chosen privately. Use `.\scripts\start-stockflow.ps1 -Open` and `.\scripts\stop-stockflow.ps1`. Preserve stockflow-local-data and the protected Windows profile state. Never rerun the ordinary seed here.
 

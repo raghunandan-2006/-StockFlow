@@ -43,7 +43,7 @@ it("F02/F22 cashier navigation omits analytics", async () => {
   mock({ csrf: "synthetic" }, { ...manager, role: "cashier" });
   render(<Access />);
   await screen.findByText(manager.name);
-  expect(screen.queryByRole("button", { name: "Business dashboard" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Reports" })).toBeNull();
 });
 
 it("F15/F22 shows an empty state and sends explicit inclusive custom filters", async () => {
@@ -74,7 +74,7 @@ it("F15/F22 shows an empty state and sends explicit inclusive custom filters", a
   );
   render(<Analytics me={manager} />);
   await screen.findByText("No sales or returns in the selected period.");
-  fireEvent.click(screen.getByRole("button", { name: /^Sales$/ }));
+  fireEvent.click(screen.getByRole("button", { name: /^Sales report$/ }));
   expect(await screen.findByRole("table", { name: "Period comparison" })).toBeTruthy();
   expect(screen.getByRole("columnheader", { name: "Gross profit" })).toBeTruthy();
   fireEvent.change(screen.getByLabelText("Period"), { target: { value: "custom" } });

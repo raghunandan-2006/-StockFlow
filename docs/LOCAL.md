@@ -2,6 +2,8 @@
 
 F01–F16/F19–F22 · Local demonstration with invented data only. The database persists between sessions. Keep the machine private and the servers on loopback. No cloud account, hosting bill, worker or AI provider is needed.
 
+For the separate schema 15 supermarket, use the [retail sign-in, private password and switching guide](RETAIL_REFINEMENT.md). The commands below manage the original schema 14 demonstration.
+
 ## First run
 
 Open PowerShell in `D:\StockFlow` under your regular Windows account. Start Docker Desktop in Linux container mode. Use Git, Node 26.15.0, npm 12.0.1, the installed workspace dependencies and the [pinned PostgreSQL 17 Alpine image](../backend/scripts/recovery-cluster.mjs). The setup uses local images only. For a fresh checkout with authorized downloads, install the locked workspaces with `npm.cmd ci --engine-strict --strict-peer-deps --ignore-scripts` and obtain the exact pinned image first. Prisma client generation runs if missing.
@@ -10,7 +12,7 @@ Open PowerShell in `D:\StockFlow` under your regular Windows account. Start Dock
 .\scripts\setup-stockflow-local.ps1
 ```
 
-1. Setup checks the dedicated container and volume, prepares schema 13, applies the existing grants and checks the runtime login. It creates **Synthetic Market** and **Synthetic Central** before adding any staff. An unmarked, nonempty database or unexpected container requires review. Never run the ordinary Phase 2 seed against this database.
+1. Setup checks the dedicated container and volume, prepares schema 14, applies the existing grants and checks the runtime login. It creates **Synthetic Market** and **Synthetic Central** before adding any staff. An unmarked, nonempty database or unexpected container requires review. Never run the ordinary Phase 2 seed against this database.
 2. Enter and confirm a private passphrase for **demo.owner** in the masked prompt. Use `.\scripts\setup-stockflow-local.ps1 -Window` for a masked Windows dialog instead of console input. Use 15–128 characters, at least five distinct characters and at least ten after trimming. Avoid common passwords and the login. Enter it only at that prompt and at sign-in. Keep it in your own password manager. Do not include it in a command, transcript or chat.
 3. Setup pipes the passphrase to the existing one-time operator, signs in through a temporary loopback API and posts the demo. It then starts the everyday services. Open [Staff sign in](http://127.0.0.1:5173/?staff). Use the login above and select Synthetic Central if prompted. Setup with `-PrepareOnly` stops before password entry and service startup. Rerun normally to continue.
 
@@ -32,11 +34,42 @@ Sign out and finish any writes before stopping. Start again with the same comman
 
 Shutdown checks the recorded process ID, start time, Node path and launch token before terminating each development process. It stops only the matching database container. Never remove the volume or the protected state folder. Local persistence does not provide a backup.
 
-## Five-minute walkthrough
+## Interactive review
 
-- In **Catalog and supply**, search for OATS and RICE. Review two suppliers, their offers, two received orders and four batches. For a new order, use an offered product, submit the draft, then receive a unique lot with a future expiry for fresh goods.
-- In **Sales and inventory**, sell a pack or a fractional kilogram, verify stock and find the receipt. Review the existing approved refund. The demonstration uses a temporary cashier with a random in-memory credential, then deactivates it. Invite your own manager and cashier with **Invite employee** and share each one-time code privately. Use separate accounts for a return request and a manager or owner decision. See [employee access](IDENTITY.md).
-- Check low milk stock and the fresh-food expiry window. The batches age with the business calendar. Review today's revenue, costs and refund in **Business dashboard**, filter and export CSV, then inspect owner audit history. Use the setup date if the demo has aged. No forecast should appear.
+Phase 8I-C · F01–F22. [Retail review](RETAIL_ACCEPTANCE.md) · [39 local captures](../tmp/8ic/index.html). The large assortment lives only in a disposable verifier. Start the original demo with the everyday command above. Open it at [Choose a workspace](http://127.0.0.1:5173/staff) or [universal sign-in](http://127.0.0.1:5173/?staff). The previous local gallery is `tmp/8ib/index.html`. All transactions persist here. Use only synthetic data and run repeatable tests in the disposable verifier.
+
+| Sign in | Active login at Synthetic Central | Workspace |
+|---|---|---|
+| [Business owner](http://127.0.0.1:5173/owner/login) | demo.owner | /owner |
+| [Store manager](http://127.0.0.1:5173/manager/login) | demo.manager | /manager |
+| [Cashier](http://127.0.0.1:5173/cashier/login) | demo.cashier | /cashier |
+
+Use the unchanged owner password and the two distinct passwords chosen privately. Setup is complete here. Never put credentials or codes in chat, logs, commands or screenshots. For a separately authorized fresh synthetic installation, `scripts\add-demo-staff.ps1` prompts privately for the existing owner password and two new passphrases. It creates only missing demo logins through owner invitations and single-use redemption. It cannot reset existing accounts. Follow the first-run passphrase rules.
+
+- Choose English, తెలుగు or हिन्दी. Sign out before changing users or use separate browser profiles. The server returns one role per login. The workspace checks the current session before showing a login form. An existing session takes precedence over the portal. If you chose a different role, **Switch account** signs out and opens that role’s sign-in form. A failed session check offers **Retry**. A page loading failure offers **Reload workspace**. Check recent activity before repeating a transaction. Select the working branch in the top bar. Use the menu on small screens and the account initials for password changes or sign-out. Finish transactions before changing screens or branches.
+- **Business overview** opens for owners. Check today, then switch to this month if the demo has aged. A dash means unavailable. Stock is current and the chart and top products cover seven days on Today, otherwise the selected period. Recorded payments, refunds, lowest gross sales among sold products and gross margin follow the selected period. Use the dropdown beside payments for all assigned branches. Other combines UPI with other recorded methods. Gross profit excludes operating expenses. **Reports** has detailed filters, table alternatives and CSV exports.
+- **Store overview** opens for managers. Use **Check damaged stock** for quarantined products, including holds for other reasons. Open stock alerts, receive submitted or partly delivered orders, check drafts, review return lines and see recent stock activity. A plus after a count indicates more records beyond the first page. Refresh to update the queues. The manager workspace omits financial reports. The existing API still supports manager analytics for authorized branches.
+- **New bill** opens directly for cashiers. Choose **All products** or a category, then type part of a name, brand in the name, or product code. Select **Exact barcode** for a full match and press Enter. **Clear filters** restores the shelf. Category labels use the product description’s leading bracketed name when supplied, otherwise a sample product followed by an ellipsis. Grouping always uses catalog category membership. Add a pack or enter kilograms with up to three decimals. Review server prices and GST. Record payment only after receiving it separately. If confirmation is interrupted, retry unchanged. If you leave, check **Sales history** before billing again. **Print receipt** uses the browser print dialog. No GST invoice certification, payment processing or scanner hardware support is claimed.
+- In **Sales** or **Sales history**, open a bill and request an eligible return. A different owner or manager must inspect and approve the return. Verify the full reference before acting.
+- **Products** includes categories, GST codes and CSV. Select a product for availability. **Stock** shows available, expired and quarantined quantities. Use **Low stock & expiry**, **Correct stock**, **Stock counts** and **Stock history**. Alerts may include catalog products without a recorded lot or branch policy.
+- **Purchases** includes suppliers, supplier products, batches and orders. Link products to a supplier before ordering. Choose a submitted order under **Awaiting delivery** or use **Partly received**. Check quantities and expiry before posting. Approval does not contact the supplier.
+- **Staff & Access** groups owners, managers and cashiers for the owner. Managers can manage only fully covered cashiers. The directory covers all authorized branches. Choose **Add staff** or **Add cashier**, enter a name and login, confirm the permitted role and branches, then create the invitation. Verify the person and privately give them the login and code. They select **Use an invite or reset code** and choose their own password within 15 minutes. Reset requires your own password and immediately retires the other person's password and sessions. Use **Edit** and **Active account** to change status. See [boundaries](IDENTITY.md#delegated-access-under-d49). Keep demo.till inactive. **Activity history** remains owner-only. AI and automatic forecasts stay off.
+
+### Review checklist
+
+Check language and legibility with the staff who will use each screen, including long names, weighted items, GST and return instructions. Try keyboard-only use, screen reader announcements, a real phone and high zoom. Review errors, approval boundaries, the reference details and the recorded totals against the bills. Report any confusing step before accepting the redesign. Do not share passwords, codes or real customer data.
+
+## Disposable Phase 8I-C simulation
+
+From the workspace root with Docker Desktop running, installed dependencies, the cached pinned PG17 image and the existing temp/quality browser tools, run the following. No persistent login is required.
+
+```powershell
+npm.cmd run build
+node backend/scripts/verify-db.mjs --supermarket
+node tests/supermarket/gallery.mjs
+```
+
+Open [the gallery](../tmp/8ic/index.html). The harness uses a new, marked tmpfs database on a random loopback port and releases it when finished. Only aggregate evidence, synthetic task measurements and screenshots are written under tmp/8ic. A rerun refreshes those outputs. The historical before captures used the saved original build in tmp/8ic/before-build and the separate `--supermarket --before` invocation. Preserve that build to repeat the comparison. `--supermarket --api-only` omits the final browser bill and return. Never pass the persistent demo URL or run the standard seed on the demo.
 
 ## Troubleshooting and credentials
 

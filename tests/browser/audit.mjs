@@ -6,7 +6,7 @@ export async function audit(ctx) {
   console.log("STEP F02/F21 owner audit history");
   const { f } = ctx;
   const manager = await ctx.login("manager");
-  assert.equal(await button(manager, "Audit history").count(), 0);
+  assert.equal(await button(manager, "Activity history").count(), 0);
   assert.equal(
     await manager.evaluate(async () => (await fetch("/api/v1/audit-history")).status),
     403,
@@ -37,10 +37,11 @@ export async function audit(ctx) {
     },
     { times: 1 },
   );
-  await button(p, "Audit history").press("Enter");
+  await button(p, "Open menu").press("Enter");
+  await button(p, "Activity history").press("Enter");
   await p.locator(".audit h1").waitFor();
   await see(p, "Loading audit events");
-  assert.equal(await p.evaluate(() => document.activeElement.textContent), "Audit history");
+  assert.equal(await p.evaluate(() => document.activeElement.textContent), "Activity history");
   release();
   await see(p, "Page 1");
   await see(p, "Asia/Kolkata");
@@ -79,14 +80,14 @@ export async function audit(ctx) {
   }))
     assert.equal(url.searchParams.get(key), val);
   await see(p, "Page 1");
-  const first = await events.first().innerText();
+  const first = await events.first().textContent();
   await press(p, "Next page");
   await see(p, "Page 2");
   assert.equal(await p.evaluate(() => document.activeElement.getAttribute("role")), "status");
-  assert.ok(!(await events.allInnerTexts()).includes(first));
+  assert.ok(!(await events.allTextContents()).includes(first));
   await press(p, "Previous page");
   await see(p, "Page 1");
-  assert.equal(await events.first().innerText(), first);
+  assert.equal(await events.first().textContent(), first);
   await p.fill("[name=from]", "2001-01-01");
   await p.fill("[name=to]", "2001-01-01");
   assert.equal(await p.inputValue("[name=from]"), "2001-01-01");

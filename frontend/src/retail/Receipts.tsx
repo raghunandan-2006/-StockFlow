@@ -1,3 +1,6 @@
+import { methodLabel } from "../payments";
+import { useLanguage } from "../language";
+import { amount, reference, when } from "../components/format";
 import { useState } from "react";
 import { Line, Totals, type Price, type Summary } from "./Checkout";
 import { Records, usePost, useRead, type Context, type Page } from "./client";
@@ -43,19 +46,20 @@ type Return = {
 };
 
 export function Sales({ ctx, open }: { ctx: Context; open: (id: string) => void }) {
+  const { t } = useLanguage();
   return (
     <Records<Receipt>
       ctx={ctx}
       kind="sales"
-      label="Receipt ID, product or SKU"
+      label="Bill reference, product or product code"
       filters={
         <>
           <label>
-            From
+            {t("From")}
             <input type="date" name="from" />
           </label>
           <label>
-            Through
+            {t("Through")}
             <input type="date" name="to" />
           </label>
         </>
@@ -64,12 +68,14 @@ export function Sales({ ctx, open }: { ctx: Context; open: (id: string) => void 
         <div className="spread">
           <div>
             <strong>
-              {s.currency} {s.total} · {new Date(s.created_at).toLocaleString()}
+              {amount(s.total, s.currency)} · {when(s.created_at)}
             </strong>
-            <p>{s.id}</p>
+            <p>
+              {reference(s.id)} · {t(methodLabel(s.method ?? "No payment recorded"))}
+            </p>
           </div>
           <button className="quiet" onClick={() => open(s.id)}>
-            View receipt
+            {t("View bill")}
           </button>
         </div>
       )}
@@ -81,11 +87,14 @@ export function Detail({
   ctx,
   id,
   requested,
+  shop,
 }: {
+  shop?: string;
   ctx: Context;
   id: string;
   requested: () => void;
 }) {
+  const { t } = useLanguage();
   const { data, notice } = useRead<Page<Receipt>>(ctx, "sales?id=" + id);
   const s = data?.items[0];
   const post = usePost(ctx);
@@ -93,19 +102,29 @@ export function Detail({
   if (!s) return notice ?? <p role="status">Receipt unavailable.</p>;
   return (
     <div className="paper">
+      <button className="quiet" onClick={() => window.print()}>
+        {t("Print receipt")}
+      </button>
+      <strong className="print-shop">{shop}</strong>
       <h2 tabIndex={-1} ref={focusReceipt}>
-        Receipt
+        {t("Receipt")}
       </h2>
-      <p>{id}</p>
+      <p>{reference(id)}</p>
       <p>
-        {new Date(s.created_at).toLocaleString()} · {s.method ?? "No payment recorded"}
+        {when(s.created_at)} · {t(methodLabel(s.method ?? "No payment recorded"))}
       </p>
-      <p>Seller {s.actor_id}</p>
+      <details>
+        <summary>{t("Reference details")}</summary>
+        {id}
+        <p>Seller {s.actor_id}</p>
+      </details>
       <ul>
         {s.lines.map((l) => (
           <li key={l.id}>
-            <Line line={l} />
-            <p>Discount {l.discount}</p>
+            <Line line={l} currency={s.currency} />
+            <p>
+              {t("Discount")} {amount(l.discount, s.currency)}
+            </p>
             {l.batches?.map((b) => (
               <small key={b.id}>
                 {b.lot_code} · {b.quantity} {l.unit}{" "}
@@ -115,13 +134,14 @@ export function Detail({
         ))}
       </ul>
       <Totals value={s} />
+      <p className="print-shop">{t("Sales receipt · Not a GST tax invoice")}</p>
       {!s.eligible ? (
         <p>Outside the return window or a legacy receipt. Refer to an owner for review.</p>
       ) : !s.lines.some((l) => /[1-9]/.test(l.remaining)) ? (
         <p>All units have been returned or are awaiting review.</p>
       ) : (
         <details>
-          <summary>Request a return</summary>
+          <summary>{t("Request a return")}</summary>
           <p>
             Within 30 local calendar days at this branch. A different owner or manager must
             review each line.
@@ -149,7 +169,7 @@ export function Detail({
                 )
               }
             >
-              Select all remaining units
+              {t("Select all remaining units")}
             </button>
             {s.lines.map((l) => (
               <label key={l.id}>
@@ -166,11 +186,11 @@ export function Detail({
               </label>
             ))}
             <label>
-              Return reason
+              {t("Return reason")}
               <input name="reason" required maxLength={300} />
             </label>
             <button disabled={ctx.busy || !Object.values(selected).some(Boolean)}>
-              Submit return request
+              {t("Submit return request")}
             </button>
           </form>
         </details>
@@ -180,16 +200,21 @@ export function Detail({
 }
 
 function focusReceipt(node: HTMLHeadingElement | null) {
-  if (node && document.activeElement === document.body) node.focus();
+  if (
+    node &&
+    (document.activeElement === document.body || document.activeElement?.matches(".retail h1"))
+  )
+    node.focus();
 }
 
 function Review({ ctx, row }: { ctx: Context; row: Return }) {
+  const { t } = useLanguage();
   const post = usePost(ctx);
   const batches = row.batches ?? [];
   const [parts, setParts] = useState([0]);
   return (
     <details>
-      <summary>Inspect and decide</summary>
+      <summary>{t("Inspect and decide")}</summary>
       <p>
         Match the original batch. Only inspected sellable goods can re-enter stock. All other
         goods go to quarantine.
@@ -247,7 +272,9 @@ function Review({ ctx, row }: { ctx: Context; row: Return }) {
               <select required name={"inspection" + i} defaultValue="">
                 <option value="">Choose condition</option>
                 {["sellable", "damaged", "expired", "uncertain"].map((x) => (
-                  <option key={x}>{x}</option>
+                  <option key={x} value={x}>
+                    {t(x)}
+                  </option>
                 ))}
               </select>
             </label>
@@ -271,16 +298,16 @@ function Review({ ctx, row }: { ctx: Context; row: Return }) {
               Remove last
             </button>
           )}
-          <button disabled={ctx.busy}>Approve and record refund</button>
+          <button disabled={ctx.busy}>{t("Approve and record refund")}</button>
           <button
             type="button"
-            className="quiet"
+            className="danger"
             disabled={ctx.busy}
             onClick={() =>
               post("decisions", { return_id: row.id, decision: "reject" }, () => {})
             }
           >
-            Reject request
+            {t("Reject request")}
           </button>
         </div>
       </form>
@@ -296,19 +323,20 @@ export function Returns({
   user: string;
   open: (id: string) => void;
 }) {
+  const { t } = useLanguage();
   return (
     <Records<Return>
       ctx={ctx}
       kind="returns"
-      label="Receipt, return ID or product"
+      label="Bill reference, return reference or product"
       filters={
         <label>
-          Status
-          <select name="state">
-            <option value="">All</option>
-            <option>requested</option>
-            <option>approved</option>
-            <option>rejected</option>
+          {t("Status")}
+          <select name="state" defaultValue={ctx.filter}>
+            <option value="">{t("All")}</option>
+            <option value="requested">{t("requested")}</option>
+            <option value="approved">{t("approved")}</option>
+            <option value="rejected">{t("rejected")}</option>
           </select>
         </label>
       }
@@ -318,26 +346,33 @@ export function Returns({
             <strong>
               {row.name} · {row.quantity} {row.unit}
             </strong>
-            <span className="balance">{row.status}</span>
+            <span className="balance">{t(row.status)}</span>
           </div>
           <p>
-            {new Date(row.created_at).toLocaleString()} · {row.reason}
+            {when(row.created_at)} · {row.reason}
           </p>
-          <p>Return {row.id}</p>
+          <p>
+            {reference(row.sale_id)} · {reference(row.id)}
+          </p>
+          <details>
+            <summary>{t("Reference details")}</summary>
+            {row.id}
+          </details>
           {row.status === "requested" && (
             <p>
-              Estimated refund {row.currency} {row.estimate} · {row.method ?? "No payment due"}
-              . Final amount is recalculated on approval.
+              Estimated refund {amount(row.estimate, row.currency)} ·{" "}
+              {methodLabel(row.method ?? "No payment due")}. Final amount is recalculated on
+              approval.
             </p>
           )}
           {row.status === "approved" && (
             <strong>
-              Refund {row.currency} {row.amount ?? "0.00"} {row.method} · Net {row.net_credit}{" "}
-              · GST {row.tax_credit}
+              Refund {amount(row.amount, row.currency)} {methodLabel(row.method ?? "")} · Net{" "}
+              {row.net_credit} · GST {row.tax_credit}
             </strong>
           )}
           <button disabled={ctx.busy} className="quiet" onClick={() => open(row.sale_id)}>
-            Original receipt
+            {t("Original receipt")}
           </button>
           {row.status === "requested" &&
             ctx.manage &&

@@ -39,7 +39,7 @@ try {
                     $response = Invoke-WebRequest -UseBasicParsing -Uri ($base+$path) -TimeoutSec 3 -MaximumRedirection 0
                     if ($response.StatusCode -eq 200) { break }
                 } catch {
-                    if ([DateTime]::UtcNow -ge $deadline) { throw "Failed $base$path. Check Docker, schema 13 and runtime privileges." }
+                    if ([DateTime]::UtcNow -ge $deadline) { throw "Failed $base$path. Check Docker, schema 14 and runtime privileges." }
                     Start-Sleep -Milliseconds 500
                 }
             } while ($true)

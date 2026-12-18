@@ -1429,3 +1429,373 @@ Final verification ran Gitleaks 8.30.0 `dir --redact=100 /src` offline on a read
 - New local tooling · scripts/{setup-stockflow-local,start-stockflow,stop-stockflow}.ps1, scripts/local/{common,prompt}.ps1 and scripts/local/{database,operator,retail}.mjs.
 
 The [hosting review](HOSTING.md) used public provider and Google documentation only. No external hosting, account, spend, production change or indexing request. Keep all release gates open including clean image identity, hosted CI, F02 deployed security and TLS, private alerts, restore and PITR, rollback, sustained F08 freshness and F22 manual and assisted verification. RPO 24 hours and RTO four hours remain provisional. Both frozen SHA-256 values matched [9D resumption](PHASE-9D-RESUMPTION.md). Preserve the 50 verdicts, blocked acceptance and disabled AI and ML. Stop for engineering review.
+
+## Phase 8I local retail review
+
+16 December 2026 · F01–F22 · D48 · Main 4767a15 started clean. The user approved local redesign and verification after the interactive 8G walkthrough. Stop for user acceptance. No production or commercial acceptance. See [Windows walkthrough](LOCAL.md#interactive-review) and [browser checks](BROWSER_COMPATIBILITY.md#phase-8i).
+
+### Design audit and decisions
+
+The baseline Chromium core run used the real staff screens and a disposable synthetic PG17 business. The owner landed in employee administration. The cashier landed on account information. The 375 px owner page put nine workspace buttons above the task. The 1280 px billing example had two rows of global controls plus a second navigation group and pushed final payment below the first 900 px. Zero stock used the same green treatment as available goods. Entering catalog or supplier relationships meant finding and copying identifiers. Activity showed event codes and long identifiers on every row. A report with many metrics and a previous-period table was the main route to daily numbers. These observations and the user's feedback drove the redesign. No human task timing was collected.
+
+- **F01–F03/F21/F22** · A first-party storefront illustration and product introduction lead to the sign-in form. Password visibility resets between screens. Existing invitation, reset, CSRF, expiry, permission and code-handling contracts remain. The shell groups everyday work in a desktop rail and a native modal drawer at 900 px and below. Its account disclosure and Settings separate password and advanced tools. The authenticated business is fixed by the session. The working branch starts at the first assigned branch. Reports and activity retain independent branch filters. Employees and activity are owner-only. Cashiers have billing, sales, returns, products, stock and settings. Backend checks remain decisive.
+- **F04–F06/F09/F19/F20** · Products groups catalog, categories, GST and CSV. Purchases groups order drafts, delivery status, suppliers, supplier products, batches and history. Named paginated choices submit the original identifiers, including on edits. The catalog shows product code, category and GST when authorized, price, unit and status. Product details use the existing availability lookup. The listing has no stock-status filter or stock join. No per-row availability fan-out. Cashiers lack category and tax lookup access. For larger catalogs, load additional pages to resolve names. CSV still requires the documented identifier columns, retrievable from reference details. Purchase approval is internal. Only submitted or partly received orders accept deliveries. The Receive stock shortcut opens submitted orders. Use Partly received for a further delivery.
+- **F07–F14** · The cashier starts at New bill. Search by name, product code or exact barcode. No scanner integration claim. The working cart shows unit prices, quantity controls, warnings and a phone jump link. Review totals gets exact line amounts, GST and a revision from the server. The server rechecks availability, price, GST, eligibility, stock allocation and the request key. An ambiguous sale locks edits for an unchanged retry and prompts before staff navigation. Confirmed sales open a receipt. Cash, card and other record a payment already received. No gateway. Sales shows payment, time and short bill references. The full reference is available on the bill. The listing has no joined return status. Returns shows quantities, inspection, refund and decision state. Remaining bill quantities exclude both approved and pending units. A second reviewer is required. Stock separates available, expired and quarantined balances, alerts, corrections, counts and history. Corrections retain reasons and stale counts require recovery.
+- **F15/F16** · Owners and managers see a branch overview with today's gross sales including GST before refunds, gross profit, bills and recorded refunds. Gross profit deducts allocated goods cost from GST-exclusive revenue after returns, with cost restored only for resellable returns. Operating expenses are outside the model. A dash distinguishes unavailable totals from zero. The current sellable stock value, tracked inventory counts, pending orders, seven-day trend and recent bills have independent scopes. Alerts may cover products without a lot or policy. Trend, recent bills and summary use separate authorized reads and can observe different commits. Reports retains tables, legends, tooltips, grouping, date range and CSV. This week means Monday through today in Asia/Kolkata using the custom period contract. INR uses en-IN formatting on supplied decimal strings. No backend calculation or representation changed.
+- **F17/F18** · Settings contains the existing advanced screens. No published forecasts or worker roles in the core browser fixture. Manual purchases remain available. No provider use, evaluation, publication or remediation. D41–D47, all 15 tools, the two fixed examples, schema 13 and migrations 1–13 remain intact.
+- **F22** · Shared CSS tokens cover typography, green accents, neutral surfaces, borders, radius, spacing, shadow and focus. The rail collapses at 900 px, the bill stacks at 1100 px and small forms reflow. Buttons use primary, quiet and destructive treatments. Native controls, modal dialogs, status and alert regions, reusable icons, headings, record lists, choices and chart tables share the same UI. Important success and failure messages stay in context. No password, cart, event metadata or language preference is persisted. The language context defaults to English, carries an allowlisted language to staff sign-in and translates explicit presentation keys through a local Telugu/Hindi dictionary. Changing language preserves form state and original product and employee names, opaque identifiers and numeric values. Translations are AI-assisted. Native review is pending. Partial English remains in detailed reports, some statuses, validation and recovery guidance, inventory and approval text, CSV, account security, activity descriptions and advanced tools. Browser-native validation follows browser settings.
+
+### Simulated task review
+
+Agent-driven browser workflows on synthetic data. Steps below are actions and assertions, not measured task times. No stopwatch, human participants, scanner hardware or physical phone was used.
+
+| Task and start | Steps and observed result | Recovery, terminology and extra navigation |
+|---|---|---|
+| A · F07/F08 cashier, New bill | Search P7, add oats, edit quantity, review GST, record cash, complete sale. Verified one sale and receipt after a lost response. | Another session reduced stock. The focused error led back to the cart. Retried unchanged after a lost result. The old account detour is gone. GST remains explicit. |
+| B · F15/F16 owner, Overview | Check today before and after a sale and approved sellable return. Empty period first, then ₹10.50 sales, ₹10.50 refund and ₹0.00 gross profit. | Dashes distinguish absent data. Refresh or change the period for older data. No trip through Employees and Reports needed. |
+| C · F10 manager, Stock | Open oats alert settings, save a synthetic threshold of 20, choose Low stock & expiry, filter low and search. Found Synthetic oats. | Threshold setup prepared the fixture. Ordinarily just filter the alert list. Reset to All open for recovery. |
+| D · F06/F09 manager, Purchases | Choose supplier and product, enter exact quantity and cost, save draft, approve, receive two of three units into a dated batch. Verified one saved receipt. | Escape restored focus. Forced 503 after posting recovered via Reload saved record. Returned to order list for the keyboard test. No UUID entry. |
+| E · F04 owner, Products | Add a category, create a product with named category and GST selections, save and inspect the result. | Categories must exist first. The test also visited Suppliers for independent coverage. Bad CSV headers were rejected before a corrected import. |
+| F · F14 cashier, confirmed receipt | Request return, select remaining units, supply reason, submit. Manager inspected and approved the refund separately. | Cashier had no inspection action. Original sale and remaining quantity remain explicit. A later return starts with Sales or Find a bill to return. |
+| G · F11 manager, Stock | Choose Low stock & expiry, filter upcoming and search. Found expiring Synthetic oats. | Changing the filter reused the same screen. Expired and upcoming remain separate. |
+| H · F01/F03 owner, Employees | Invite, enter name and login, create code, dismiss, redeem in a separate context and change role. | One navigation step from Overview replaces the old default directory. Code stays out of announcements, captures and logs. Branch validation and owner reauthentication also tested. |
+
+### Verification and failure log
+
+- F01–F22 · Existing locked installation. Read handoff, relevant contracts, UI, tests, deployment restrictions and the user's supplied scope. Ordinary shell setup failed with a helper refresh error. Used approved workspace commands. An initial editing script failed on escaping and a later script failed parsing. Neither established a result. Repeated the edits and checked the tree. Baseline capture used `npm.cmd run build -w frontend`, a temporary capture hook and `node backend/scripts/verify-db.mjs --browser chromium core`. 8G source captures remain in ignored `tmp/8i/before`. Do not use the new build to regenerate historical images.
+- F01–F22 · `npm.cmd run build`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run test:smoke` and `npm.cmd run test` with VITEST_MAX_WORKERS=2. 61 frontend and 204 backend passed. Early type checks caught malformed mode and JSX edits, a missing reference import, editor syntax and a language setter type. Lint caught an unused default setter parameter. Early frontend results were 44/54 then 53/54. Corrected route selectors and synthetic response routing, guarded closed dialogs in jsdom and distinguished two New bill entry points. Final 61/61 includes seven new F01–F04/F07/F15/F16/F22 cases for role navigation, branch and active page, password visibility, localizing a named choice, safe errors, exact INR and weighted cart changes. Browser assertions for translated layouts, drawer focus, stock filters and dashboard reconciliation are supplemental.
+- F01–F22 · `node backend/scripts/verify-db.mjs --core` passed 98 isolated PostgreSQL cases including two populated upgrades. Prisma reported 13 migrations and no drift. No provisioning or transaction on the persistent database. No dependency, lockfile, backend, grant, migration, benchmark or production changes. SHA-256 by Get-FileHash matched both [frozen values](PHASE-9D-RESUMPTION.md), including all 50 outcomes.
+- **440 distinct cases** comprise 363 fresh passes and 77 historical passes. All 433 existing cases retained. Historical coverage from 8G and earlier includes 10 core HTTPS, 3 worker HTTPS, 19 planning, 6 scheduler, 6 dependent recovery and 33 Python. No new staging image or transport claim. Repeat runs, smoke, browser probes, screenshots and frozen evaluation outcomes add no cases.
+- F01/F02/F22 · Existing Vite and API listeners were already on loopback. Verified HTTP 200 at /, /?staff, /health/live and /health/ready on 127.0.0.1 port 5173. An isolated anonymous Chromium session followed Staff sign in and checked Hindi on the running application. No operator password used. No restart or bootstrap required. Existing launch scripts unchanged. Persistent authenticated review is for the user.
+- No external deployment, installation, external research, new infrastructure, AI activation, worker start, heavy load, commit or push. Retain all release gates including F02 deployed checks, F08 sustained freshness, F22 assisted review, the existing worker findings and blocked Phase 9D. No 8H or Project 2.
+- F01–F22 · Final browser assets built with `npm.cmd run build -w frontend -- --outDir ../tmp/8i/final` matched all 14 files in frontend/dist byte for byte. Ran `node backend/scripts/verify-db.mjs --browser ENGINE core D:/StockFlow/tmp/8i/final` on Chromium 158.0.8127.108, Firefox 162.0 and WebKit 27.2. Each passed 31 states at eight widths. Chromium reported zero axe violations across all 31 states, with incomplete color contrast checks on 30. Native Chromium zoom passed all 18 checks. [Coverage and limitations](BROWSER_COMPATIBILITY.md#phase-8i). Browser runs are simulated, with no human acceptance implied.
+- F01/F07/F08/F22 · Early Chromium caught a mismatched account disclosure name, brand outside a landmark and receipt focus left on the page heading. Corrected all three. WebKit caught an oversized landing SVG and lost skip-link keyboard focus. Constrained the SVG and restored explicit link tab stops. A later WebKit run reproduced the earlier stale-stock focus issue. Moved error focus to a layout effect. The final WebKit run passed with the original assertion. Firefox passed the earlier build, then timed out reaching Settings after the manager session was revoked with alert polling active. Moved the fixture to Settings before revocation so the forecast request exercises the intended boundary. Firefox passed on rerun. Chromium and WebKit used the same final application assets and passed before that test-only ordering change. Native zoom initially expected an activity record in a worker-free fixture with no such event. Seeded a synthetic branch event in the disposable verifier and reran. No weakened security assertions, longer timeouts or production changes.
+- F22 · Open `tmp/8i/index.html` locally for the screenshot gallery. Ignored `before` has 46 PNGs and `after` has 63, including landing, login, empty and populated overview, checkout, product catalog, add product, inventory, low stock, expiry, purchase draft, partial delivery, finance, employees, activity, mobile menu, Telugu overview and Hindi bill. Screens reflect different points of the workflow. No invitation handoff or populated password form was captured. The before captures are from the earlier working tree. Retain them for comparison.
+- F01–F22 · `git diff --check` passed. Rechecked the last browser test edits with local ESLint and Prettier. Offline Gitleaks `dir --redact=100 /src` on a read-only snapshot of all 310 paths from `git ls-files --cached --others --exclude-standard` with Docker network disabled reported no leaks. No new hosted or dependency scanner evidence. The master checklist was left unchanged.
+
+### Changed files for 8I
+
+60 paths relative to 4767a15, including untracked source files. Ignored local evidence and build outputs are excluded.
+
+- docs/ · `ANALYTICS.md`, `BROWSER_COMPATIBILITY.md`, `DECISIONS.md`, `DEVELOPMENT_ROADMAP.md`, `HANDOFF.md`, `LOCAL.md`, `PROGRESS.md`
+- frontend/src/ · `App.tsx`, `language.tsx`, `messages.ts`, `style.css`
+- frontend/src/analytics/ · `Analytics.tsx`, `Filters.tsx`, `Overview.tsx`, `ReportViews.tsx`, `analytics.css`
+- frontend/src/components/ · `Brand.tsx`, `Connection.tsx`, `PageHeading.tsx`, `Shop.tsx`, `format.ts`
+- frontend/src/identity/ · `Access.tsx`, `AuditHistory.tsx`, `Directory.tsx`, `Shell.tsx`, `access.css`
+- frontend/src/retail/ · `Checkout.tsx`, `Inventory.tsx`, `Receipts.tsx`, `Retail.tsx`, `client.tsx`, `retail.css`
+- frontend/src/supply/ · `CatalogEditor.tsx`, `Choices.tsx`, `ConfirmOrder.tsx`, `CsvPanel.tsx`, `Orders.tsx`, `Summary.tsx`, `Supply.tsx`, `supply.css`, `types.ts`
+- frontend/test/ · `Access.test.tsx`, `Analytics.test.tsx`, `App.test.tsx`, `Copilot.test.tsx`, `Experience.test.tsx`, `Quality.test.tsx`, `Retail.test.tsx`, `Supply.test.tsx`
+- root · `AGENTS.md`, `README.md`
+- tests/browser/ · `audit.mjs`, `contrast.mjs`, `copilot.mjs`, `lab.mjs`, `retail.mjs`, `run.mjs`, `survey.mjs`, `workflows.mjs`, `zoom.mjs`
+
+## Phase 8I-B workspace review
+
+16 December 2026 · D49 · F01–F22 · Local engineering and interactive acceptance only. Started on main at 4767a15 with 50 tracked changes and 10 untracked Phase 8I files. Retained all 60. No earlier 8I-B source changes were present. Preserved the original gallery, historical evidence and released no artifacts. The original Phase 8I ratings remain user feedback. No follow-up human score is inferred.
+
+### Implementation and authorization
+
+- F01–F03/F21/F22. [Entry and private activation](LOCAL.md#interactive-review), [actual permissions](REQUIREMENTS.md#permission-matrix), [HTTP matrix](AUTHORIZATION.md) and [database boundary](IDENTITY.md#delegated-access-under-d49). Role-specific URLs and login hints never enter the authentication body. Unknown roles are denied. A successful login routes to the single server-assigned role with a notice for a mismatched portal. The app replaces the role URL rather than recording protected panel history. Session restoration, focus and visibility check current access. A protected 401 clears the workspace. History cache restoration reloads the document. A passive page does not receive a live role-change push. Database authorization still applies to every operation.
+- F01–F03/F21. Migrations 4 and 5 independently enforced owner-only directory, save and reset. Received separate approvals for migration 14, disposable rehearsal and subsequent local application with service restart. No historical migration, grant script, extension or base table changes. Migration 14 replaces the three scoped functions and version function and adds a private predicate with PUBLIC execution revoked. It keeps owner-only visibility isolated for recovery and history. Nonempty current and proposed branch sets need full coverage. Manager updates retain the cashier role. Creation and reassignment require credentialed owner recovery coverage, as does delegated reset. No mixed membership can be created under the existing uniqueness constraint. Reauthentication, code expiry, session and code revocation, last owner and recovery owner checks, audit and business transaction serialization remain in force.
+- F04–F16/F19–F22. Owner reporting includes current tracked stock, period totals, independent seven-day sales ranking and trend, drafts, requested return lines and recent bills. Gross profit uses revenue after refunds excluding GST less cost of goods sold, before operating expenses. No net profit claim. The store dashboard uses filtered branch lists, stock history and actionable shortcuts. A plus marks a lower bound on paginated lists. Reports and alerts have different inventory coverage. Existing business-wide catalog permissions and assigned-branch manager analytics API access remain, with reports in the owner interface only. Cashiers have billing, personal sales and return history, and account settings. Billing still requires server quotation and payment recording. Browser print styles hide controls and internal reference details. No physical print test, GST invoice certification, hardware integration or payment processing.
+- F22. Added Telugu and Hindi keys for role entry, navigation, dashboard decisions, access, onboarding, password safety, quantities and receipts. Some detailed reports, stock forms, errors, administrative and advanced text remain English. Dates use Indian English. Browser-native UI depends on the device. Names and identifiers are preserved. Native speaker, real phone, contrast, assisted use and user acceptance remain open.
+
+### Checks and failures
+
+- F01–F03/F21. Sandbox setup refresh failed. Used reviewed workspace commands. A few PowerShell search patterns and a documentation replacement failed before completing and were corrected. Initial read-only checks on the marked loopback database showed schema 13, active demo.owner and inactive demo.till. With separate approval for only missing users, ran `scripts/add-demo-staff.ps1`. The first attempt stopped at passphrase validation before sign-in. Confirmed unchanged staff, added local validation and retried through masked dialogs and protected stdin. The owner invitation flow, normal redemption and individual role and branch sign-in checks passed for demo.manager and demo.cashier. Sessions ended. No codes or passwords captured. No existing password changes.
+- F01–F22. `node backend/scripts/verify-db.mjs --core` on disposable PG17 passed 102 distinct cases. The first run found the old security matrix expecting 403 on an allowed manager invite. Updated the cashier scenario to the operations matrix while preserving protected-target denials. The second stopped at a migration staging helper limited to version 12. Extended staging through 13 and verified the populated upgrade to 14 without regranting privileges. Third run passed, including replay and drift checks. Four new cases cover manager listing, invitation, edit, disable, activation, password reset, revocation and audit, full versus partial multi-branch coverage, owner, peer, self, foreign and tampered inputs, duplicate membership rejection, direct limited-login SQL denials, concurrent promotion and reassignment, and stale code rejection. Prior role tests now assert the explicitly authorized behavior.
+- F01/F02/F21. Checked the dedicated marker, migration count, untouched 1–13 and tested migration hash. Stopped only the two verified application processes. Applied `prisma migrate deploy` with the existing protected schema-owner launcher on 127.0.0.1 port 5433. Ran `scripts/start-stockflow.ps1`. Schema 14 and 14 applied migrations confirmed. Before and after migration, four accounts with the same enrollment and active flags, five sales, one refund, 13 stock movements and two purchase orders. No reseeding. Verified loopback listeners on ports 3000, 5173 and 5433. HTTP 200 for both live and ready on API and Vite. A clean Chromium context followed the landing link and found sign-in only on all three login and workspace paths and /?staff. Persistent account sign-ins used the real local API before migration. Interactive transactions and browser captures used independent disposable authenticated accounts.
+- F01–F22. `npm.cmd run test` with VITEST_MAX_WORKERS=2 passed 69 frontend and 204 backend tests. The first build caught an exact optional property type and the first test run passed 57/61 frontend cases. New dashboard reads consumed synthetic directory and copilot responses. Isolated those mocks by endpoint. Eight new frontend cases cover all portals, anonymous requests, wrong portal sign-in body and redirects, manager visibility, unauthorized controls and report requests, session changes, route denial and localization. `npm.cmd run build`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run format:check` and `npm.cmd run test:smoke` passed. Browser evidence below is supplemental.
+- **375 fresh passes plus 77 historical cases = 452 distinct cases.** Preserved 440 and added 12. Historical only are 10 core HTTPS, three worker HTTPS, 19 planning, six scheduler, six dependent recovery and 33 Python cases. No claim of fresh recovery, worker, deployment or load validation. Schema guards now require 14, so repeat recovery under a future authorized gate. No new external checks or dependencies. `Get-FileHash` matched both [frozen SHA-256 values](PHASE-9D-RESUMPTION.md), retaining all 50 outcomes. No AI or ML activation or evaluation. Phase 9D remains blocked.
+- F01–F22. Ran `npm.cmd run build -w frontend -- --outDir ../tmp/8ib/final` then `node backend/scripts/verify-db.mjs --browser ENGINE core D:/StockFlow/tmp/8ib/final` for Chromium, Firefox and WebKit. Chromium used STOCKFLOW_SHOTS=roles. The original print probe matched multiple controls. Changed it to assert zero visible buttons and retained the receipt totals check. Early core runs passed 39 states. Added localized cashier and manager states. A narrow Telugu confirmation button was visible on screenshot review and failed Firefox at 320 px. Corrected the flex basis and added a height regression at four widths. Rebuilt and reran all engines. Each passed 41 states across eight widths. Chromium axe reported no violations with 40 incomplete contrast reviews. `node backend/scripts/verify-db.mjs --browser chromium zoom` passed 18 checks. Final root build matched all 16 tested web files by SHA-256. Reran focused ESLint and Prettier checks on the final browser and CSS changes.
+- F01–F03/F07/F08/F14/F21/F22. [Browser details](BROWSER_COMPATIBILITY.md#phase-8i-b). Verified owner access, cashier redirection from wrong login and direct manager URL, manager invitation, edit, deactivation, reactivation, reauthenticated code reissue and branch-filtered alerts. An interrupted sale retry produced one sale. After the independent refund the owner saw ₹10.50 before refunds and ₹0.00 gross profit. The gallery `tmp/8ib/index.html` links 82 actual captures at 1280 and 375 px. Verified both gallery modes and decoded images in isolated Chromium. No populated password or handoff screenshots.
+- F01–F22. `git diff --check` passed. Offline Gitleaks `dir --redact=100 /src` on a read-only copy of 319 nonignored files from `git ls-files --cached --others --exclude-standard` reported no leaks. The installed image ran with network disabled and no pulls. Preserve local acceptance, all Phase 8 release gates and the Phase 9D block. No commit, push, 8H or Project 2.
+
+### Complete changed-file inventory
+
+Relative to 4767a15, all 92 paths below include both the uncommitted Phase 8I work and Phase 8I-B. M denotes a tracked modification and ?? a new file. Ignored build, log and screenshot outputs stay local under tmp/8ib.
+
+```text
+ M AGENTS.md
+ M README.md
+ M backend/db-test/identity.test.mjs
+ M backend/db-test/recovery-fixture.mjs
+ M backend/db-test/security.test.mjs
+ M backend/db-test/supply-upgrade.test.mjs
+ M backend/scripts/recovery-archive.mjs
+ M backend/scripts/recovery-cluster.mjs
+ M backend/src/database.ts
+ M backend/src/identity/policy.ts
+ M backend/src/identity/service.ts
+ M backend/test/identity.test.ts
+ M docs/ANALYTICS.md
+ M docs/AUTHORIZATION.md
+ M docs/BROWSER_COMPATIBILITY.md
+ M docs/DECISIONS.md
+ M docs/DEPLOYMENT.md
+ M docs/DEVELOPMENT_ROADMAP.md
+ M docs/HANDOFF.md
+ M docs/IDENTITY.md
+ M docs/LOCAL.md
+ M docs/PROGRESS.md
+ M docs/RECOVERY.md
+ M docs/REQUIREMENTS.md
+ M docs/SECURITY.md
+ M docs/identity.openapi.yaml
+ M frontend/src/App.tsx
+ M frontend/src/analytics/Analytics.tsx
+ M frontend/src/analytics/Filters.tsx
+ M frontend/src/analytics/ReportViews.tsx
+ M frontend/src/analytics/analytics.css
+ M frontend/src/components/Connection.tsx
+ M frontend/src/components/PageHeading.tsx
+ M frontend/src/identity/Access.tsx
+ M frontend/src/identity/AuditHistory.tsx
+ M frontend/src/identity/Directory.tsx
+ M frontend/src/identity/access.css
+ M frontend/src/retail/Checkout.tsx
+ M frontend/src/retail/Inventory.tsx
+ M frontend/src/retail/Receipts.tsx
+ M frontend/src/retail/Retail.tsx
+ M frontend/src/retail/client.tsx
+ M frontend/src/retail/retail.css
+ M frontend/src/style.css
+ M frontend/src/supply/CatalogEditor.tsx
+ M frontend/src/supply/ConfirmOrder.tsx
+ M frontend/src/supply/CsvPanel.tsx
+ M frontend/src/supply/Orders.tsx
+ M frontend/src/supply/Supply.tsx
+ M frontend/src/supply/supply.css
+ M frontend/src/supply/types.ts
+ M frontend/test/Access.test.tsx
+ M frontend/test/Analytics.test.tsx
+ M frontend/test/App.test.tsx
+ M frontend/test/Copilot.test.tsx
+ M frontend/test/Quality.test.tsx
+ M frontend/test/Retail.test.tsx
+ M frontend/test/Supply.test.tsx
+ M infrastructure/README.md
+ M infrastructure/check-runtime.sql
+ M scripts/local/database.mjs
+ M scripts/local/prompt.ps1
+ M scripts/local/retail.mjs
+ M scripts/start-stockflow.ps1
+ M tests/browser/audit.mjs
+ M tests/browser/contrast.mjs
+ M tests/browser/copilot.mjs
+ M tests/browser/lab.mjs
+ M tests/browser/retail.mjs
+ M tests/browser/run.mjs
+ M tests/browser/survey.mjs
+ M tests/browser/workflows.mjs
+ M tests/browser/zoom.mjs
+?? backend/prisma/migrations/202612160014_cashier_delegation/migration.sql
+?? frontend/src/analytics/Overview.tsx
+?? frontend/src/analytics/Store.tsx
+?? frontend/src/analytics/snapshot.tsx
+?? frontend/src/components/Brand.tsx
+?? frontend/src/components/Shop.tsx
+?? frontend/src/components/format.ts
+?? frontend/src/identity/Portals.tsx
+?? frontend/src/identity/Shell.tsx
+?? frontend/src/language.tsx
+?? frontend/src/messages.ts
+?? frontend/src/supply/Choices.tsx
+?? frontend/src/supply/Summary.tsx
+?? frontend/test/Experience.test.tsx
+?? frontend/test/Workspaces.test.tsx
+?? scripts/add-demo-staff.ps1
+?? scripts/local/demo-staff.mjs
+?? scripts/local/loopback.mjs
+?? tests/browser/workspaces.mjs
+```
+
+## Phase 8I-B navigation repair
+
+16 December 2026 · D49 · F01/F02/F07/F08/F15/F22. User acceptance failed on the running development server. This repair remains open for human review.
+
+### Reproduction before application edits
+
+- Chrome 158, clean context on `http://127.0.0.1:5173/staff`. Choosing Owner fetched CSRF successfully and received 401 from current session. Sign-in remained visible. In Chrome the actual development chart with a synthetic populated series threw two invalid hook warnings and an uncaught `TypeError: Cannot read properties of null (reading 'useContext')`. The stack went through `exports.useContext` in `react-D1_2JEJz.js:759:22`, `useResponsiveContainerContext` in `recharts.js?v=9be83ac5:8776:71`, then the responsive container at 8836:35.
+- Added the live development regression first. `node backend/scripts/verify-db.mjs --browser chromium core --live-vite` failed with an empty React root after fresh owner sign-in, restored owner access and choosing Manager as owner. The log and screenshots are in `tmp/8ib-navigation/before.log` and `before/`. One explicit login POST succeeded. Session restoration used GET only. The server confirmed the owner and assigned branch. The dashboard and sales reads returned 200. The issue reproduced with complete data and successful script responses. No redirect loop or automatic credential submission appeared.
+- The form appeared while the initial GET was pending. A successful current-session response selected the server role via history replacement, even on a different portal. This explains all three choices leading to the same owner page with an existing owner session. The specific VS Code session and console could not be inspected because the Windows automation helper failed during startup. No personal browser profile or credentials accessed.
+- The development server started at 09:42:01. The prior smoke log records a Vite configuration change and optimizer rebuild at 09:43:52. Shared optimizer metadata was replaced at 09:43:53. The renderer still requested `react-Dl0GYfaD.js?v=ea50f7e5`. The newly loaded chart imported a second copy, `react-D1_2JEJz.js`, with no current hook dispatcher. The dashboard exception unmounted the entire React tree. There was one installed React version. Earlier bundled browser checks did not exercise the live optimizer.
+
+### Repair and verification
+
+- Isolated smoke and test optimizer caches from the live Vite cache, deduplicated React and React DOM resolution and included the chart library in initial dependency optimization. Smoke checks the resolved cache location. The development configuration reload regenerated the graph without deleting user files. Chrome rendered the same chart directly on 5173. The live metadata SHA-256 remained `61B98308418A8B523AF9D10FED37B5F59B4DF851F55062DB63364C911AD64672` before and after `npm.cmd run test:smoke`. All three development browser runs loaded one React implementation shared with the chart.
+- The access screen waits for verification, rejects invalid role, membership and branch shapes, and retries verification using GET. A verified account opens its own workspace. On mismatch the role notice offers a server logout with CSRF followed by sign-in to the requested portal. Empty assignments still allow only account settings. Snapshot validation rejects missing lists and report sections with Retry. A page-level rendering failure leaves the shell usable. Reload requires an explicit action and never resubmits business operations. Added English, Telugu and Hindi messages.
+- [Browser coverage](BROWSER_COMPATIBILITY.md#live-development-navigation) and [84 local captures](../tmp/8ib-navigation/index.html). For each engine use `node backend/scripts/verify-db.mjs --browser ENGINE core --live-vite` while the local demo is listening. The API and sessions belong to each disposable verifier. Only development assets come from 5173. The authenticated tests never access persistent demo credentials. Explicit failure injection is separate from the successful paths.
+- Sandbox setup failed. Used reviewed local commands. A test harness edit left an extra brace, caught by Prettier and corrected before the next run. A guest probe initially looked for Firefox in the default Playwright location. Pointed it to the existing workspace cache before loading Playwright. Lint during Firefox reported 239 no-undef findings in that transient profile’s generated prefs.js. Rechecked after the process exited without suppressing rules.
+- `npm.cmd run build`, `npm.cmd run typecheck`, `npm.cmd run lint`, `npm.cmd run format:check`, `npm.cmd run test:smoke` and `npm.cmd run test` passed. Vitest with VITEST_MAX_WORKERS=2 passed 76 frontend and 204 backend cases. Seven new frontend cases cover pending verification, retry without writes, three malformed session contexts, partial dashboard recovery and a render failure. Existing sign-in tests now wait for verification. `node backend/scripts/verify-db.mjs --core` passed 102 on disposable PG17, including migrations through 14, drift checks and two populated upgrades.
+- **382 fresh passes and 77 historical cases give 459 distinct cases, preserving all 452.** The historical breakdown remains 10 core HTTPS, three worker HTTPS, 19 planning, six scheduler, six dependent recovery and 33 Python. Browser flows are supplemental. No release, worker, recovery, external, physical device or human acceptance claim.
+- `git status --short -uall` compared against the saved 92-path inventory retained all previous paths and status codes. Four additions make 96 paths relative to 4767a15. These are `frontend/vite.config.ts`, `scripts/smoke.mjs`, `frontend/src/identity/WorkspaceBoundary.tsx` and `tests/browser/navigation.mjs`. Other updates are within the earlier inventory. No change to persistent accounts, data, credentials, grants, schema, migrations, dependencies, backend or release controls during this repair. The local app is left running for review.
+- Supplementary bundled run `node backend/scripts/verify-db.mjs --browser chromium core` passed 41 states, including session handling, checkout, refunds, staff access and audit. No axe violations reported. Color contrast remained incomplete in 40 states. Bundled Firefox and WebKit were not repeated in this repair. The gallery decoded all 85 image elements (84 unique files) with no horizontal overflow at 390 pixels. Vite returned 200 for /staff, all three role URLs, /health/live and /health/ready. Confirmed loopback listeners on 5173, 3000 and 5433. `git diff --check` passed.
+- Pinned, offline Gitleaks with full redaction scanned the 321 tracked and nonignored source files before this log entry. No findings. Previous screenshot galleries and log evidence remain intact. No commit or push.
+
+## Phase 8I-C final review
+
+18 December 2026 · D50 · F01–F16/F19/F21/F22. [Retail acceptance record](RETAIL_ACCEPTANCE.md) · [Local gallery](../tmp/8ic/index.html) · [Run instructions](LOCAL.md#disposable-phase-8i-c-simulation). Stop at local review. No persistent access, stock edits outside the isolated fixture, worker startup, model or provider activation, migrations beyond 14, grant changes, dependency changes, deployment, commit or push.
+
+### Inspection and failures
+
+- The Windows sandbox failed to start PowerShell with a setup refresh error. Reviewed commands ran locally. Automatic approval review rejected Docker Desktop startup over possible automatic worker startup and a combined edit of gate records and verifier over scope. The user separately reconfirmed Docker startup with workers off and the exact D50 updates and verifier switch. Docker started with no containers running. The persistent services were stopped. No persistent database probe or credentials used. Verified source readiness for schema 14, 14 migration directories and the navigation checkpoint's 96 paths at 4767a15. The documented 459 case total was 382 fresh plus 77 historical. SHA-256 values for both frozen artifacts match the [resumption record](PHASE-9D-RESUMPTION.md).
+- Original screenshots came from the preserved local frontend build and a separate seven-day fixture. The first API workload hit 503 on the day 6 dashboard. Refreshed planner statistics with ANALYZE in the disposable fixture on days 1, 3, 6, 9, 12 and 15. Passed subsequently with the original 1,500 ms database deadline. This does not establish the exact cause or sustained performance. Day 14 returned 409 on insufficient stock. Replaying the demand sequence projected a 3.75 kg shortage of carrots. Extended the produce replenishment from two to four items before repeating. Day 8 expired stock and day 10 empty stock still returned 409 as intended. Initial equal expiry dates could split allocations differently across runs. Later replenishments now expire later. The final run had 6,235 movements. Earlier runs had 6,234 and 6,236. Concurrent scheduling and batch splits can vary the number of movement rows while the financial and quantity totals agree. No force posting or retry with invented success.
+- TypeScript caught a possibly absent report label and later an optional stock page during category refresh. Added the null fallback and optional chain. Initial category count assertion failed with an exact label locator. Using the accessible combobox role confirmed 16 choices. ESLint flagged two browser globals in the new Node test, now accessed through globalThis. The core owner chart check timed out with no sales today when the chart used just today. Restored the explicitly labelled seven-day context on Today. The other periods drive the chart. No original assertion removed. Added an eighth manager queue and updated the exact count while keeping the out-of-stock navigation assertion.
+- Chrome axe found label-content-name-mismatch for product tiles in checkout, Hindi, cashier and Telugu states. Separated the button from price and stock, used a full-tile hit area and described it with those values. Three frontend tests caught concatenated action and product names. An explicit accessible name resolved them. A missing local screen-reader style was superseded by that explicit name. Refreshed assets during development, then reran the final full simulation on a stable bundle.
+
+### Checks and limits
+
+- From the root, `npm.cmd run build`, `npm.cmd run typecheck`, `npm.cmd run format:check`, `npm.cmd run lint` and `npm.cmd run test:smoke` passed. Smoke verified the frontend, proxy health and production Secure-cookie flags. `npm.cmd run test -w frontend -- Retail.test.tsx` passed five during implementation. With VITEST_MAX_WORKERS=2, `npm.cmd run test` passed all 204 backend tests alongside the three frontend failures above. After correction `npm.cmd run test -w frontend` passed all 78. Two new F04/F08/F19 tests cover pagination, ties, category isolation, physical versus sellable stock and corrupt cursors.
+- `node backend/scripts/verify-db.mjs --core` passed 102 cases on disposable PG17.12. Included both populated upgrade tests, repeat migration and drift, security, scope and authorization, money and inventory, reliability, audit and capacity. No worker-dependent suites. **384 fresh passes plus 77 historical = 461 distinct cases including all 459.** Retain 10 core HTTPS, three worker HTTPS, 19 planning, six scheduler, six dependent recovery and 33 Python from earlier evidence. No fresh result for these 77.
+- `node backend/scripts/verify-db.mjs --browser chromium core` passed 41 states including keyboard checkout, receipt, interrupted response recovery, adjustment, reauthentication, refunds and audit. No reported axe violations. Color contrast incomplete in 40 states. No new general Firefox/WebKit core survey, device, physical print, real scanner, hosted, sustained load or assistive technology claim.
+- `node backend/scripts/verify-db.mjs --supermarket --before`, then the revised `node backend/scripts/verify-db.mjs --supermarket` and `node tests/supermarket/gallery.mjs` used local assets and isolated PostgreSQL. Chrome 158, Firefox 162 and WebKit 27.2 ran measured workflows at desktop size plus 390 px captures. Only Chrome posted the final bill and exercised the browser return in this workload. 15 logical days share one posting date. No host clock or time-policy modification. The script uses fixture-only setup, date preparation and verification. The existing seed step also populates its standard synthetic businesses, excluded from all supermarket measurements.
+
+- Final bundle confirmation passed again on an unchanged build. Final single-run evidence is in tmp/8ic/review.log, days.json, closing.json and tasks.json. Count this workload once. The 39 unique PNG files in index.html decoded locally in Chrome at a document width of 390 px for a 390 px viewport. Rechecked both frozen SHA-256 values. The cached Gitleaks v8.30.0 image pinned in CI ran with no network, pull disabled, a read-only snapshot from `git ls-files -co --exclude-standard -z` and `dir --redact=100 --no-banner /src`. No leaks found in 329 files before this evidence note. `git diff --check` passed. The verifier released its containers. No persistent service started.
+
+### Complete inventory at local review
+
+106 changed paths relative to 4767a15. All 96 original paths and Git statuses retained. Star marks the 31 paths added or further edited since the navigation checkpoint, based on a starting SHA-256 manifest. M denotes tracked edits and ?? denotes untracked files. Ignored evidence lives in tmp/8ic.
+
+```text
+*  M AGENTS.md
+   M README.md
+   M backend/db-test/identity.test.mjs
+   M backend/db-test/recovery-fixture.mjs
+   M backend/db-test/security.test.mjs
+   M backend/db-test/supply-upgrade.test.mjs
+   M backend/scripts/recovery-archive.mjs
+   M backend/scripts/recovery-cluster.mjs
+*  M backend/scripts/verify-db.mjs
+   M backend/src/database.ts
+   M backend/src/identity/policy.ts
+   M backend/src/identity/service.ts
+   M backend/test/identity.test.ts
+*  M docs/ANALYTICS.md
+*  M docs/ARCHITECTURE.md
+   M docs/AUTHORIZATION.md
+   M docs/BROWSER_COMPATIBILITY.md
+*  M docs/DECISIONS.md
+   M docs/DEPLOYMENT.md
+   M docs/DEVELOPMENT_ROADMAP.md
+*  M docs/HANDOFF.md
+   M docs/IDENTITY.md
+*  M docs/LOCAL.md
+*  M docs/PROGRESS.md
+   M docs/RECOVERY.md
+*  M docs/REQUIREMENTS.md
+   M docs/SECURITY.md
+   M docs/identity.openapi.yaml
+   M frontend/src/App.tsx
+   M frontend/src/analytics/Analytics.tsx
+   M frontend/src/analytics/Filters.tsx
+   M frontend/src/analytics/ReportViews.tsx
+*  M frontend/src/analytics/analytics.css
+   M frontend/src/components/Connection.tsx
+   M frontend/src/components/PageHeading.tsx
+*  M frontend/src/identity/Access.tsx
+   M frontend/src/identity/AuditHistory.tsx
+   M frontend/src/identity/Directory.tsx
+   M frontend/src/identity/access.css
+*  M frontend/src/retail/Checkout.tsx
+*  M frontend/src/retail/Inventory.tsx
+   M frontend/src/retail/Receipts.tsx
+*  M frontend/src/retail/Retail.tsx
+*  M frontend/src/retail/client.tsx
+*  M frontend/src/retail/retail.css
+   M frontend/src/style.css
+   M frontend/src/supply/CatalogEditor.tsx
+   M frontend/src/supply/ConfirmOrder.tsx
+   M frontend/src/supply/CsvPanel.tsx
+   M frontend/src/supply/Orders.tsx
+*  M frontend/src/supply/Supply.tsx
+   M frontend/src/supply/supply.css
+   M frontend/src/supply/types.ts
+   M frontend/test/Access.test.tsx
+   M frontend/test/Analytics.test.tsx
+   M frontend/test/App.test.tsx
+   M frontend/test/Copilot.test.tsx
+   M frontend/test/Quality.test.tsx
+*  M frontend/test/Retail.test.tsx
+   M frontend/test/Supply.test.tsx
+   M frontend/vite.config.ts
+   M infrastructure/README.md
+   M infrastructure/check-runtime.sql
+   M scripts/local/database.mjs
+   M scripts/local/prompt.ps1
+   M scripts/local/retail.mjs
+   M scripts/smoke.mjs
+   M scripts/start-stockflow.ps1
+   M tests/browser/audit.mjs
+   M tests/browser/contrast.mjs
+   M tests/browser/copilot.mjs
+   M tests/browser/lab.mjs
+   M tests/browser/retail.mjs
+   M tests/browser/run.mjs
+   M tests/browser/survey.mjs
+   M tests/browser/workflows.mjs
+   M tests/browser/zoom.mjs
+  ?? backend/prisma/migrations/202612160014_cashier_delegation/migration.sql
+* ?? docs/RETAIL_ACCEPTANCE.md
+* ?? frontend/src/analytics/Overview.tsx
+* ?? frontend/src/analytics/Store.tsx
+  ?? frontend/src/analytics/snapshot.tsx
+  ?? frontend/src/components/Brand.tsx
+  ?? frontend/src/components/Shop.tsx
+  ?? frontend/src/components/format.ts
+  ?? frontend/src/identity/Portals.tsx
+* ?? frontend/src/identity/Shell.tsx
+  ?? frontend/src/identity/WorkspaceBoundary.tsx
+  ?? frontend/src/language.tsx
+* ?? frontend/src/messages.ts
+* ?? frontend/src/retail/Shelf.tsx
+  ?? frontend/src/supply/Choices.tsx
+  ?? frontend/src/supply/Summary.tsx
+  ?? frontend/test/Experience.test.tsx
+  ?? frontend/test/Workspaces.test.tsx
+  ?? scripts/add-demo-staff.ps1
+  ?? scripts/local/demo-staff.mjs
+  ?? scripts/local/loopback.mjs
+  ?? tests/browser/navigation.mjs
+* ?? tests/browser/workspaces.mjs
+* ?? tests/supermarket/browser.mjs
+* ?? tests/supermarket/catalog.mjs
+* ?? tests/supermarket/gallery.mjs
+* ?? tests/supermarket/run.mjs
+* ?? tests/supermarket/trade.mjs
+* ?? tests/supermarket/verify.mjs
+```
+
+## Phase 8I-C refinement · 18 December 2026
+
+F01–F16/F19/F21/F22. [Review and proposed scope](RETAIL_REFINEMENT.md). Starting inventory retained all 106 paths. Preserve the existing 461 distinct cases (384 fresh at prior checkpoint, 77 historical). No full suite rerun or new count claim.
+
+- PASS `node backend/scripts/verify-db.mjs --supermarket --refine` on disposable PG17 and schema 14. Three browser engines checked all 150 alphabetical stock balances, category membership for four shelves including all ten Dairy products, brand and size, mixed-case search, SKU, exact barcode and management queues. Chrome recorded bill 750 with a 0.625 kg line, confirmed manager stock, opened the bill and requested a return. Manager approved and stock recovered. Authorization denials and replay stayed in the simulation. Gross ₹701,760.38 on 6,027 lines. Refunds ₹3,236.10 across 31 approvals, five rejected and five pending. 30 orders, 23 receipts and five expired lots. No reconciliation mismatches. Cash 251, Card 250, Other 249. One posting date.
+- PASS `node tests/supermarket/gallery.mjs --refine` generated 39 separate local images. Existing 8ic evidence retained. Reviewed the Chrome desktop Dairy capture. [Results](../tmp/refinement/review/closing.json).
+- After the browser run, extracted the local site with Host and frame controls. PASS `node tests/supermarket/site-check.mjs` for the role pages, asset responses, alternate-host refusal, unavailable database readiness and cross-origin denial. PASS PowerShell unprovisioned startup refusal. Node input checks accepted Other, rejected UPI at checkout and in sales filters and rejected client-supplied sale created_at. PASS `node --check tests/supermarket/history.mjs`, `node --check scripts/market/server.mjs`, `node node_modules/eslint/bin/eslint.js scripts/market tests/supermarket --max-warnings 0`, `node node_modules/prettier/bin/prettier.cjs --check scripts/market tests/supermarket` and `git diff --check`.
+- Sandbox startup failed during inspection. Used reviewed local workspace commands. PowerShell wildcard paths failed in source searches and were replaced with directory searches. No failed transaction was counted. The extracted host has only had a routing smoke check. The history assertions have not run against dated records. Fixture clock, migration 15, persistent creation, private staff setup and live switching await approval. No original service access. No worker, AI, ML, external deployment, commit or push. Stop before human acceptance.
+
+## D51 · Approved historical retail demonstration · 18 December 2026
+
+F01–F16/F19/F21/F22. All three approvals received separately. Default schema 14 and all 14 original migrations retained. All 106 starting paths accounted for, including the unchanged migration 14 hash. The 461 prior cases remain in place. One additional focused payment validation case. No unrelated full rerun.
+
+- Local edit helper failed on an escaped regular expression. Corrected the edit and rebuilt. Source search with PowerShell brace syntax failed and was repeated with explicit paths. PASS `npm.cmd run build -w frontend`, `node node_modules/typescript/bin/tsc -p backend --noEmit`, `npm.cmd test -w backend -- retail.test.ts analytics.test.ts` (6), `npm.cmd test -w frontend -- Retail.test.tsx Analytics.test.tsx` (8), local site smoke, fixed original and retail URL assertions and PowerShell parser checks. Tested that default checkout and filters reject UPI, opt-in accepts all four, client timestamps and manual refund method are rejected.
+- Disposable `node backend/scripts/verify-db.mjs --supermarket --dated` attempt 1 stopped before the payment selector rendered. Waited for the server quote. Attempt 2 posted and refunded via UPI, then timed out selecting last30 on the overview. Added the missing period already supported by analytics. Attempt 3 passed all three browsers and four-method financial checks but the new history query raised PostgreSQL 42601. Made the date alias explicit and checked both queries before trading. No persistent operation during these attempts.
+
+- PASS fourth disposable `node backend/scripts/verify-db.mjs --supermarket --dated`, exit 0 before persistent provisioning. The 15 daily aggregates, two seven-day windows, paginated first-day receipts, business clock restoration, four payment and refund categories, role checks and Chrome, Firefox and WebKit checks passed. [Disposable evidence](../tmp/refinement/dated/index.html).
+- Ran `.\scripts\setup-stockflow-retail.ps1` once after that pass. A usage limit prevented live monitoring. On resumption, the sandbox helper failed to refresh and reviewed local workspace commands were used. Inspected the existing Docker container, volume, bound port, saved verification identity and completion evidence before further action. No recreation or replay. Read-only SQL on stockflow_retail_demo found the verified marker, 14 completed base migrations plus opt-in schema marker 15, six active provisioned staff, 750 bills on 4–18 December 2026 and no residual fixture offsets in routines or defaults. The simulation checks restored definitions, defaults, ownership and grants before browser use.
+- First `.\tests\supermarket\restart.ps1` stopped before launch. PowerShell returned a single-element array and the mount count was missing. Extracted the one verified container, retained volume, identity and binding checks. PASS repeat with application and dedicated PG17 stop and start, 30 daily stock balances across two units, exact counts, unchanged payment, refund and stock movement digests, all six authenticated sign-ins, role-specific reads and cashier denials. [Restart evidence](../tmp/refinement/retail/restart.json).
+- Persistent PG17 recorded 6,027 lines, 6,029 sale movements (two extra lot allocations), 173 receipt movements and 33 adjustments. Totals are 6,235 persistent movements and 6,236 disposable movements. The independent checks found zero bad allocations, receipts, costs, sales or balances. Compared saved histories, weekly totals, outcomes, stock, payments, refunds and financial results across the two runs. All matched. 11 deliveries arrived after their order day and no expired lot sold. [Persistent reconciliation](../tmp/refinement/retail/closing.json).
+- Added the missing /staff route linked by the frontend and made it the launch target. PASS `node tests/supermarket/site-check.mjs`, retail web process restart and Chrome navigation through /staff to all three role sign-in pages. PASS protected synthetic owner sign-in using tests/supermarket/after-restart.mjs, 750-bill overview, 28 first-day receipts across two pages and sign-out. Changed the test date label to derive from the saved first day. PASS `node tests/supermarket/gallery.mjs --retail`, all 44 distinct images and local guide targets present. Inspected the chooser and 30-day overview. PASS `node node_modules/eslint/bin/eslint.js scripts/market scripts/local/database.mjs tests/supermarket --max-warnings 0`, Prettier check on those paths and `git diff --check` with a line-ending warning on the analytics specification. Confirmed all 106 starting paths and migration 14 hash with the starting inventory. Tracked migrations had no diff. GET /health/ready returned ready with database ready.
+- Personal password selection and human review remain with the operator. Initial random passwords stayed Windows-protected. No personal password entered or displayed. Original schema 14 database and switching to that service deliberately left untested to preserve its state. Focused regression only. No external deployment, worker, AI, ML, commit or push. [Local sign-in and review guide](RETAIL_REFINEMENT.md).
+
+## Phase 8I-C local acceptance and commit review
+
+F01–F22 · D51 · 18 December 2026. User confirmed successful final interactive billing and accepted all three role-specific workspaces. Local core accepted. Deployment target is a zero-cost synthetic portfolio demonstration. Commercial production remains blocked. Phase 9D AI deferral and all release gates retained. Automated ML and live AI remain disabled. No deployment, commit or push authorized.
+
+- Reused the accepted 461-case baseline (384 fresh and 77 historical), focused refinement tests, disposable schema 15 pass and persistent simulation, reconciliation, restart and cross-browser evidence. The user billing test is additional human evidence. No new bill count is inferred from it. The 750-bill evidence describes the initial verified simulation. No expensive suite rerun.
+- Read-only check of the existing retail database returned schema 15 and the verified synthetic marker. All 14 completed Prisma migration names and SHA-256 checksums matched the corresponding files byte-for-byte. Migration 15 is the separately applied opt-in SQL in backend/demo-migrations/202612180015_upi/migration.sql (SHA-256 76911b0ff6a6d21656c9be7da11b8074964b792778458f43b700eb91511bb91d). Both payment and refund constraints accept cash, upi, card and other. Zero remaining fixture clock offsets in routines. No original database access.
+- All 106 pre-refinement paths retained. Inspecting the complete proposed commit contents and ignored local evidence.
+- PASS final staged inventory of 132 paths, comprising 85 modified and 47 added. Root documents 2, backend 20, docs 18, frontend 50, infrastructure 2, scripts 16 and tests 24. Preserved all 106 starting paths. The complete local name-status and stat inventory is saved in [final-commit-inventory.txt](../tmp/refinement/final-commit-inventory.txt). No deleted or unmerged paths.
+- PASS offline scan of all changed staged text blobs for private-key markers, common cloud and API token formats, literal credential assignments and credential-bearing database URLs. One known placeholder URL in docs/DEPLOYMENT.md was classified as an example. No unexpected hits. Examined every tracked path for local secret, private configuration, database, image, build and temporary artifact names. Git ignore checks passed for DPAPI keys under .secrets, private .env files, screenshots and simulation/restart results under tmp and browser tooling under temp. No such files are included in the proposed commit. This is a scoped offline review, with no claim of exhaustive secret detection. Public .env.example templates remain tracked.
+- PASS staged migration byte checksums for the 14 applied base migrations and the approved opt-in migration 15 file. PASS git diff --cached --check, no unstaged tracked changes, no unmerged entries. A CRLF normalization warning was reported for docs/analytics.openapi.yaml during staging. Sandbox helper setup failed initially and the authorized reviewed local commands succeeded. Original schema 14 service stayed untouched.
+- Final commit review gate. Recommended command after separate authorization: git commit -m "Finalize Phase 8I-C local retail portfolio acceptance".

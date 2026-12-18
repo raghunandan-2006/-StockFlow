@@ -54,6 +54,7 @@ it.each(["owner", "manager", "cashier", "unknown"])(
     for (const action of ["employees.manage", "audit.read"])
       expect(permits(role, action)).toBe(role === "owner");
     for (const action of [
+      "cashiers.manage",
       "catalog.write",
       "supplier.manage",
       "order.manage",

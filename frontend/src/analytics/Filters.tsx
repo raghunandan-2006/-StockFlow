@@ -1,3 +1,5 @@
+import { separateUpi } from "../payments";
+import { useLanguage } from "../language";
 import { useState, type FormEvent } from "react";
 import { api, type Branch } from "../identity/api";
 
@@ -5,6 +7,7 @@ export type Section = "dashboard" | "sales" | "revenue" | "inventory" | "procure
 export type Filters = Record<string, string>;
 const periods = {
   today: "Today",
+  week: "This week",
   last7: "Last 7 days",
   last30: "Last 30 days",
   month: "Current month to date",
@@ -13,6 +16,7 @@ const periods = {
 };
 
 function CatalogFilter({ kind }: { kind: "product" | "category" }) {
+  const { t } = useLanguage();
   const [search, setSearch] = useState("");
   const [searched, setSearched] = useState("");
   const [rows, setRows] = useState<{ id: string; name: string; sku: string | null }[]>([]);
@@ -74,9 +78,11 @@ function CatalogFilter({ kind }: { kind: "product" | "category" }) {
       </div>
       {status && <small role="status">{status}</small>}
       <label>
-        {kind === "product" ? "Product" : "Category"}
+        {kind === "product" ? t("Product") : t("Category")}
         <select name={kind} value={selected} onChange={(e) => setSelected(e.target.value)}>
-          <option value="">All {kind === "product" ? "products" : "categories"}</option>
+          <option value="">
+            {t("All")} {kind === "product" ? "products" : "categories"}
+          </option>
           {rows.map((row) => (
             <option value={row.id} key={row.id}>
               {row.name}
@@ -92,12 +98,15 @@ function CatalogFilter({ kind }: { kind: "product" | "category" }) {
 export function ReportFilters({
   section,
   branches,
+  initialBranch = "",
   apply,
 }: {
   section: Section;
   branches: Branch[];
+  initialBranch?: string;
   apply: (filters: Filters) => void;
 }) {
+  const { t } = useLanguage();
   const [period, setPeriod] = useState("last30");
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -105,17 +114,26 @@ export function ReportFilters({
     new FormData(event.currentTarget).forEach((value, key) => {
       if (typeof value === "string" && value) values[key] = value;
     });
+    if (values.period === "week") {
+      const today = new Date(
+        new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }) + "T00:00:00Z",
+      );
+      values.period = "custom";
+      values.to = today.toISOString().slice(0, 10);
+      today.setUTCDate(today.getUTCDate() - ((today.getUTCDay() + 6) % 7));
+      values.from = today.toISOString().slice(0, 10);
+    }
     apply(values);
   }
   return (
     <form className="analytics-filter" onSubmit={submit} aria-label="Report filters">
       <div className="analytics-fields">
         <label>
-          Period
+          {t("Period")}
           <select name="period" value={period} onChange={(e) => setPeriod(e.target.value)}>
             {Object.entries(periods).map(([id, text]) => (
               <option key={id} value={id}>
-                {text}
+                {t(text)}
               </option>
             ))}
           </select>
@@ -123,19 +141,19 @@ export function ReportFilters({
         {period === "custom" && (
           <>
             <label>
-              From
+              {t("From")}
               <input required name="from" type="date" />
             </label>
             <label>
-              Through
+              {t("Through")}
               <input required name="to" type="date" />
             </label>
           </>
         )}
         <label>
-          Branch
-          <select name="branch">
-            <option value="">All assigned branches</option>
+          {t("Branch")}
+          <select name="branch" defaultValue={initialBranch}>
+            <option value="">{t("All assigned branches")}</option>
             {branches.map((branch) => (
               <option key={branch.id} value={branch.id}>
                 {branch.name}
@@ -144,32 +162,33 @@ export function ReportFilters({
           </select>
         </label>
         <label>
-          Trend interval
+          {t("Trend interval")}
           <select name="interval">
-            <option value="day">Daily</option>
-            <option value="week">Weekly</option>
-            <option value="month">Monthly</option>
+            <option value="day">{t("Daily")}</option>
+            <option value="week">{t("Weekly")}</option>
+            <option value="month">{t("Monthly")}</option>
           </select>
         </label>
         {["dashboard", "sales", "revenue"].includes(section) && (
           <label>
-            Recorded payment method
+            {t("Recorded payment method")}
             <select name="method">
-              <option value="">All methods</option>
-              <option value="cash">Cash</option>
-              <option value="card">Card</option>
-              <option value="other">Other</option>
+              <option value="">{t("All methods")}</option>
+              <option value="cash">{t("Cash")}</option>
+              {separateUpi && <option value="upi">UPI</option>}
+              <option value="card">{t("Card")}</option>
+              <option value="other">{t("Other")}</option>
             </select>
           </label>
         )}
         {(section === "sales" || section === "revenue") && (
           <label>
-            Group by
+            {t("Group by")}
             <select name="group" defaultValue="product">
-              <option value="product">Product</option>
-              <option value="category">Category</option>
-              <option value="branch">Branch</option>
-              <option value="method">Recorded payment method</option>
+              <option value="product">{t("Product")}</option>
+              <option value="category">{t("Category")}</option>
+              <option value="branch">{t("Branch")}</option>
+              <option value="method">{t("Recorded payment method")}</option>
               <option value="best">Best-selling products by gross sales</option>
               <option value="lowest">Lowest-selling products by gross sales</option>
             </select>
@@ -177,13 +196,13 @@ export function ReportFilters({
         )}
       </div>
       <details className="analytics-catalog">
-        <summary>Product and category filters</summary>
+        <summary>{t("Product and category filters")}</summary>
         <div className="analytics-fields">
           <CatalogFilter kind="product" />
           <CatalogFilter kind="category" />
         </div>
       </details>
-      <button type="submit">Apply filters</button>
+      <button type="submit">{t("Apply filters")}</button>
     </form>
   );
 }

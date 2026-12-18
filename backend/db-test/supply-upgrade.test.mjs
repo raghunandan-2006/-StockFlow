@@ -31,7 +31,7 @@ async function deployThrough(url, version) {
   try {
     const files = (await readdir(migrations)).filter(
       (name) =>
-        (/^2026121[34]00(0[1-9]|1[012])_/.test(name) &&
+        (/^2026121[345]00(0[1-9]|1[0123])_/.test(name) &&
           Number(name.slice(10, 12)) <= version) ||
         name === "migration_lock.toml",
     );
@@ -140,7 +140,7 @@ async function addLegacyReceipt(owner) {
   return { ...line, receiptId: receipt.id, lotId: lot.id };
 }
 
-test("F01/F02/F04/F06/F09/F12/F17/F18/F21 populated v5 through v13 Prisma deploy preserves records and identity", async () => {
+test("F01/F02/F04/F06/F09/F12/F17/F18/F21 populated v5 through v14 Prisma deploy preserves records and identity", async () => {
   const [adminUrl, ownerUrl, runtimeUrl] = [
     process.env.TEST_DATABASE_URL,
     process.env.DIRECT_URL,
@@ -417,16 +417,20 @@ test("F01/F02/F04/F06/F09/F12/F17/F18/F21 populated v5 through v13 Prisma deploy
     await request(app).get("/health/ready").expect(503);
     await admin.query(access);
     await request(app).get("/health/ready").expect(503);
-    prisma(ownerUrl, "migrate", "deploy");
+    await deployThrough(ownerUrl, 13);
     assert.equal(await count(), 13);
     await admin.query(access);
+    await request(app).get("/health/ready").expect(503);
+    assert.deepEqual(await dataSnapshot(owner, {}), after);
+    prisma(ownerUrl, "migrate", "deploy");
+    assert.equal(await count(), 14);
     await request(app).get("/health/ready").expect(200);
     await owner.query("GRANT EXECUTE ON FUNCTION " + legacy + " TO stockflow_runtime");
     await request(app).get("/health/ready").expect(503);
     await owner.query("REVOKE EXECUTE ON FUNCTION " + legacy + " FROM stockflow_runtime");
     await request(app).get("/health/ready").expect(200);
     prisma(ownerUrl, "migrate", "deploy");
-    assert.equal(await count(), 13);
+    assert.equal(await count(), 14);
     assert.deepEqual(await dataSnapshot(owner, {}), after);
     assert.deepEqual((await current(cookie)).body, me);
     prisma(ownerUrl, "migrate", "status");

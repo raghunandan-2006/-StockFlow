@@ -29,7 +29,7 @@ export function Connection() {
           ⌁
         </span>
         <div>
-          <h2 id="connection-title">API connection</h2>
+          <h2 id="connection-title">Service connection</h2>
           <p aria-live="polite">
             <span className={"dot " + result} />
             {labels[result]}

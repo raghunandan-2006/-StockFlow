@@ -15,6 +15,7 @@ export function createApp(
   probe: () => Promise<DatabaseState> = async () => "not_configured",
   client?: PrismaClient,
   metrics = createMetrics(),
+  retailDemo = false,
 ) {
   const app = express();
   app.disable("x-powered-by");
@@ -75,7 +76,7 @@ export function createApp(
   app.use(
     "/api/v1",
     express.json({ limit: "16kb", inflate: false }),
-    identityRouter(config, client, metrics),
+    identityRouter(config, client, metrics, retailDemo && !config.production),
   );
   app.use(
     cors({

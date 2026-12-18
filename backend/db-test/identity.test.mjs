@@ -283,8 +283,8 @@ test("F02/F03 role matrix, scope, body injection, branch loss and demotion revok
   for (const role of ["cashier", "manager"]) {
     const emp = await worker(primary, role);
     await get(emp).expect(200);
-    await get(emp, "employees").expect(403);
-    await send(emp, "employees", {}).expect(403);
+    await get(emp, "employees").expect(role === "manager" ? 200 : 403);
+    await send(emp, "employees", {}).expect(role === "manager" ? 400 : 403);
     await edit(emp, emp.id, details("owner")).expect(403);
     await send(emp, "employees/" + owner.id + "/reset", { currentPassword: secret }).expect(
       403,
@@ -567,5 +567,154 @@ test("F21 append-only audit, expected events and redacted logs", async () => {
     assert.ok(!recorded.includes(value));
 });
 
+test("F01/F02/F03/F21 manager invites, edits, resets and toggles only a local cashier", async () => {
+  const manager = await worker(primary, "manager");
+  const c = await worker(manager, "cashier");
+  const roster = async () => (await get(manager, "employees").expect(200)).body.employees;
+  assert.deepEqual(
+    (await roster()).map((e) => e.id),
+    [c.id],
+  );
+  await edit(manager, c.id, { ...details(), name: "New till" }).expect(200);
+  assert.equal((await roster())[0].name, "New till");
+  await get(c).expect(200);
+  const path = "employees/" + c.id + "/reset";
+  await send(manager, path, { currentPassword: token() }).expect(403);
+  await get(c).expect(200);
+  const result = await send(manager, path, { currentPassword: secret }).expect(200);
+  await get(c).expect(401);
+  await deniedLogin(c.login, secret);
+  assert.equal((await redeem(result.body.code, replacement)).status, 200);
+  assert.equal((await redeem(result.body.code)).status, 400);
+  const fresh = await signIn(c.login, replacement);
+  await edit(manager, c.id, details("cashier", [north], false)).expect(200);
+  await get(fresh).expect(401);
+  assert.equal((await roster())[0].active, false);
+  await send(manager, path, { currentPassword: secret }).expect(403);
+  await edit(manager, c.id, details()).expect(200);
+  await signIn(c.login, replacement);
+  const actions = await query(
+    "SELECT action FROM audit_event WHERE actor_id=$1 AND resource_id=$2",
+    [manager.id, c.id],
+  );
+  for (const action of [
+    "employee.created",
+    "employee.updated",
+    "reset.issued",
+    "employee.deactivated",
+    "employee.activated",
+    "session.revoked",
+  ])
+    assert.ok(
+      actions.some((e) => e.action === action),
+      action,
+    );
+});
+test("F02/F03 manager cannot see or change partial-scope cashiers or protected accounts", async () => {
+  await assignSouth();
+  const m = await worker(primary, "manager"),
+    peer = await worker(primary, "manager"),
+    both = await worker(primary, "cashier", [north, south]),
+    other = await worker(primary, "cashier", [south]);
+  assert.deepEqual((await get(m, "employees").expect(200)).body.employees, []);
+  for (const target of [both, other, m, peer, owner, foreign]) {
+    await edit(m, target.id, details()).expect(403);
+    await send(m, "employees/" + target.id + "/reset", { currentPassword: secret }).expect(
+      403,
+    );
+  }
+  await get(both).expect(200);
+  const full = await worker(primary, "manager", [north, south]);
+  await edit(full, both.id, details("cashier", [south])).expect(200);
+  await get(both).expect(401);
+  await edit(primary, full.id, details("manager")).expect(200);
+  await get(full, "employees").expect(401);
+  await edit(full, both.id, details()).expect(401);
+});
+test("F02/F03 crafted requests, mixed membership and SQL bypass cannot confer authority", async () => {
+  const m = await worker(primary, "manager"),
+    c = await worker(primary, "cashier");
+  const inviteBody = {
+    name: "Synthetic",
+    login: "synthetic-" + randomUUID(),
+    role: "cashier",
+    branches: [north],
+  };
+  for (const extra of [
+    { role: "owner" },
+    { role: "manager" },
+    { branches: [north, south] },
+    { branches: [foreign.branch_id] },
+  ]) {
+    await send(m, "employees", { ...inviteBody, ...extra }).expect(403);
+    await edit(m, c.id, { ...details(), ...extra }).expect(403);
+  }
+  await send(m, "employees", { ...inviteBody, active: true }).expect(400);
+  await edit(m, c.id, { ...details(), business_id: business }).expect(400);
+  await send(m, "employees/" + c.id + "/reset", {
+    currentPassword: secret,
+    role: "owner",
+  }).expect(400);
+  await assert.rejects(
+    query(
+      "INSERT INTO membership(business_id,user_id,role) SELECT $1,user_id,'owner' FROM membership WHERE id=$2",
+      [business, c.id],
+    ),
+    { code: "23505" },
+  );
+  for (const [target, role, site] of [
+    [owner.id, "cashier", north],
+    [c.id, "owner", north],
+    [c.id, "cashier", south],
+    [null, "manager", north],
+  ]) {
+    const rows = await api.client.$queryRawUnsafe(
+      "SELECT identity_api.save_employee($1,$2::uuid,'synthetic-test','Synthetic',$3,ARRAY[$4::uuid],true,$5,gen_random_uuid()) AS result",
+      encoded(m),
+      target,
+      role,
+      site,
+      digest(token()),
+    );
+    assert.equal(rows[0].result, "forbidden");
+  }
+  await get(c).expect(200);
+  await get(c, "employees").expect(403);
+});
+test("F02/F03 locked concurrent promotion and assignment invalidate stale manager writes and codes", async () => {
+  await assignSouth();
+  const m = await worker(primary, "manager");
+  for (const next of [details("manager"), details("cashier", [north, south])]) {
+    const c = await worker(primary, "cashier");
+    const issue = await send(m, "employees/" + c.id + "/reset", {
+      currentPassword: secret,
+    }).expect(200);
+    await query("BEGIN");
+    let pending;
+    try {
+      await query("SELECT identity_private.lock_business($1)", [business]);
+      pending = api.client
+        .$queryRawUnsafe(
+          "SELECT identity_api.save_employee($1,$2::uuid,NULL,'Race','cashier',ARRAY[$3::uuid],true,NULL,gen_random_uuid()) AS result",
+          encoded(m),
+          c.id,
+          north,
+        )
+        .then((r) => r[0].result);
+      const [update] = await query(
+        "SELECT identity_api.save_employee($1,$2,NULL,'Changed',$3,$4,true,NULL,gen_random_uuid()) AS result",
+        [encoded(primary), c.id, next.role, next.branches],
+      );
+      assert.equal(update.result, "ok");
+      await query("COMMIT");
+    } catch (e) {
+      await query("ROLLBACK");
+      throw e;
+    }
+    assert.equal(await pending, "forbidden");
+    assert.equal((await redeem(issue.body.code)).status, 400);
+    await edit(m, c.id, details()).expect(403);
+  }
+});
 if (process.env.STOCKFLOW_REVERSE_IDENTITY === "1") cases.reverse();
 for (const { title, body } of cases) register(title, body);

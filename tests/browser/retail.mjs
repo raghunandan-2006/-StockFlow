@@ -1,6 +1,6 @@
 // F02/F07–F14/F22. Synthetic browser tests use the normal session and ledger.
 import assert from "node:assert/strict";
-import { button, press, see, inspect } from "./survey.mjs";
+import { navigate, button, press, see, inspect } from "./survey.mjs";
 
 async function tab(p, target) {
   for (let i = 0; i < 60; i++) {
@@ -27,15 +27,17 @@ async function cashier(ctx) {
   await tab(p, p.locator("[name=password]"));
   await p.keyboard.type(ctx.f.pass);
   await enter();
-  await see(p, "My account");
+  await p.locator(".counter").waitFor();
   await p.reload();
-  await see(p, "My account");
+  await p.locator(".counter").waitFor();
+  await navigate(p, "My account");
+  await button(p, "Open menu").click();
   const cookies = await p.context().cookies();
   assert.ok(cookies.some((c) => c.name === "stockflow" && c.httpOnly && c.sameSite === "Lax"));
   assert.equal(await p.evaluate(() => document.cookie.includes("stockflow=")), false);
-  assert.equal(await button(p, "Employees").count(), 0);
-  assert.equal(await button(p, "Audit history").count(), 0);
-  assert.equal(await button(p, "Business dashboard").count(), 0);
+  assert.equal(await button(p, "Staff & Access").count(), 0);
+  assert.equal(await button(p, "Activity history").count(), 0);
+  assert.equal(await button(p, "Reports").count(), 0);
   assert.equal(await button(p, "Demand planning").count(), 0);
   const foreign = await ctx.f.one("SELECT id FROM branch WHERE business_id<>$1 LIMIT 1", [
     ctx.f.tenant,
@@ -82,7 +84,7 @@ async function errors(p) {
     },
     { times: 1 },
   );
-  await tab(p, button(p, "Sales and inventory"));
+  await tab(p, button(p, "New bill"));
   await p.keyboard.press("Enter");
   await see(p, "Loading records");
   release();
@@ -120,16 +122,16 @@ export async function retail(ctx, manager) {
   // Nine sellable units in the fixture and two just received.
   await p.keyboard.type("11");
   await p.keyboard.press("Enter");
-  await see(p, "Total INR 115.50");
-  await press(manager, "Sales and inventory");
-  await press(manager, "Adjustments");
+  await see(p, "Total ₹115.50");
+  await navigate(manager, "Stock");
+  await press(manager, "Correct stock");
   const lot = manager.locator("li").filter({ hasText: "SYN-8C" }).first();
   await lot.locator("summary").click();
   await lot.locator("[name=delta]").fill("-1");
   await lot.locator("[name=reason]").fill("Synthetic concurrent change");
-  await press(lot, "Post adjustment");
+  await press(lot, "Save correction");
   await see(manager, "Adjusted SYN-8C");
-  await tab(p, button(p, "Confirm sale"));
+  await tab(p, button(p, "Complete sale"));
   await p.keyboard.press("Enter");
   await see(p, "Insufficient eligible stock");
   assert.equal(await p.locator("[role=alert]:focus").count(), 1);
@@ -139,7 +141,7 @@ export async function retail(ctx, manager) {
   await p.keyboard.press("Control+a");
   await p.keyboard.type("1");
   await p.keyboard.press("Enter");
-  await see(p, "Total INR 10.50");
+  await see(p, "Total ₹10.50");
   let sends = 0;
   await p.route("**/retail/*/sales", async (route) => {
     sends++;
@@ -149,7 +151,7 @@ export async function retail(ctx, manager) {
       await route.abort();
     } else await route.continue();
   });
-  const confirm = button(p, "Confirm sale");
+  const confirm = button(p, "Complete sale");
   await tab(p, confirm);
   await p.keyboard.press("Enter");
   await p.keyboard.press("Enter");
@@ -160,9 +162,15 @@ export async function retail(ctx, manager) {
   await tab(p, confirm);
   await p.keyboard.press("Enter");
   await see(p, "Sale confirmed");
-  await see(p, "Total INR 10.50");
+  await see(p, "Total ₹10.50");
   await p.locator(".paper h2:focus").waitFor();
   assert.equal(sends, 2);
+  await p.emulateMedia({ media: "print" });
+  assert.ok(await p.locator(".paper .totals").isVisible());
+  assert.equal(await p.locator(".paper button:visible").count(), 0);
+  assert.ok(await p.locator(".rail").isHidden());
+  await p.emulateMedia({ media: "screen" });
+  await inspect(p, "receipt", ctx);
   assert.equal(
     (
       await ctx.f.one("SELECT count(*)::int n FROM sale WHERE actor_id=$1", [
@@ -179,15 +187,15 @@ export async function retail(ctx, manager) {
   await see(p, "Awaiting review");
   await see(p, "Estimated refund");
   assert.equal(await p.getByText("Inspect and decide").count(), 0);
-  await press(manager, "Sales and inventory");
-  await press(manager, "Returns");
+  await navigate(manager, "Returns");
   await manager.getByText("Inspect and decide").click();
   await manager.selectOption("[name=inspection0]", "sellable");
   await inspect(manager, "refund", ctx);
   await press(manager, "Approve and record refund");
-  await see(manager, "Refund INR 10.50 cash");
+  await see(manager, "Refund ₹10.50 cash");
   console.log("STEP F12/F13 adjustment, count, reconcile and ledger");
-  await press(manager, "Adjustments");
+  await navigate(manager, "Stock");
+  await press(manager, "Correct stock");
   const row = manager.locator("li").filter({ hasText: "SYN-8C" }).first();
   await manager.setViewportSize({ width: 320, height: 900 });
   await row.waitFor();
@@ -197,7 +205,7 @@ export async function retail(ctx, manager) {
   await manager.keyboard.type("1");
   await tab(manager, row.locator("[name=reason]"));
   await manager.keyboard.type("Synthetic check");
-  await tab(manager, button(row, "Post adjustment"));
+  await tab(manager, button(row, "Save correction"));
   await manager.keyboard.press("Enter");
   await see(manager, "Adjusted SYN-8C");
   await press(row, "Start count");
@@ -206,7 +214,7 @@ export async function retail(ctx, manager) {
   await manager.fill("[name=reason]", "Synthetic recount");
   await press(manager, "Reconcile count");
   await see(manager, "Counted 1");
-  await press(manager, "Movements");
+  await press(manager, "Stock history");
   await see(manager, "Synthetic recount");
   await p.close();
 }

@@ -4,18 +4,20 @@ Initial scope: one business, one stock location, online operation, integer sella
 
 ## Permission matrix
 
-Each user belongs to one business. Deny unspecified actions. “Own” means the authenticated employee's transactions in the same business. Managers have operational authority, not owner administration rights.
+Each user belongs to one business. Deny unspecified actions. “Own” means the authenticated employee's transactions in the same business. D49 limits delegated manager access to cashiers in their business whose entire active branch set they cover. New assignments require the same coverage. The owner and manager must each cover the full branch set for delegated recovery. The API verifies authorization independently of workspace navigation.
 
 | Action | Owner | Manager | Cashier |
 |---|---|---|---|
 | Sign in/out, change own password | Self | Self | Self |
-| Invite, disable, assign roles; view security audit | Yes | No | No |
+| List, invite, edit, activate, deactivate and reset staff | Fully scoped accounts | Fully scoped cashiers only | No |
+| Assign elevated roles or view activity history | Yes | No | No |
 | Read active catalog, prices and sellable availability | Yes | Yes | Yes |
 | Maintain products/categories, suppliers and orders; receive lots | Yes | Yes | No |
 | Create sale / read receipts | Yes / all | Yes / all | Yes / own |
 | Request return / approve and post refund | Yes / yes | Yes / yes | Own sale / no |
 | Count, reconcile, adjust; view lots, alerts and movements | Yes | Yes | No |
-| View analytics, costs, forecasts; draft reorder | Yes | Yes | No |
+| Read scoped analytics and costs | Reports and API | API, operational costs in UI | No |
+| Forecast and reorder authorization | Yes | Yes | No |
 | Catalog CSV import/export | Yes | Yes | No |
 
 ## Functional release contracts
@@ -26,7 +28,7 @@ IDs link scope to roadmap gates and [test evidence](PROGRESS.md). A passing blue
 |---|---|---|
 | [x] F01 | Authentication/session | Logout, password reset and deactivation invalidate affected sessions; expired cookies cannot authorize. |
 | [ ] F02 | RBAC | Every protected action passes positive and negative matrix tests including cross-business IDs. |
-| [x] F03 | Employees | Owner can invite, change roles and disable employees; last active owner cannot be removed even concurrently. |
+| [x] F03 | Staff & Access | Owners can invite, change roles and disable staff. Managers can manage fully covered cashiers. Concurrent actions cannot remove the last active owner. |
 | [x] F04 | Products/categories | Unique business SKU; archived items retain historical references and cannot be sold. |
 | [x] F05 | Suppliers | Archive blocks new orders but preserves order history. |
 | [x] F06 | Purchase orders | Draft, submit, partially receive, complete or cancel remaining units; duplicate receipt never increases stock twice. |
@@ -76,3 +78,7 @@ The [reliability review](SCALABILITY.md) covers F01/F02, F06–F14, F17/F18 and 
 ## Phase 8C evidence
 
 The [keyboard and accessibility review](ACCESSIBILITY.md) and [browser matrix](BROWSER_COMPATIBILITY.md) extend local F22 evidence. Keep the existing F22 mark limited to its original acceptance condition. F02/F19/F21 now have schema 12 read-only owner history, scoped HTTP, role denial, pagination and browser evidence. Native Chrome zoom covers selected screens. F02 deployment review, F08 sustained staging and F22 assisted review remain open. No checkbox changed.
+
+## Phase 8I-C evidence
+
+D50 · [Disposable retail review](RETAIL_ACCEPTANCE.md) covers local F01–F16/F19/F21/F22. All 22 requirements and checkbox states remain. F02 deployed access review, F08 sustained freshness and F22 assisted verification stay open. No F17/F18 activation or new F20 claim.

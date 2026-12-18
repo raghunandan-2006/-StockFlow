@@ -18,7 +18,7 @@ export const tabs: Record<Kind, string> = {
   offers: "Supplier products",
   orders: "Purchase orders",
   lots: "Batches",
-  movements: "Movements",
+  movements: "Stock history",
   csv: "Catalog CSV",
 };
 export const scoped = (kind: Kind) => ["orders", "lots", "movements"].includes(kind);

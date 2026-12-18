@@ -32,3 +32,65 @@
 .supply a {
   text-decoration: underline;
 }
+.summary {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  flex: 1 1 360px;
+}
+.summary > div {
+  flex: 1 1 180px;
+}
+.summary p {
+  margin-top: 4px;
+}
+.supply .choice {
+  flex: 1 1 160px;
+}
+.supply .choice button {
+  margin-top: 6px;
+}
+.access .editor,
+.supply fieldset {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+}
+.editor > p,
+.editor .actions {
+  grid-column: 1/-1;
+}
+.supply section > .summary {
+  margin-top: 20px;
+}
+.supply .summary + dl {
+  background: #f6faf8;
+  padding: 16px;
+  border-radius: 12px;
+}
+.supply li .quiet {
+  min-width: 90px;
+}
+.supply .actions + form {
+  margin-top: 12px;
+}
+.supply fieldset legend {
+  padding-inline: 8px;
+}
+
+.editor details {
+  grid-column: 1/-1;
+}
+.editor details label {
+  display: block;
+  margin-top: 10px;
+}
+.editor label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.supply .editor label:has(input[type="checkbox"]) input {
+  order: -1;
+}

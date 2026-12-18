@@ -35,7 +35,7 @@ export function filters(kind: string, value: unknown) {
   return result;
 }
 
-export function command(kind: string, body: unknown) {
+export function command(kind: string, body: unknown, upi = false) {
   if (kind === "sales" || kind === "quote") {
     const row = fields(
       body,
@@ -50,7 +50,11 @@ export function command(kind: string, body: unknown) {
     if (kind === "quote") return { lines };
     const revision = string(row.revision, 64);
     check(/^[a-f0-9]{64}$/.test(revision));
-    check(["cash", "card", "other"].includes(string(row.method)));
+    check(
+      (upi ? ["cash", "upi", "card", "other"] : ["cash", "card", "other"]).includes(
+        string(row.method),
+      ),
+    );
     return { request_key: key(row.request_key), lines, revision, method: row.method };
   }
   if (kind === "counts") {

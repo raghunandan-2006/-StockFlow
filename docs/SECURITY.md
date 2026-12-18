@@ -42,13 +42,13 @@ PostgreSQL counts credential attempts, including successes, across instances. A 
 
 ### Reset and privilege review · F01–F03, F21
 
-Only a reauthenticated owner can initiate a reset for another active employee whose entire branch set they cover. No anonymous reset request can disable a credential. The transaction removes the previous verifier, revokes sessions, replaces the single-use code digest and records the actor and target. A password candidate derived before the reset fails if checked after it commits. A session issued or rotated just before the reset is revoked. The employee must choose a fresh passphrase. No historical password comparison is retained.
+A reauthenticated owner can initiate a reset for another active employee whose entire branch set they cover. Under D49 a reauthenticated manager may reset an active cashier only within the same full scope and with credentialed owner recovery coverage. No anonymous reset request can disable a credential. The transaction removes the previous verifier, revokes sessions, replaces the single-use code digest and records the actor and target. A password candidate derived before the reset fails if checked after it commits. A session issued or rotated just before the reset is revoked. The employee must choose a fresh passphrase. No historical password comparison is retained.
 
-An expired, lost or cancelled code requires a fresh handoff by a verified owner. Only redemption of the newest unexpired code can set the new password. Reactivation cannot restore a retired verifier. A pending owner cannot count toward the last-owner invariant. The API also blocks owner changes that strand pending accounts outside every credentialed owner's branch scope. The [recovery procedure](IDENTITY.md) includes the migration preflight and offline boundary.
+An expired, lost or cancelled code requires a fresh handoff by a verified, authorized owner or cashier’s manager. Only redemption of the newest unexpired code can set the new password. Reactivation cannot restore a retired verifier. A pending owner cannot count toward the last-owner invariant. The API also blocks owner changes that strand pending accounts outside every credentialed owner's branch scope. The [recovery procedure](IDENTITY.md) includes the migration preflight and offline boundary.
 
 The runtime role receives the salt for a single login and sends an Argon2id candidate over the trusted database connection. Treat the candidate as secret. Disable SQL bind-value logging and restrict database diagnostics. Schema 12 grants eleven identity functions including the recovery binding and scoped audit reader. These run with a non-superuser owner and a pinned search path, following [PostgreSQL definer guidance](https://www.postgresql.org/docs/17/sql-createfunction.html#SQL-CREATEFUNCTION-SECURITY). Keep runtime credentials isolated. A compromised runtime can submit candidates directly outside HTTP throttling. A live stolen cookie remains a bearer credential until revoked or expired. Recheck deployment logging, TLS and proxy configuration before rollout.
 
-Anonymous login gives generic failure responses and performs Argon2id even without a credential. Timing equivalence has not been measured. Login names remain globally unique under the original schema. An authorized owner creating an employee can learn that a name is unavailable, without receiving another business's identity or membership data.
+Anonymous login gives generic failure responses and performs Argon2id even without a credential. Timing equivalence has not been measured. Login names remain globally unique under the original schema. An authorized staff administrator creating an account can learn that a name is unavailable, without receiving another business's identity or membership data.
 
 ### Assurance mapping
 
@@ -56,7 +56,7 @@ Use [ASVS 5.0.0](https://github.com/OWASP/ASVS/blob/v5.0.0/5.0/docs_en/OWASP_App
 
 | Controls sampled | Evidence |
 |---|---|
-| V7.2.4, V7.3.1–2, V7.4.1–3 | PostgreSQL identity tests exercise login replacement, explicit rotation, expiration, logout, disable, change and reset. Owner reauthentication for issuing another employee's code keeps the actor's session. |
+| V7.2.4, V7.3.1–2, V7.4.1–3 | PostgreSQL identity tests exercise login replacement, explicit rotation, expiration, logout, disable, change and reset. Administrator reauthentication for issuing another employee's code keeps the actor's session. |
 | V7.4.4 | Frontend access tests exercise sign-out and expired-session recovery. The Phase 4 Chrome walkthrough verified sign-out and signing back in as a cashier on the same browser. Assistive-technology review remains open. |
 | V8.2.1–3 | Matrix and validation tests plus limited-login PostgreSQL requests covering role, tenant, full branch scope and writable fields. |
 

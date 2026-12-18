@@ -71,8 +71,8 @@ const keyed = (body) => ({ request_key: id(), ...body });
 test("F01/F02/F03 owner administration, handoff policy and recovery code reuse", async () => {
   const login = "synthetic" + id().replaceAll("-", "");
   const details = { name: "Synthetic member", role: "cashier", branches: [site] };
-  const { code } = await check("owner", "employees", { ...details, login }, "owner", 201);
-  const directory = await check("owner", "employees?q=" + login, undefined, "owner");
+  const { code } = await check("owner", "employees", { ...details, login }, "operations", 201);
+  const directory = await check("owner", "employees?q=" + login, undefined, "operations");
   const target = "employees/" + directory.employees[0].id;
   const redeem = (code, password) => call("guest", "password-resets", { code, password });
   const reject = await redeem(code, login.toUpperCase()).expect(400);
@@ -80,14 +80,14 @@ test("F01/F02/F03 owner administration, handoff policy and recovery code reuse",
   await redeem(code, password).expect(200);
   await redeem(code, password).expect(400);
   const edit = { ...details, active: true };
-  await check("owner", target, edit, "owner", 200, "patch");
+  await check("owner", target, edit, "operations", 200, "patch");
   await call("owner", "employees/" + foreign.member_id, edit, "patch").expect(403);
   await call("owner", target, { ...edit, branches: [other] }, "patch").expect(403);
   const issue = await check(
     "owner",
     target + "/reset",
     { currentPassword: password },
-    "owner",
+    "operations",
   );
   await redeem(issue.code, login + "!").expect(400);
   await redeem(issue.code, token()).expect(200);

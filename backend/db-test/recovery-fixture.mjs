@@ -71,8 +71,8 @@ export async function fingerprint(db) {
       "SELECT migration_name,checksum FROM _prisma_migrations WHERE finished_at IS NOT NULL AND rolled_back_at IS NULL ORDER BY migration_name",
     )
   ).rows;
-  assert.equal(history.length, 13);
-  assert.equal(names.length, 13);
+  assert.equal(history.length, 14);
+  assert.equal(names.length, 14);
   for (const [i, name] of names.entries()) {
     assert.equal(history[i].migration_name, name);
     assert.equal(

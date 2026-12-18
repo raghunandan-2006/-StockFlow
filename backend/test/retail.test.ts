@@ -1,3 +1,4 @@
+import { analyticsQuery } from "../src/analytics/input.ts";
 import { randomUUID } from "node:crypto";
 import { expect, it } from "vitest";
 import { command, filters } from "../src/retail/input.ts";
@@ -44,4 +45,30 @@ it("F02/F07/F11/F12 scopes query keys, dates and states", () => {
   expect(() => filters("movements", { actor_id: id })).toThrow();
   expect(() => filters("constructor", {})).toThrow();
   expect(filters("alerts", { state: "out" })).toEqual({ state: "out", q: "" });
+});
+
+it("F07/F14/F16 keeps UPI opt-in, Other intact and timestamps server-owned", () => {
+  const sale = { lines, request_key: id, revision: "a".repeat(64), method: "upi" };
+  expect(() => command("sales", sale)).toThrow();
+  expect(() => analyticsQuery("sales", { method: "upi" })).toThrow();
+  for (const method of ["cash", "upi", "card", "other"]) {
+    expect(command("sales", { ...sale, method }, true)).toMatchObject({ method });
+    expect(analyticsQuery("sales", { method }, true)).toMatchObject({ method });
+  }
+  expect(() => command("sales", { ...sale, created_at: "2026-12-04" }, true)).toThrow();
+  expect(() => command("sales", { ...sale, method: "wallet" }, true)).toThrow();
+  expect(() => analyticsQuery("inventory", { method: "upi" }, true)).toThrow();
+  expect(() =>
+    command(
+      "decisions",
+      {
+        request_key: id,
+        decision: "approve",
+        return_id: id,
+        method: "upi",
+        parts: [{ allocation_id: id, quantity: "1", inspection: "sellable" }],
+      },
+      true,
+    ),
+  ).toThrow();
 });

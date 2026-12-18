@@ -43,7 +43,7 @@ const app = express();
 const server = createServer(app);
 let browser, database;
 try {
-  const coreOnly = mode === "core";
+  const coreOnly = mode === "core" || mode === "zoom";
   const f = await planningFixture(db, false, { coreOnly });
   if (!coreOnly) await runJob(f.url, f.tenant, f.site);
   const runtime = new URL(process.env.DATABASE_URL);
@@ -90,6 +90,10 @@ try {
       ),
     ),
   );
+  if (coreOnly)
+    app.get(["/staff", /^\/(owner|manager|cashier)(\/login)?$/], (_req, res) =>
+      res.sendFile(resolve(coreAssets ?? "../frontend/dist", "index.html")),
+    );
   app.use(
     createApp(
       readConfig({
@@ -117,7 +121,7 @@ try {
   });
   console.log("Synthetic", engine, browser.version(), mode ?? "full");
   const errors = [];
-  async function start(width = 1280) {
+  async function start(width = 1280, portal) {
     const session = await browser.newContext({
       viewport: { width, height: 900 },
       reducedMotion: "reduce",
@@ -125,16 +129,16 @@ try {
     const p = await session.newPage();
     p.setDefaultTimeout(9000);
     p.on("pageerror", (e) => errors.push(e.name));
-    await p.goto(origin + "/?staff");
+    await p.goto(origin + (portal ? "/" + portal + "/login" : "/?staff"));
     await p.locator("input[name=login]").waitFor();
     return p;
   }
-  async function login(role, width) {
-    const p = await start(width);
+  async function login(role, width, portal = role) {
+    const p = await start(width, coreOnly ? portal : undefined);
     await p.fill("[name=login]", "synthetic-plan-" + role);
     await p.fill("[name=password]", f.pass);
     await p.getByRole("button", { name: "Sign in", exact: true }).click();
-    await p.locator("nav button:enabled").first().waitFor();
+    await p.locator(".topbar select.site:enabled").first().waitFor();
     return p;
   }
   const context = {
@@ -148,7 +152,9 @@ try {
     axe: tools.resolve("axe-core/axe.min.js"),
     baseline: mode === "baseline",
   };
-  if (mode === "readiness") await (await import("./readiness.mjs")).compare(context);
+  if (coreAssets === "--live-vite")
+    await (await import("./navigation.mjs")).navigation(context, errors);
+  else if (mode === "readiness") await (await import("./readiness.mjs")).compare(context);
   else if (mode === "contrast") await (await import("./contrast.mjs")).contrast(context);
   else if (mode === "audit") await (await import("./audit.mjs")).audit(context);
   else if (mode === "copilot") await (await import("./copilot.mjs")).copilot(context);
@@ -157,6 +163,7 @@ try {
     await (await import("./lab.mjs")).measure(context);
   else {
     if (mode !== "flows") await survey(context);
+    if (coreOnly) await (await import("./workspaces.mjs")).workspaces(context);
     if (!mode || mode === "flows" || coreOnly)
       await (await import("./workflows.mjs")).workflows(context);
     if (!mode || coreOnly) await (await import("./audit.mjs")).audit(context);

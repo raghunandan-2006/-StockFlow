@@ -118,3 +118,9 @@ F02/F21 uses a lazy owner-only screen, one parameterized API call and a stable d
 ## Phase 9C · F02/F06/F08/F15–F18/F21/F22
 
 The [synthetic knowledge subsystem](KNOWLEDGE.md) runs inside the existing mock-only router. It indexes authorized fixture packs in process memory, joins document evidence with existing read-only reports and discards superseded generations. No infrastructure or database schema change. See [D43](DECISIONS.md).
+
+## D50 · Local supermarket review
+
+F02/F04/F07–F16/F19/F21/F22. The POS joins two independently authorized, paginated reads in memory. Active product metadata supplies category membership. Only manager and owner sessions can list category records. A bracketed public label in a product description is an optional display hint. No category ID is rendered and the label never determines membership. The shelf sorts by name, then product code, then ID. Brand and pack information are part of product names. Branch retail reads supply current prices and sellable quantities. Visible stock polls every 2.5 seconds without overlapping requests. Each sweep walks all 25-item pages, aborts on unmount and publishes only after the final cursor. The metadata read uses 50-item pages at entry or manual refresh, independent of the stock timer. No cross-page snapshot or reservation is implied. Revalidate at quote and checkout. Cart quantity warnings use last-seen stock.
+
+Owner tables reuse the scoped reporting functions. Branch comparison deliberately omits the branch filter so the server returns assigned branches. The manager held-stock view uses authorized quarantined quantities. No app endpoint, permission, migration, payment enum or posting logic changed. [Fixture and limitations](RETAIL_ACCEPTANCE.md).

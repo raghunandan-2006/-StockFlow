@@ -17,6 +17,7 @@ export function identityRouter(
   config: Config,
   db: PrismaClient | undefined,
   metrics: Metrics,
+  upi = false,
 ) {
   const router = Router();
   const options = {
@@ -119,9 +120,9 @@ export function identityRouter(
       read,
     ),
   );
-  router.use("/analytics", analyticsRouter(db, read));
+  router.use("/analytics", analyticsRouter(db, read, upi));
   router.use("/forecasts", planningRouter(db, read));
-  router.use("/retail", retailRouter(db, read));
+  router.use("/retail", retailRouter(db, read, upi));
   router.use("/supply", supplyRouter(db, read));
   const failure: ErrorRequestHandler = (err, _req, res, next) => {
     if (databaseBusy(err)) err = new Failure(503, "busy");

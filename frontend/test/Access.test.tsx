@@ -13,7 +13,9 @@ const person = {
 const anonymous = { error: "unauthorized" };
 const security = { csrf: "synthetic" };
 function setup(...results: unknown[]) {
-  const fetch = vi.fn(async () => {
+  const fetch = vi.fn(async (url: string) => {
+    if (url.includes("analytics/") || url.includes("/retail/") || url.includes("/supply/"))
+      return Response.json({ error: "busy" }, { status: 503 });
     const result = results.shift();
     return { ok: !!result && !(result as { error?: string }).error, json: async () => result };
   });
@@ -35,11 +37,15 @@ async function click(name: string) {
 }
 it("F01 login, safe identity rendering, limited workspace and logout", async () => {
   const fetch = setup(security, anonymous, security, person, {});
-  input("Employee login", "synthetic");
+  await screen.findByLabelText("Staff login");
+  input("Staff login", "synthetic");
   input("Password", "synthetic sample");
   await click("Sign in");
   expect(await screen.findByText(person.name)).toBeTruthy();
-  expect(screen.queryByText("Invite employee")).toBeNull();
+  expect(screen.queryByText("Add staff")).toBeNull();
+  fireEvent.click(
+    screen.getByText("My account", { selector: "summary span" }).closest("summary")!,
+  );
   await click("Sign out");
   expect(await screen.findByText("You’ve signed out.")).toBeTruthy();
   expect(fetch).toHaveBeenCalledWith(
@@ -52,7 +58,8 @@ it("F01 login, safe identity rendering, limited workspace and logout", async () 
 });
 it("F01 failure is generic and reset requires matching confirmation", async () => {
   setup(security, anonymous, { error: "invalid_credentials" }, {});
-  input("Employee login", "synthetic");
+  await screen.findByLabelText("Staff login");
+  input("Staff login", "synthetic");
   input("Password", "synthetic sample");
   await click("Sign in");
   expect((await screen.findByRole("alert")).textContent).toContain("Sign-in failed");
@@ -69,9 +76,10 @@ it("F01 failure is generic and reset requires matching confirmation", async () =
 it("F02/F03 owner sees empty search, can invite and dismiss the private code", async () => {
   const page = { employees: [], after: null };
   setup(security, { ...person, role: "owner" }, page, { code: "synthetic code" }, page);
+  await click("Staff & Access");
   expect(await screen.findByText(/No matching employees/)).toBeTruthy();
-  await click("Invite employee");
-  input("Employee login", "synthetic-worker");
+  await click("Add staff");
+  input("Staff login", "synthetic-worker");
   input("Display name", "Synthetic worker");
   expect((screen.getByLabelText("North") as HTMLInputElement).checked).toBe(true);
   await click("Create invitation");
@@ -81,6 +89,9 @@ it("F02/F03 owner sees empty search, can invite and dismiss the private code", a
 });
 it("F01 expiry removes protected employee data", async () => {
   setup(security, person, anonymous);
+  fireEvent.click(
+    (await screen.findByText("My account", { selector: "summary span" })).closest("summary")!,
+  );
   await click("Change password");
   input("Current password", "synthetic old");
   input("New password", "synthetic replacement");
@@ -104,6 +115,7 @@ const page = {
 };
 it("F03 owner edits role and active state and must keep a branch", async () => {
   const fetch = setup(security, { ...person, role: "owner" }, page, {}, page);
+  await click("Staff & Access");
   await click("Edit employee-2");
   fireEvent.click(screen.getByLabelText("North"));
   await click("Save changes");
@@ -134,6 +146,7 @@ it("F01/F03 owner must reauthenticate before seeing a reset code", async () => {
     { error: "reauth_failed" },
     { code: "synthetic handoff" },
   );
+  await click("Staff & Access");
   await click("Reset password for employee-2");
   input("Your current password", "synthetic wrong");
   await click("Issue reset code");
@@ -150,6 +163,7 @@ it("F01/F03 reissues an expired code through owner verification only", async () 
   const fetch = setup(security, { ...person, role: "owner" }, pending, {
     code: "synthetic replacement code",
   });
+  await click("Staff & Access");
   await click("Reissue code for employee-2");
   expect(screen.getByText(/disables their old password/)).toBeTruthy();
   expect((screen.getByLabelText("Your current password") as HTMLInputElement).required).toBe(

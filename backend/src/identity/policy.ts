@@ -3,6 +3,7 @@ export type Role = "owner" | "manager" | "cashier";
 export const isRole = (s: string): s is Role => ["owner", "manager", "cashier"].includes(s);
 const everyone = ["session", "password.self", "catalog.read", "sale.post"];
 const operations = [
+  "cashiers.manage",
   "catalog.write",
   "supplier.manage",
   "order.manage",

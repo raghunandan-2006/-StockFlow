@@ -228,7 +228,9 @@ try {
   } finally {
     await pool.end();
   }
-  if (process.argv.includes("--local-demo")) {
+  if (process.argv.includes("--supermarket")) {
+    runNode("../tests/supermarket/run.mjs", ...process.argv.slice(3));
+  } else if (process.argv.includes("--local-demo")) {
     assert.equal(independent, false);
   } else if (independent) {
     runNode("scripts/independent-9d/run.mjs");

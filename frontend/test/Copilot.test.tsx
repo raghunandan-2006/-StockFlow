@@ -30,7 +30,9 @@ const result = {
 };
 const click = (name: string) => fireEvent.click(screen.getByRole("button", { name }));
 function setup(...responses: unknown[]) {
-  const fetch = vi.fn(async () => {
+  const fetch = vi.fn(async (url: string) => {
+    if (url.includes("analytics/") || url.includes("/retail/") || url.includes("/supply/"))
+      return Response.json({ error: "busy" }, { status: 503 });
     const next = await responses.shift();
     return next instanceof Response ? next : Response.json(next);
   });
@@ -59,6 +61,7 @@ it("F02 hides copilot navigation for cashiers", async () => {
 it("F02/F22 shows the disabled staff view without a submit control", async () => {
   setup({ csrf: "sample" }, me, { mode: "off" });
   render(<Access />);
+  fireEvent.click(await screen.findByRole("button", { name: "My account" }));
   fireEvent.click(await screen.findByRole("button", { name: "Business copilot" }));
   await screen.findByText("Business copilot is turned off.");
   expect(document.activeElement).toBe(
@@ -136,11 +139,12 @@ it("F01/F22 removes the demo after protected session loss", async () => {
     Response.json({ error: "unauthorized" }, { status: 401 }),
   );
   render(<Access />);
+  fireEvent.click(await screen.findByRole("button", { name: "My account" }));
   fireEvent.click(await screen.findByRole("button", { name: "Business copilot" }));
   await screen.findByLabelText("Question");
   click("How much stock is sellable?");
   click("Ask demo");
-  await screen.findByLabelText("Employee login");
+  await screen.findByLabelText("Staff login");
   expect(screen.queryByText("Ask demo")).toBeNull();
 });
 it("F02/F22 renders safe errors, rejects unlinked evidence and supports retry and abstention", async () => {

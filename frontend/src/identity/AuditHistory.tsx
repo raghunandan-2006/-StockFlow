@@ -1,3 +1,4 @@
+import { useLanguage } from "../language";
 // F02/F21/F22. Read-only workspace. Never persist event metadata or query strings.
 import { useState, useEffect, useLayoutEffect, useRef, type FormEvent } from "react";
 import { api, ApiError, type Branch } from "./api";
@@ -28,7 +29,61 @@ type Page = {
 type Query = { filters: Record<string, string>; pages: string[]; people: string[] };
 const initial: Query = { filters: {}, pages: [], people: [] };
 
+const actions: Record<string, string> = {
+  "sale.post": "Sale posting",
+  "order.create": "Purchase order creation",
+  "order.submit": "Purchase order submission",
+  "order.cancel": "Purchase order cancellation",
+  "order.receive": "Receive stock",
+  "return.request": "Return request",
+  "refund.post": "Refund posting",
+  "forecast.publish": "Forecast publication",
+  "reorder.approved": "Reorder approval",
+  "reorder.rejected": "Reorder rejection",
+  "retail.counts": "Stock count",
+  "retail.returns": "Return processing",
+  "retail.decisions": "Return decision",
+  "retail.adjustments": "Stock adjustment",
+  "retail.reconcile": "Stock reconciliation",
+  "retail.cancel": "Count cancellation",
+  "retail.policy": "Stock policy change",
+  "retail.acknowledge": "Alert acknowledgement",
+  "products.save": "Product update",
+  "categories.save": "Category update",
+  "tax_codes.save": "Tax code update",
+  "suppliers.save": "Supplier update",
+  "offers.save": "Supplier offer update",
+  "catalog.import": "Catalog import",
+  "employee.created": "Employee creation",
+  "employee.updated": "Employee update",
+  "employee.activated": "Employee activation",
+  "employee.deactivated": "Employee deactivation",
+  "invite.issued": "Invitation",
+  "role.assigned": "Role assignment",
+  "branches.assigned": "Branch assignment",
+  "reset.issued": "Password reset request",
+  "reset.secured": "Account protection",
+  "password.changed": "Password change",
+  "password.reset": "Password reset",
+  "login.failed": "Sign-in attempt",
+  "login.success": "Sign-in",
+  "reauth.failed": "Reauthentication attempt",
+  "owner.provisioned": "Owner setup",
+  "session.rotated": "Session renewal",
+  "session.revoked": "Signed out for security",
+  logout: "Sign out",
+};
+const descriptions: Record<string, string> = {
+  "Stock adjustment succeeded.": "Stock quantity corrected.",
+  "Sale posting succeeded.": "Sale completed.",
+  "Purchase order submission succeeded.": "Purchase approved.",
+  "Goods receipt succeeded.": "Stock received.",
+  "Sign-in succeeded.": "Signed in.",
+  "Session revocation succeeded.": "Signed out for security.",
+  "Employee deactivation succeeded.": "Employee account deactivated.",
+};
 function Events({ page }: { page: Page }) {
+  const { t } = useLanguage();
   const clock = new Intl.DateTimeFormat("en-GB", {
     dateStyle: "medium",
     timeStyle: "long",
@@ -40,16 +95,19 @@ function Events({ page }: { page: Page }) {
         <li key={entry.id}>
           <div>
             <time dateTime={entry.timestamp}>{clock.format(new Date(entry.timestamp))}</time>
-            <strong>{entry.summary}</strong>
-            <code>{entry.action}</code>
+            <strong>{t(descriptions[entry.summary] ?? entry.summary)}</strong>
           </div>
           <div>
             <strong>{entry.actor?.name ?? "Actor unavailable"}</strong>
             {entry.branch?.name ?? "Business-wide"}
           </div>
           <div>
-            {entry.resourceType.replaceAll("_", " ")}
-            <code>{entry.resourceId}</code>
+            <details>
+              <summary>{t("Reference details")}</summary>
+              <code>{entry.action}</code>
+              {entry.resourceType.replaceAll("_", " ")}
+              <code>{entry.resourceId}</code>
+            </details>
           </div>
         </li>
       ))}
@@ -58,6 +116,7 @@ function Events({ page }: { page: Page }) {
 }
 
 export default function AuditHistory({ branches }: { branches: Branch[] }) {
+  const { t } = useLanguage();
   const [query, setQuery] = useState(initial);
   const [page, setPage] = useState<Page>();
   const [error, setError] = useState("");
@@ -125,17 +184,17 @@ export default function AuditHistory({ branches }: { branches: Branch[] }) {
   }
   return (
     <section className="panel audit">
-      <p className="eyebrow">Owner records</p>
-      <PageHeading>Audit history</PageHeading>
+      <p className="eyebrow">{t("Owner records")}</p>
+      <PageHeading>Activity history</PageHeading>
       {error ? (
         <>
           <p className="error" ref={feedback} tabIndex={-1} role="alert">
-            {error}
+            {t(error)}
           </p>
           <div className="actions">
-            <button onClick={() => load(query)}>Try again</button>
+            <button onClick={() => load(query)}>{t("Try again")}</button>
             <button className="quiet" onClick={() => load(initial)}>
-              Clear filters
+              {t("Clear filters")}
             </button>
           </div>
         </>
@@ -151,17 +210,17 @@ export default function AuditHistory({ branches }: { branches: Branch[] }) {
           </p>
           <form onSubmit={submit} aria-label="Audit filters">
             <label>
-              From
+              {t("From")}
               <input required name="from" type="date" defaultValue={page.from} />
             </label>
             <label>
-              Through
+              {t("Through")}
               <input required name="to" type="date" defaultValue={page.to} />
             </label>
             <label>
-              Branch
+              {t("Branch")}
               <select name="branch" defaultValue={filters.branch ?? ""}>
-                <option value="">All assigned branches</option>
+                <option value="">{t("All assigned branches")}</option>
                 {branches.map((b) => (
                   <option key={b.id} value={b.id}>
                     {b.name}
@@ -170,24 +229,29 @@ export default function AuditHistory({ branches }: { branches: Branch[] }) {
               </select>
             </label>
             <label>
-              Action
+              {t("Action")}
               <select name="action" defaultValue={filters.action ?? ""}>
-                <option value="">All actions</option>
+                <option value="">{t("All actions")}</option>
                 {filters.action && !page.actions.includes(filters.action) && (
                   <option value={filters.action}>{filters.action}</option>
                 )}
                 {page.actions.map((a) => (
-                  <option key={a}>{a}</option>
+                  <option key={a} value={a}>
+                    {t(actions[a] ?? "Other activity")}
+                  </option>
                 ))}
               </select>
             </label>
             <label>
-              Actor
+              {t("Actor")}
               <select ref={actorSelect} name="actor" defaultValue={filters.actor ?? ""}>
-                <option value="">All actors</option>
+                <option value="">{t("All actors")}</option>
                 {page.actors.map((a) => (
                   <option key={a.id} value={a.id}>
-                    {a.name} · {a.id.slice(0, 8)}
+                    {a.name}
+                    {page.actors.some((other) => other.id !== a.id && other.name === a.name)
+                      ? " · " + a.id.slice(0, 8)
+                      : ""}
                   </option>
                 ))}
               </select>
@@ -213,13 +277,13 @@ export default function AuditHistory({ branches }: { branches: Branch[] }) {
               </div>
             )}
             <div className="actions">
-              <button>Apply filters</button>
+              <button>{t("Apply filters")}</button>
               <button type="button" className="quiet" onClick={() => load(initial)}>
-                Clear filters
+                {t("Clear filters")}
               </button>
             </div>
           </form>
-          <h2>Recent events</h2>
+          <h2>{t("Recent events")}</h2>
           <p role="status" ref={feedback} tabIndex={-1}>
             {page.items.length
               ? "Page " +
@@ -237,7 +301,7 @@ export default function AuditHistory({ branches }: { branches: Branch[] }) {
                 disabled={!pages.length}
                 onClick={() => load({ ...query, filters: dates, pages: pages.slice(0, -1) })}
               >
-                Previous page
+                {t("Previous page")}
               </button>
               <button
                 disabled={!page.after}
@@ -245,7 +309,7 @@ export default function AuditHistory({ branches }: { branches: Branch[] }) {
                   load({ ...query, filters: dates, pages: [...pages, page.after!] })
                 }
               >
-                Next page
+                {t("Next page")}
               </button>
             </div>
           )}

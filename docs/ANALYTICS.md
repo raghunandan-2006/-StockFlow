@@ -1,7 +1,7 @@
 
 # Business dashboard and analytics · F15, F16, F22
 
-Open **Staff sign in** and choose **Business dashboard**. Owners and managers can select all assigned branches or one of those branches. Cashiers retain their existing sales and receipt screens. Reports cover sales, revenue and gross profit, inventory and procurement. Chart values have expandable keyboard-accessible data tables.
+Sign in as owner and choose **Reports**. **Business overview** opens on today at the working branch. On Today the chart and top products use the last seven days. On other selections they use the selected period. Gross margin, payment groups and lowest gross sales among sold products follow the selected period. The optional branch table covers all assigned branches. Current stock and recent bills are independent of the sales period. In Reports, the Branch filter can override the working branch for that report. Owners can select all assigned branches or one of them. Managers use Store overview with filtered operational queues. Their existing API analytics scope remains unchanged. Ranked products use gross sales before refunds. The lowest list excludes unsold items. Use the inventory report for its distinct no-sales flag. Recorded Other can include UPI. No UPI-only total can be inferred. A plus after a queue count signals further pages. Current alerts can include catalog items without lots or thresholds, beyond the inventory report’s tracked set. Cashiers retain their existing sales and receipt screens. Reports cover sales, revenue and gross profit, inventory and procurement. Chart values have expandable keyboard-accessible data tables.
 
 ## Sales and finance
 

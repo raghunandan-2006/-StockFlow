@@ -1,5 +1,18 @@
 # StockFlow browser verification
 
+## Phase 8I
+
+16 December 2026 · F01–F22. The release checklist and human review remain open. The [local walkthrough](LOCAL.md#interactive-review) and [engineering review](PROGRESS.md#phase-8i-local-retail-review) describe restrictions and remaining gaps. Earlier evidence below refers to older bundles.
+
+Reproduce with the installed workspace, existing browser binaries and pinned local PostgreSQL image. Build with `npm.cmd run build`, then use `node backend/scripts/verify-db.mjs --browser ENGINE core` separately for chromium, firefox and webkit. The review used an identical secondary build under ignored `tmp/8i/final` via `npm.cmd run build -w frontend -- --outDir ../tmp/8i/final` and an absolute core asset path. Set `$env:STOCKFLOW_SHOTS='after'` for local Chromium capture only. The isolated verifier signs into synthetic accounts and checks that no worker role or prediction was created. Do not run the unrestricted browser mode for core verification.
+
+- Geometry covers 320, 375, 390, 768, 1024, 1280, 1440 and 1920 CSS pixels at 900 px height. Checks cover page width, clipping, control overlap, viewport bounds and selected chart sizing. Wide report data has its own scroll region. The translated samples are a Telugu overview and Hindi checkout. English is the default. Locale switching preserved the ₹10.50 quote. The mobile menu was opened at 375 px with Escape and focus return. The menu and purchase confirmation use native dialogs.
+- The 320 px cashier and adjustment checks use keyboard navigation, including focus-visible outlines, failed-sale recovery, receipt focus, stock counts and access denial. Chromium uses axe-core with WCAG A/AA tags through 2.2 and best practices at 1280 px after resizing. Reduced motion is requested. Chart data is expandable. The verifier also covers 403/429/503 and interrupted requests, session loss and deleted protected views.
+- `node backend/scripts/verify-db.mjs --browser chromium zoom` now uses a worker-free fixture and one labelled synthetic activity event. Native Chromium 158.0.8127.108 zoom in a temporary profile passed all 18 samples. Sign-in, overview, billing, activity, report summary and finance had widths 1280, 640 and 320 CSS px at 100%, 200% and 400% respectively. Document width matched the viewport and zero checked controls were outside.
+- Contrast needs human review. Using linearized sRGB relative luminance against white, body #152e2c measured 14.39 to 1, secondary #506362 6.36, primary #007457 5.78, focus #a74905 5.84, input border #829992 3.03 and the three chart colors 7.52, 6.78 and 6.40. These are token pairs only. Axe marked contrast incomplete on multiple screens. Real device touch, high contrast mode, native speakers, screen readers, magnification with assistive tools and complete manual WCAG review remain outstanding.
+- The final application bundle passed Chromium 158.0.8127.108, Firefox 162.0 and WebKit 27.2. Each checked 31 states across all eight widths. Chromium reported no axe violations, with contrast incomplete on 30 of 31 states. Firefox passed after the revocation test order was corrected. See [failures and fixes](PROGRESS.md#verification-and-failure-log). These local browser engines do not establish compatibility with all Safari or mobile releases.
+- Local review images are untracked. Open `tmp/8i/index.html` from the workspace for paired views and language samples. The 375 px drawer screenshot is separate from the geometry matrix. The overview shows a genuine zero after a fully refunded sale. The initial empty state uses dashes.
+
 ## Core browser verification
 
 To check the application bundle from a clean edge image, extract its /srv directory to a workspace scratch path and pass that absolute path after `core`. The verifier serves those files with the same disposable database and core routes. The separate HTTPS staging suite exercises Caddy and production transport.
@@ -90,3 +103,25 @@ node tests/browser/lighthouse.mjs
 ```
 
 Append `survey`, `flows` or `audit` after an engine for a focused rerun. Full runs include all three. Count the three browser scenarios once, with three engine executions each. The geometry checks, axe states, repeat runs and laboratory probes do not increase the regression count. See [accessibility evidence](ACCESSIBILITY.md) and [quality review](FRONTEND_QUALITY.md).
+
+## Phase 8I-B
+
+F01–F03/F06–F16/F19–F22 · Synthetic, disposable core-only PG17. Chromium 158.0.8127.108, Firefox 162.0 and WebKit 27.2 passed 41 states each at 320, 375, 390, 768, 1024, 1280, 1440 and 1920 CSS pixels. The [gallery](../tmp/8ib/index.html) contains 82 Chromium screenshots. New states cover role choice, the three empty sign-in forms, manager operations and staff, cashier review, receipt, Hindi manager and Telugu cashier. The original owner overview and directory states now capture Business overview and Staff & Access. The populated owner screen follows checkout and refund.
+
+Each browser used independent role contexts. Confirmed cross-portal handling, direct route correction, scoped manager cashier administration, personal counter access, denied API reads, keyboard billing, interrupted checkout, independent refund, owner reporting and audit. CSS print emulation verified receipt totals and hidden interactive controls. The browser print dialog and actual printers were not exercised. The Telugu confirmation button has a separate wrapping check at 320, 375, 1024 and 1280. Chromium also passed 18 native zoom checks covering sign-in, overview, bill, activity and two reporting states at 100%, 200% and 400%.
+
+Chromium axe returned no violations across the 41 screens. Color contrast was incomplete for 40 states. Manual contrast, screen reader, physical devices, native-language and human workflow review remain open. These local results do not establish production compatibility or human acceptance. See [evidence and failures](PROGRESS.md#phase-8i-b-workspace-review).
+
+## Live development navigation
+
+16 December 2026 · F01/F02/F07/F08/F15/F22. [Navigation evidence](PROGRESS.md#phase-8i-b-navigation-repair) · [Local gallery](../tmp/8ib-navigation/index.html). The earlier 41-state runs used built assets. This investigation exercised the running development modules at 1366 × 900.
+
+| Check | Chrome 158.0.8127.108 | Firefox 162.0 | WebKit 27.2 |
+| --- | --- | --- | --- |
+| Fresh demo guest, all three portals, interrupted session lookup and successful Retry | Pass | Pass | Pass |
+| Fresh authenticated owner chart, manager stock activity and cashier products | Pass | Pass | Pass |
+| Reload, direct entry, matching restoration without form flash | Pass | Pass | Pass |
+| Both mismatched portals for each role, switch account, sign out, idle expiry and active revocation | Pass | Pass | Pass |
+| Simulated lazy module 503, recovery action and restored owner chart | Pass | Unrun | Unrun |
+
+Direct guest checks used the existing demo. For authenticated tests the Playwright context used the real local API on disposable synthetic PostgreSQL 17 with schema 14. Browser routing fetched development HTML and modules from 5173 without forwarding cookies. API calls stayed on the disposable origin. The HMR socket was disabled in these contexts. No stored authentication state, mock sign-in, or persistent account changes. Expiry and revocation were applied to disposable sessions only. VS Code's embedded browser was unavailable to automation. Chrome reproduced the issue independently. Interactive acceptance remains open.

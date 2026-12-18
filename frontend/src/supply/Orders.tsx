@@ -1,32 +1,15 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { api } from "../identity/api";
-import type { Page, Row } from "./types";
+import { useLanguage } from "../language";
+import { Choice } from "./Choices";
+import { reference, when } from "../components/format";
+import { useState, type FormEvent } from "react";
+
+import type { Row } from "./types";
 import { ConfirmOrder } from "./ConfirmOrder";
 type Command = (name: string, data: unknown, onSuccess?: () => void) => void;
 
 export function DraftOrder({ save, busy }: { save: (data: unknown) => void; busy: boolean }) {
+  const { t } = useLanguage();
   const [lines, setLines] = useState(1);
-  const [suppliers, setSuppliers] = useState<Row[]>([]);
-  const [products, setProducts] = useState<Row[]>([]);
-  const [catalogStatus, setCatalogStatus] = useState("");
-  async function load(kind: "suppliers" | "products", term = "") {
-    try {
-      const result = await api<Page>(
-        "supply/catalog/" + kind + "?state=true&limit=50&q=" + encodeURIComponent(term),
-      );
-      const update = kind === "suppliers" ? setSuppliers : setProducts;
-      update((previous) => [
-        ...new Map([...previous, ...result.items].map((row) => [row.id, row])).values(),
-      ]);
-      setCatalogStatus(result.items.length ? "" : "No matching active " + kind + ".");
-    } catch {
-      setCatalogStatus("Catalog choices could not load. Search again or enter the record ID.");
-    }
-  }
-  useEffect(() => {
-    void load("suppliers");
-    void load("products");
-  }, []);
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const form = new FormData(event.currentTarget);
@@ -42,69 +25,22 @@ export function DraftOrder({ save, busy }: { save: (data: unknown) => void; busy
   }
   return (
     <form onSubmit={submit}>
-      <p>
-        Search for active choices, then select a suggestion or enter the record ID from its
-        detail page.
-      </p>
-      <p role="status">{catalogStatus}</p>
+      <p>Choose products linked to this supplier under Supplier products.</p>
+      <Choice name="supplier" label="Supplier" kind="suppliers" active required />
       <label>
-        Find a supplier
-        <input
-          type="search"
-          onChange={(event) => {
-            const value = event.target.value;
-            if (value.length >= 2) void load("suppliers", value);
-          }}
-          maxLength={80}
-        />
-      </label>
-      <label>
-        Supplier ID
-        <input name="supplier" list="draft-suppliers" required />
-      </label>
-      <datalist id="draft-suppliers">
-        {suppliers.map((row) => (
-          <option key={row.id} value={row.id}>
-            {String(row.name)}
-          </option>
-        ))}
-      </datalist>
-      <label>
-        Find a product
-        <input
-          type="search"
-          onChange={(event) => {
-            const value = event.target.value;
-            if (value.length >= 2) void load("products", value);
-          }}
-          maxLength={80}
-        />
-      </label>
-      <datalist id="draft-products">
-        {products.map((row) => (
-          <option key={row.id} value={row.id}>
-            {String(row.name)}
-            {row.sku ? " · " + String(row.sku) : ""}
-          </option>
-        ))}
-      </datalist>
-      <label>
-        Expected delivery
+        {t("Expected delivery")}
         <input name="expected" type="date" />
       </label>
       {Array.from({ length: lines }, (_, i) => (
         <fieldset key={i}>
           <legend>Line {i + 1}</legend>
+          <Choice name={"product" + i} label="Product" kind="products" active required />
           <label>
-            Product ID
-            <input name={"product" + i} list="draft-products" required />
-          </label>
-          <label>
-            Ordered quantity
+            {t("Ordered quantity")}
             <input name={"quantity" + i} required inputMode="decimal" />
           </label>
           <label>
-            Unit cost before GST
+            {t("Unit cost before GST")}
             <input name={"cost" + i} required inputMode="decimal" />
           </label>
         </fieldset>
@@ -116,7 +52,7 @@ export function DraftOrder({ save, busy }: { save: (data: unknown) => void; busy
           onClick={() => setLines(lines + 1)}
           disabled={lines >= 30 || busy}
         >
-          Add line
+          {t("Add line")}
         </button>
         <button
           type="button"
@@ -124,9 +60,9 @@ export function DraftOrder({ save, busy }: { save: (data: unknown) => void; busy
           onClick={() => setLines(lines - 1)}
           disabled={lines === 1 || busy}
         >
-          Remove last line
+          {t("Remove last line")}
         </button>
-        <button disabled={busy}>Save draft</button>
+        <button disabled={busy}>{t("Save draft")}</button>
       </div>
     </form>
   );
@@ -140,6 +76,7 @@ export function OrderActions({
   busy: boolean;
   command: Command;
 }) {
+  const { t } = useLanguage();
   const [receiving, setReceiving] = useState(false);
   const [batches, setBatches] = useState(1);
   const [draft, setDraft] = useState<{
@@ -209,7 +146,7 @@ export function OrderActions({
             aria-expanded={receiving}
             onClick={() => setReceiving(!receiving)}
           >
-            Receive batches
+            {t("Receive stock")}
           </button>
         )}
       </div>
@@ -219,7 +156,7 @@ export function OrderActions({
             <fieldset key={index} disabled={busy}>
               <legend>Batch {index + 1}</legend>
               <label>
-                Order line
+                {t("Order line")}
                 <select name={"order-line-" + index} required>
                   <option value="">Select a line</option>
                   {lines.map((line) => (
@@ -230,15 +167,15 @@ export function OrderActions({
                 </select>
               </label>
               <label>
-                Quantity received
+                {t("Quantity received")}
                 <input name={"quantity-" + index} required inputMode="decimal" />
               </label>
               <label>
-                Batch code
+                {t("Batch code")}
                 <input name={"lot-" + index} required maxLength={64} />
               </label>
               <label>
-                Expiry date
+                {t("Expiry date")}
                 <input name={"expiry-" + index} type="date" />
               </label>
             </fieldset>
@@ -250,7 +187,7 @@ export function OrderActions({
               disabled={busy || batches >= 30}
               onClick={() => setBatches(batches + 1)}
             >
-              Add batch
+              {t("Add batch")}
             </button>
             <button
               type="button"
@@ -260,7 +197,7 @@ export function OrderActions({
             >
               Remove last batch
             </button>
-            <button disabled={busy}>Post receipt</button>
+            <button disabled={busy}>{t("Post receipt")}</button>
             {draft && (
               <button
                 type="button"
@@ -280,7 +217,7 @@ export function OrderActions({
           <ul>
             {(row.receipts as Row[]).map((item) => (
               <li key={item.id}>
-                {item.id} · {String(item.created_at)}
+                {reference(item.id)} · {when(String(item.created_at))}
               </li>
             ))}
           </ul>

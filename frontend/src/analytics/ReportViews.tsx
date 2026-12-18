@@ -1,3 +1,4 @@
+import { useLanguage } from "../language";
 import { useId } from "react";
 import {
   Bar,
@@ -32,7 +33,8 @@ const names: Record<string, string> = {
   gst_collected: "GST collected",
   gst_refunded: "GST refunded",
   sales_after_refunds: "Sales after refunds, including GST",
-  refunds: "Recorded refunds",
+  refunds: "Refunds",
+  gross_sales: "Total sales before refunds",
   legacy_sales: "Unpaid legacy sales",
   no_sales: "No recorded sales with history",
   sellable_value: "Sellable stock value",
@@ -48,17 +50,18 @@ const financial =
   /^(gross_sales|sales_after_refunds|refunds|revenue_ex_gst|gst_collected|gst_refunded|cogs|gross_profit|average_sale|.*_value|ordered_value_with_gst|received_cost_ex_gst)$/;
 // F16. Reuse the formatter only. Decimal strings go straight to Intl, never via Number.
 let last: { currency: string; format: Intl.NumberFormat } | undefined;
-const compactNumber = new Intl.NumberFormat(undefined, { notation: "compact" });
+const compactNumber = new Intl.NumberFormat("en-IN", { notation: "compact" });
 function money(value: Cell, currency: string) {
   if (last?.currency !== currency)
     last = {
       currency,
-      format: new Intl.NumberFormat(undefined, { style: "currency", currency }),
+      format: new Intl.NumberFormat("en-IN", { style: "currency", currency }),
     };
   return last.format.format(value as number);
 }
 function display(field: string, value: Cell | undefined, currency: string) {
   if (value == null) return "Unavailable";
+  if (field === "label" && value === "upi") return "UPI";
   if (financial.test(field)) return money(value, currency);
   if (field === "margin_percent") return value + "%";
   if (typeof value === "boolean") return value ? "Yes" : "No";
@@ -76,6 +79,7 @@ export function ReportTable({
   currency: string;
   columns?: string[];
 }) {
+  const { t } = useLanguage();
   const id = useId();
   if (!rows.length) return <p>No records for {title.toLowerCase()}.</p>;
   const first = rows[0]!;
@@ -101,7 +105,7 @@ export function ReportTable({
           <tr>
             {fields.map((field) => (
               <th scope="col" key={field}>
-                {metric(field)}
+                {t(metric(field))}
               </th>
             ))}
           </tr>
@@ -137,11 +141,12 @@ export function Cards({
   fields: string[];
   currency: string;
 }) {
+  const { t } = useLanguage();
   return (
     <dl className="analytics-kpis">
       {fields.map((key) => (
         <div key={key}>
-          <dt>{metric(key)}</dt>
+          <dt>{t(metric(key))}</dt>
           <dd>{display(key, row[key], String(row.currency ?? currency))}</dd>
         </div>
       ))}
@@ -166,6 +171,7 @@ export function TrendChart({
   unit?: string;
   bar?: boolean;
 }) {
+  const { t } = useLanguage();
   if (!rows.length) return null;
   const points = rows.map((row, index) =>
     Object.fromEntries([
@@ -213,7 +219,7 @@ export function TrendChart({
                 ];
               }}
             />
-            <Legend formatter={(key) => metric(String(key))} />
+            <Legend formatter={(key) => t(metric(String(key)))} />
             {keys.map((key, i) =>
               bar ? (
                 <Bar
@@ -239,7 +245,9 @@ export function TrendChart({
         </ResponsiveContainer>
       </div>
       <details>
-        <summary>View chart data for {title.toLowerCase()}</summary>
+        <summary>
+          {t("View chart data for")} {title.toLowerCase()}
+        </summary>
         <ReportTable title={title} rows={rows} currency={currency} columns={[x, ...keys]} />
       </details>
     </figure>
@@ -281,6 +289,7 @@ export function SalesReport({
   interval: string;
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   const comparisons = Array.isArray(data.summary) ? data.summary : [];
   const current = comparisons.filter(
     (row) => row.label === "Selected period" && row.has_records !== false,
@@ -290,14 +299,16 @@ export function SalesReport({
   ];
   return (
     <section className="analytics-panel" aria-label="Sales and profit">
-      <h2>Sales and gross profit</h2>
-      {!current.length && <p role="status">No sales or returns in the selected period.</p>}
+      <h2>{t("Sales and gross profit")}</h2>
+      {!current.length && (
+        <p role="status">{t("No sales or returns in the selected period.")}</p>
+      )}
       {current.map((row) => (
         <Cards key={String(row.currency)} row={row} fields={salesKpis} currency={currency} />
       ))}
       <p>
-        Recorded payments reflect checkout records. Gross profit accounts for allocated stock
-        costs.
+        Gross profit is revenue after refunds, excluding GST, minus the cost of goods sold.
+        Operating expenses are excluded.
       </p>
       <ReportTable
         title="Period comparison"
@@ -363,9 +374,10 @@ export function InventoryReport({
   currency: string;
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   return (
     <section className="analytics-panel" aria-label="Inventory">
-      <h2>Inventory now</h2>
+      <h2>{t("Inventory now")}</h2>
       <Cards row={data.summary as Row} fields={inventoryKpis} currency={currency} />
       <ReportTable title="Current stock by unit" rows={data.units ?? []} currency={currency} />
       <p>
@@ -404,9 +416,10 @@ export function ProcurementReport({
   currency: string;
   compact?: boolean;
 }) {
+  const { t } = useLanguage();
   return (
-    <section className="analytics-panel" aria-label="Procurement">
-      <h2>Procurement</h2>
+    <section className="analytics-panel" aria-label="Purchases">
+      <h2>{t("Purchases")}</h2>
       <Cards
         row={data.summary as Row}
         fields={[
@@ -422,7 +435,7 @@ export function ProcurementReport({
       />
       <p>
         Pending delivery counts reflect what is open now. Ordered and received amounts show
-        procurement records. Supplier payments are outside these records.
+        purchase records. Supplier payments are outside these records.
       </p>
       {!compact && (
         <>
@@ -444,7 +457,7 @@ export function ProcurementReport({
             keys={["ordered_value_with_gst", "received_cost_ex_gst"]}
           />
           <ReportTable
-            title="Procurement by supplier and unit"
+            title="Purchases by supplier and unit"
             rows={data.groups}
             currency={currency}
           />

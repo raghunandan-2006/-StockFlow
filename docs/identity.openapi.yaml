@@ -134,7 +134,7 @@ paths:
         default: { $ref: "#/components/responses/Error" }
   /employees:
     get:
-      summary: Search employees within owner scope
+      summary: Search staff within complete branch scope (managers see cashiers only)
       parameters:
         - { in: query, name: q, schema: { type: string, maxLength: 80 } }
         - { in: query, name: after, schema: { $ref: "#/components/schemas/Id" } }
@@ -161,7 +161,7 @@ paths:
                             pending: { type: boolean }
         default: { $ref: "#/components/responses/Error" }
     post:
-      summary: Invite an employee as owner
+      summary: Invite staff as owner or a scoped cashier as manager
       security: [{ cookie: [], csrf: [] }]
       requestBody:
         required: true
@@ -181,7 +181,7 @@ paths:
   /employees/{id}:
     parameters: [{ $ref: "#/components/parameters/Employee" }]
     patch:
-      summary: Replace mutable employee fields as owner
+      summary: Replace authorized staff details (managers must retain the cashier role)
       security: [{ cookie: [], csrf: [] }]
       requestBody:
         required: true
@@ -202,8 +202,8 @@ paths:
   /employees/{id}/reset:
     parameters: [{ $ref: "#/components/parameters/Employee" }]
     post:
-      summary: Reauthenticate owner and issue or replace another employee's code
-      description: Retires the old password, revokes all target sessions and replaces any prior code. After 15 minutes use this operation again to reissue. Only another owner covering all assigned branches may do this.
+      summary: Reauthenticate and issue or replace another authorized staff member’s code
+      description: Retires the old password, revokes all target sessions and replaces any prior code. After 15 minutes use this operation again to reissue. Owners must cover all assigned branches. Managers may reset only fully covered cashiers with owner recovery coverage.
       security: [{ cookie: [], csrf: [] }]
       requestBody:
         required: true

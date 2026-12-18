@@ -12,7 +12,7 @@ export const reports = [
   "categories",
 ];
 
-export function analyticsQuery(report: string, value: unknown) {
+export function analyticsQuery(report: string, value: unknown, upi = false) {
   check(reports.includes(report), "not_found", 404);
   const lookup = report === "products" || report === "categories";
   const input = fields(
@@ -57,7 +57,9 @@ export function analyticsQuery(report: string, value: unknown) {
   if (input.method !== undefined) {
     check(["dashboard", "sales", "revenue"].includes(report));
     const method = string(input.method);
-    check(["cash", "card", "other"].includes(method));
+    check(
+      (upi ? ["cash", "upi", "card", "other"] : ["cash", "card", "other"]).includes(method),
+    );
     result.method = method;
   }
   if (input.group !== undefined) {

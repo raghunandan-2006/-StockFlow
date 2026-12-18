@@ -45,8 +45,8 @@ paths:
           schema: { type: string, format: uuid }
         - name: method
           in: query
-          description: Dashboard, sales and revenue only.
-          schema: { enum: [cash, card, other] }
+          description: Dashboard, sales and revenue only. UPI is available only on the opt-in schema 15 retail demonstration.
+          schema: { enum: [cash, upi, card, other] }
         - name: interval
           in: query
           schema: { enum: [day, week, month], default: day }

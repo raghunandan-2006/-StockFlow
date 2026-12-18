@@ -37,7 +37,7 @@ export async function verifySource(db, name) {
     rows: [row],
   } = await db.query(`SELECT current_user='postgres' AND current_database()='stockflow_test'
  AND shobj_description(oid,'pg_database')='StockFlow synthetic fixtures only'
- AND public.stockflow_schema_version()=13 AND current_setting('server_version_num')::int/10000=17 AS safe
+ AND public.stockflow_schema_version()=14 AND current_setting('server_version_num')::int/10000=17 AS safe
  FROM pg_database WHERE datname=current_database()`);
   check(row?.safe);
   return (snapshot) => {

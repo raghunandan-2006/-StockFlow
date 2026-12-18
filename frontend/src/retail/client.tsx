@@ -1,9 +1,11 @@
+import { useLanguage } from "../language";
 import { useState, useRef, useEffect, type ReactNode } from "react";
 import { api, ApiError } from "../identity/api";
 import type { Run } from "../identity/Access";
 
 export type Context = {
   path: string;
+  filter?: string;
   csrf: string;
   manage: boolean;
   run: Run;
@@ -28,7 +30,40 @@ export type Product = {
 };
 export type Page<T> = { items: T[]; after: string | null };
 
-export function useRead<T>(ctx: Context, resource: string, live = false) {
+// F04/F07/F08. Never render a partial catalog as a complete one.
+export async function allPages<T extends { id: string }>(path: string, signal: AbortSignal) {
+  const seen = new Set<string>(),
+    items: T[] = [];
+  let after: string | null = null;
+  do {
+    const page: Page<T> = await api<Page<T>>(
+      path + (after ? "&after=" + encodeURIComponent(after) : ""),
+      "",
+      "GET",
+      undefined,
+      signal,
+    );
+    if (
+      !Array.isArray(page.items) ||
+      page.items.some((p) => !p?.id || seen.has(p.id)) ||
+      (page.after !== null &&
+        (!page.after ||
+          typeof page.after !== "string" ||
+          after === page.after ||
+          !page.items.length))
+    )
+      throw new Error("Some records are incomplete. Try again.");
+    for (const item of page.items) {
+      if (seen.has(item.id)) throw new Error("Some records are incomplete. Try again.");
+      seen.add(item.id);
+      items.push(item);
+    }
+    after = page.after;
+  } while (after);
+  return { items, after: null };
+}
+export function useRead<T>(ctx: Context, resource: string, live = false, entire = false) {
+  const { t } = useLanguage();
   const [result, setResult] = useState<{ path: string; refresh: number; data: T }>();
   const [failure, setFailure] = useState("");
   const [retry, setRetry] = useState(0);
@@ -46,7 +81,9 @@ export function useRead<T>(ctx: Context, resource: string, live = false) {
       if (!active || reading || document.hidden) return;
       reading = true;
       try {
-        const data = await api<T>(path, "", "GET", undefined, controller.signal);
+        const data = entire
+          ? ((await allPages(path, controller.signal)) as T)
+          : await api<T>(path, "", "GET", undefined, controller.signal);
         if (active) {
           setFailure("");
           setStale(false);
@@ -78,15 +115,15 @@ export function useRead<T>(ctx: Context, resource: string, live = false) {
       clearInterval(timer);
       document.removeEventListener("visibilitychange", read);
     };
-  }, [path, live, ctx.refresh, retry]);
+  }, [path, live, ctx.refresh, retry, entire]);
   const data =
     result?.path === path && result.refresh === ctx.refresh ? result.data : undefined;
   const notice = failure ? (
     <div role="alert" className="error">
-      {failure} <button onClick={() => setRetry((n) => n + 1)}>Retry</button>
+      {t(failure)} <button onClick={() => setRetry((n) => n + 1)}>{t("Retry")}</button>
     </div>
   ) : !data ? (
-    <p role="status">Loading records…</p>
+    <p role="status">{t("Loading records…")}</p>
   ) : stale && live ? (
     <p role="status" className="error">
       Refresh delayed. Displayed balances may be out of date.
@@ -141,7 +178,8 @@ export function Records<T extends { id: string }>({
   label?: string;
   barcode?: boolean;
 }) {
-  const [query, setQuery] = useState("");
+  const { t } = useLanguage();
+  const [query, setQuery] = useState(ctx.filter ? "state=" + ctx.filter : "");
   const [pages, setPages] = useState<string[]>([]);
   const { data, notice } = useRead<Page<T>>(
     ctx,
@@ -165,20 +203,20 @@ export function Records<T extends { id: string }>({
         }}
       >
         <label>
-          {label}
+          {t(label)}
           <input name="q" type="search" maxLength={80} />
         </label>
         {barcode && (
           <label className="tick">
             <input type="checkbox" name="exact" />
-            Exact barcode
+            {t("Exact barcode")}
           </label>
         )}
         {filters}
-        <button disabled={ctx.busy}>Search</button>
+        <button disabled={ctx.busy}>{t("Search")}</button>
       </form>
       {notice}
-      {data && !data.items.length && <p role="status">No matching records.</p>}
+      {data && !data.items.length && <p role="status">{t("No matching records.")}</p>}
       <ul>
         {data?.items.map((row) => (
           <li key={row.id}>{render(row)}</li>
@@ -192,7 +230,7 @@ export function Records<T extends { id: string }>({
               className="quiet"
               onClick={() => setPages((p) => p.slice(0, -1))}
             >
-              Previous page
+              {t("Previous page")}
             </button>
           )}
           {data?.after && (
@@ -201,7 +239,7 @@ export function Records<T extends { id: string }>({
               className="quiet"
               onClick={() => setPages((p) => [...p, data.after!])}
             >
-              Next page
+              {t("Next page")}
             </button>
           )}
         </nav>

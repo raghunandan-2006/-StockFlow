@@ -47,7 +47,7 @@ export async function measure({ browser, origin, f }) {
     await press(p, "Sign in");
     await p.locator("nav button:enabled").first().waitFor();
     const start = performance.now();
-    await press(p, "Business dashboard");
+    await press(p, "Reports");
     await p.locator("figure .recharts-wrapper > svg").first().waitFor();
     await paint(p);
     const dashboard = Math.round(performance.now() - start);

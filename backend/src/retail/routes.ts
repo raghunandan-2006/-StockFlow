@@ -47,7 +47,11 @@ export async function execute<T>(
     }
   }
 }
-export function retailRouter(db: PrismaClient | undefined, read: (req: Request) => string) {
+export function retailRouter(
+  db: PrismaClient | undefined,
+  read: (req: Request) => string,
+  upi = false,
+) {
   const router = Router();
   router.get("/:branch/:kind", async (req, res) => {
     const { kind, branch } = req.params;
@@ -61,7 +65,7 @@ export function retailRouter(db: PrismaClient | undefined, read: (req: Request) 
   });
   router.post("/:branch/:kind", async (req, res) => {
     const { kind, branch } = req.params;
-    const data = command(kind, req.body);
+    const data = command(kind, req.body, upi);
     res.json(
       await execute(
         db,

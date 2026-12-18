@@ -45,7 +45,11 @@ function csv(report: Report, filters: Record<string, unknown>) {
   return stream;
 }
 
-export function analyticsRouter(db: PrismaClient | undefined, read: (req: Request) => string) {
+export function analyticsRouter(
+  db: PrismaClient | undefined,
+  read: (req: Request) => string,
+  upi = false,
+) {
   const router = Router();
   router.get("/:report", async (req, res) => {
     const path = req.params.report;
@@ -54,7 +58,7 @@ export function analyticsRouter(db: PrismaClient | undefined, read: (req: Reques
     if (download) check(exportable.includes(report), "not_found", 404);
     const session = read(req);
     check(session, "unauthorized", 401);
-    const filters = analyticsQuery(report, req.query);
+    const filters = analyticsQuery(report, req.query, upi);
     const value = await execute<Report>(
       db,
       Prisma.sql`analytics_api.report(${digest(session)},${report},${JSON.stringify(filters)}::jsonb)`,

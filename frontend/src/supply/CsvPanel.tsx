@@ -1,7 +1,9 @@
+import { useLanguage } from "../language";
 import { useState } from "react";
 import { api, request } from "../identity/api";
 import type { Run } from "../identity/Access";
 export function CsvPanel({ csrf, busy, run }: { csrf: string; busy: boolean; run: Run }) {
+  const { t } = useLanguage();
   const [message, setMessage] = useState("");
   const [cursor, setCursor] = useState<string | null>(null);
   async function download() {
@@ -63,7 +65,7 @@ export function CsvPanel({ csrf, busy, run }: { csrf: string; busy: boolean; run
       </form>
       <p role="status">{message}</p>
       <button disabled={busy} onClick={() => run(download)}>
-        {cursor ? "Download next page" : "Download product CSV"}
+        {cursor ? "Download next page" : t("Download product CSV")}
       </button>
     </section>
   );
